@@ -69,9 +69,42 @@ class Settings(BaseSettings):
     private_storage_dir: str = Field(default="./var/private_uploads")
     max_upload_size_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
     malware_scanner_mode: str = Field(default="disabled")
+    malware_scanner_host: str = Field(default="127.0.0.1")
+    malware_scanner_port: int = Field(default=3310, ge=1, le=65535)
+    malware_scanner_timeout_seconds: int = Field(default=10, ge=1, le=60)
+    trust_proxy_headers: bool = Field(default=False)
 
     # GI reference dataset version for deterministic verification
     gi_reference_dataset_version: str = Field(default="unconfigured")
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
+
+    def validate_production_readiness(self) -> None:
+        """Fail fast at startup if production secrets or allowlists are unsafe."""
+        if not self.is_production:
+            return
+        errors: list[str] = []
+        if len(self.admin_jwt_secret.get_secret_value().strip()) < 32:
+            errors.append("ADMIN_JWT_SECRET must be set to at least 32 characters in production.")
+        if len(self.qr_signing_secret.get_secret_value().strip()) < 32:
+            errors.append("QR_SIGNING_SECRET must be set to at least 32 characters in production.")
+        if not self.clerk_issuer.strip() or not self.clerk_jwks_url.strip():
+            errors.append("CLERK_ISSUER and CLERK_JWKS_URL must be configured in production.")
+        if self.razorpay_key_id.strip():
+            if not self.razorpay_key_secret.get_secret_value().strip():
+                errors.append("RAZORPAY_KEY_SECRET must be configured when RAZORPAY_KEY_ID is set.")
+            if not self.razorpay_webhook_secret.get_secret_value().strip():
+                errors.append("RAZORPAY_WEBHOOK_SECRET must be configured when RAZORPAY_KEY_ID is set.")
+        origins = self.cors_origins_list
+        if not origins or any(o == "*" or o.endswith("://*") for o in origins):
+            errors.append("CORS_ALLOWED_ORIGINS must list explicit non-wildcard origins in production.")
+        hosts = self.trusted_hosts_list
+        if not hosts or "*" in hosts:
+            errors.append("TRUSTED_HOSTS must list explicit non-wildcard hostnames in production.")
+        if errors:
+            raise RuntimeError("Production configuration check failed: " + " | ".join(errors))
 
     @property
     def cors_origins_list(self) -> List[str]:

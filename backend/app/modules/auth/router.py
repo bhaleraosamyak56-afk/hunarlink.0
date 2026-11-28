@@ -11,25 +11,38 @@ Security invariants:
 from __future__ import annotations
 
 import hashlib
+import io
 import re
 import uuid
+from datetime import date, datetime
 
+import segno
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 import httpx  # noqa: F401 (shared httpx module patched by tests)
 from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
-from app.core.admin_security import create_admin_session_token, verify_admin_password
+from app.core.admin_security import (
+    build_totp_uri,
+    create_admin_session_token,
+    generate_totp_secret,
+    revoke_admin_jti,
+    verify_admin_password,
+    verify_admin_session_token,
+    verify_totp_code,
+)
 from app.core.audit import record_audit_log
 from app.core.auth import (
     AuthenticatedPrincipal,
+    bearer_scheme,
     get_current_principal,
     get_verified_clerk_claims,
     require_admin_permission,
 )
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.security import SlidingWindowRateLimiter
+from app.core.security import SlidingWindowRateLimiter, get_client_ip
 from app.models.base import new_uuid, utcnow
 from app.models.core_models import (
     AdminCredential,
@@ -37,8 +50,10 @@ from app.models.core_models import (
     AdminProfile,
     AdminRole,
     AdminRolePermission,
+    AdminSecurityState,
     AdminUserRole,
     PlatformRole,
+    Product,
     ProductReview,
     RetailOrder,
     RetailOrderItem,
@@ -50,7 +65,10 @@ from app.models.core_models import (
     UserAddress,
     UserConsent,
     UserLoginLog,
+    UserPreference,
     UserRoleAssignment,
+    Wishlist,
+    WishlistItem,
 )
 from app.models.guardrail_models import FileSecurityScan
 from app.modules.auth.deletion import execute_user_deletion, get_active_role_codes
@@ -60,6 +78,10 @@ from app.modules.guardrails.schemas import GuardrailOutcome
 from app.modules.auth.schemas import (
     AccountCheckRequest,
     AccountCheckResponse,
+    AdminMfaDisableRequest,
+    AdminMfaSetupResponse,
+    AdminMfaStatusResponse,
+    AdminMfaVerifyRequest,
     AdminPasswordLoginRequest,
     AdminPasswordLoginResponse,
     ArtisanVerificationSubmitRequest,
@@ -73,6 +95,10 @@ from app.modules.auth.schemas import (
     SellerProfileBrief,
     UserAddressCreateRequest,
     UserAddressResponse,
+    UserPreferencesResponse,
+    UserPreferencesUpdateRequest,
+    WishlistResponse,
+    WishlistSyncRequest,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication & User Sync"])
@@ -294,6 +320,74 @@ def _is_admin_account(db: Session, user_id: str, role_codes: list[str]) -> bool:
     return False
 
 
+def _maybe_create_table(db: Session, model_cls, settings: Settings | None = None) -> None:
+    cfg = settings if isinstance(settings, Settings) else get_settings()
+    if not cfg.is_production:
+        model_cls.__table__.create(bind=db.get_bind(), checkfirst=True)
+
+
+def _verify_clerk_identity_email(
+    *,
+    clerk_user_id: str,
+    claimed_email: str,
+    claimed_email_verified: bool,
+    claims: dict,
+    settings: Settings,
+) -> tuple[str, bool]:
+    """Verify sync email & email_verified against signed JWT claims or Clerk Backend API."""
+    if "email" in claims and claims.get("email"):
+        token_email = str(claims["email"]).strip().lower()
+        if claimed_email != token_email:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Email address does not match the authenticated Clerk session.",
+            )
+        if "email_verified" in claims:
+            return token_email, bool(claims["email_verified"])
+        return token_email, (False if settings.is_production else bool(claimed_email_verified))
+
+    clerk_secret = settings.clerk_secret_key.get_secret_value().strip()
+    if clerk_secret:
+        try:
+            resp = httpx.get(
+                f"https://api.clerk.com/v1/users/{clerk_user_id}",
+                headers={"Authorization": f"Bearer {clerk_secret}"},
+                timeout=8.0,
+            )
+            if resp.status_code == 200:
+                user_json = resp.json()
+                emails = user_json.get("email_addresses") or []
+                for entry in emails:
+                    if not isinstance(entry, dict):
+                        continue
+                    addr = str(entry.get("email_address") or "").strip().lower()
+                    if addr == claimed_email:
+                        ver = entry.get("verification") or {}
+                        return addr, (ver.get("status") == "verified")
+                if emails:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Email address is not registered on the authenticated Clerk account.",
+                    )
+            elif settings.is_production:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Could not verify email status with Clerk.",
+                )
+        except HTTPException:
+            raise
+        except httpx.HTTPError as exc:
+            if settings.is_production:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Could not verify email status with Clerk.",
+                ) from exc
+
+    if "email_verified" in claims:
+        return claimed_email, bool(claims["email_verified"])
+    return claimed_email, (False if settings.is_production else bool(claimed_email_verified))
+
+
 def _record_auth_event(
     db: Session,
     *,
@@ -303,9 +397,9 @@ def _record_auth_event(
     auth_method: str,
     request: Request,
 ) -> None:
-    if not sa_inspect(db.connection()).has_table("user_login_logs"):
+    if not get_settings().is_production and not sa_inspect(db.connection()).has_table("user_login_logs"):
         UserLoginLog.__table__.create(bind=db.get_bind(), checkfirst=True)
-    ip_addr = request.client.host if request.client else None
+    ip_addr = get_client_ip(request, trust_proxy=get_settings().trust_proxy_headers)
     ua = request.headers.get("user-agent")
     db.add(
         UserLoginLog(
@@ -329,9 +423,10 @@ def check_existing_account(
     payload: AccountCheckRequest,
     request: Request,
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> AccountCheckResponse:
     """Check whether an email already exists in the HunarLink DB and enforce role isolation."""
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request, trust_proxy=settings.trust_proxy_headers)
     allowed, retry_after = _account_check_limiter.allow(f"check-account:{client_ip}")
     if not allowed:
         raise HTTPException(
@@ -405,7 +500,7 @@ def check_existing_account(
         has_requested_role=has_requested_role,
         role_conflict=role_conflict,
         conflict_message=conflict_message,
-        last_login_at=user.last_login_at,
+        last_login_at=None,
     )
 
 
@@ -415,6 +510,7 @@ def sync_authenticated_user(
     request: Request,
     claims: dict = Depends(get_verified_clerk_claims),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> AuthUserProfileResponse:
     """Upsert a Clerk-authenticated user into HunarLink's database (`users` + roles).
 
@@ -425,12 +521,19 @@ def sync_authenticated_user(
       - Records `REGISTER` vs `LOGIN` events in `user_login_logs` and `users.last_login_at`.
     """
     clerk_user_id = str(claims["sub"]).strip()
-    clean_email = payload.email.strip().lower()
-    if "@" not in clean_email:
+    raw_email = payload.email.strip().lower()
+    if "@" not in raw_email:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="A valid email address is required.",
         )
+    clean_email, verified_email = _verify_clerk_identity_email(
+        clerk_user_id=clerk_user_id,
+        claimed_email=raw_email,
+        claimed_email_verified=bool(payload.email_verified),
+        claims=claims,
+        settings=settings,
+    )
 
     user = db.scalar(select(User).where(User.clerk_user_id == clerk_user_id))
     is_new_user = False
@@ -464,7 +567,7 @@ def sync_authenticated_user(
             id=new_uuid(),
             clerk_user_id=clerk_user_id,
             email=clean_email,
-            email_verified=bool(payload.email_verified),
+            email_verified=verified_email,
             phone=(payload.phone or "").strip() or None,
             first_name=first_name[:100],
             last_name=last_name[:100] if last_name else None,
@@ -522,7 +625,7 @@ def sync_authenticated_user(
             user.display_name = payload.display_name.strip()[:160]
         if payload.phone is not None and payload.phone.strip():
             user.phone = payload.phone.strip()[:32]
-        if payload.email_verified:
+        if verified_email:
             user.email_verified = True
         user.account_role = "ARTISAN" if payload.requested_role == "artisan" else "BUYER"
         user.last_login_at = utcnow()
@@ -600,8 +703,8 @@ def sync_authenticated_user(
 
 
 def _hash_client_ip(request: Request) -> str | None:
-    ip = request.client.host if request.client else None
-    if not ip:
+    ip = get_client_ip(request, trust_proxy=get_settings().trust_proxy_headers)
+    if not ip or ip == "unknown":
         return None
     return hashlib.sha256(ip.encode("utf-8")).hexdigest()
 
@@ -616,7 +719,7 @@ def _upsert_user_consent(
     source_surface: str | None,
     request: Request,
 ) -> UserConsent:
-    UserConsent.__table__.create(bind=db.get_bind(), checkfirst=True)
+    _maybe_create_table(db, UserConsent)
     now = utcnow()
     row = db.scalar(
         select(UserConsent).where(
@@ -684,7 +787,7 @@ def list_my_consents(
     db: Session = Depends(get_db),
 ) -> list[ConsentItemResponse]:
     """Return DPDP Act 2023 consent preferences recorded for the signed-in Data Principal."""
-    UserConsent.__table__.create(bind=db.get_bind(), checkfirst=True)
+    _maybe_create_table(db, UserConsent)
     rows = list(
         db.scalars(select(UserConsent).where(UserConsent.user_id == principal.user_id)).all()
     )
@@ -769,14 +872,31 @@ def export_my_personal_data(
     request: Request,
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict:
     """DPDP Section 11 Data Principal right to access & portable JSON export of personal data."""
     user = db.scalar(select(User).where(User.id == principal.user_id))
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
-    UserConsent.__table__.create(bind=db.get_bind(), checkfirst=True)
-    UserLoginLog.__table__.create(bind=db.get_bind(), checkfirst=True)
+    _maybe_create_table(db, UserConsent, settings)
+    _maybe_create_table(db, UserLoginLog, settings)
+    _maybe_create_table(db, UserPreference, settings)
+    _maybe_create_table(db, Wishlist, settings)
+    _maybe_create_table(db, WishlistItem, settings)
+
+    pref = db.scalar(select(UserPreference).where(UserPreference.user_id == user.id))
+    wl = db.scalar(select(Wishlist).where(Wishlist.user_id == user.id, Wishlist.is_default == True))  # noqa: E712
+    wl_ids: list[str] = []
+    if wl is not None:
+        wl_items = list(
+            db.scalars(
+                select(WishlistItem)
+                .where(WishlistItem.wishlist_id == wl.id)
+                .order_by(WishlistItem.created_at.desc())
+            ).all()
+        )
+        wl_ids = [item.seller_listing_id or item.product_id for item in wl_items]
 
     addresses = list(
         db.scalars(
@@ -874,6 +994,18 @@ def export_my_personal_data(
             for a in addresses
         ],
         "consents": [c.model_dump(mode="json") for c in consents],
+        "preferences": (
+            {
+                "gender": pref.gender or "",
+                "dob": pref.dob or "",
+                "preferred_payment": pref.preferred_payment or "Razorpay UPI Checkout",
+                "preferred_upi_masked": pref.preferred_upi_masked or "",
+                "avatar_color": pref.avatar_color or "#B4471F",
+            }
+            if pref is not None
+            else {}
+        ),
+        "wishlist_product_ids": wl_ids,
         "retail_orders": [
             {
                 "order_id": o.id,
@@ -1317,7 +1449,7 @@ def admin_password_login(
 ) -> AdminPasswordLoginResponse:
     """Dedicated login strictly for DB-provisioned Admin accounts (zero self-registration)."""
     normalized_email = payload.email.strip().lower()
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request, trust_proxy=settings.trust_proxy_headers)
     allowed, retry_after = _admin_login_limiter.allow(f"admin-login:{client_ip}:{normalized_email}")
     if not allowed:
         raise HTTPException(
@@ -1325,8 +1457,8 @@ def admin_password_login(
             detail=f"Too many failed admin sign-in attempts. Retry in {retry_after}s.",
         )
 
-    # Ensure table exists seamlessly if backend starts before Alembic 0003 ran.
-    AdminCredential.__table__.create(bind=db.get_bind(), checkfirst=True)
+    _maybe_create_table(db, AdminCredential, settings)
+    _maybe_create_table(db, AdminSecurityState, settings)
 
     cred = db.scalar(
         select(AdminCredential).where(
@@ -1381,6 +1513,31 @@ def admin_password_login(
             detail="Administrator privileges have been revoked for this account.",
         )
 
+    sec_state = db.scalar(select(AdminSecurityState).where(AdminSecurityState.user_id == user.id))
+    if sec_state is not None and sec_state.totp_enabled:
+        if not (payload.totp_code or "").strip():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="MFA_REQUIRED: Enter the 6-digit authenticator code for this administrator account.",
+            )
+        if not verify_totp_code(sec_state.totp_secret or "", payload.totp_code or ""):
+            record_audit_log(
+                db,
+                actor_user_id=user.id,
+                actor_role="ADMIN",
+                action="ADMIN_LOGIN_MFA_FAILED",
+                target_type="admin_security_state",
+                target_id=sec_state.id,
+                correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
+                new_values={"ip": client_ip},
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid 6-digit MFA code.",
+            )
+
+    token_version = int(sec_state.token_version) if sec_state is not None else 1
     cred.last_login_at = utcnow()
     user.last_login_at = utcnow()
     _record_auth_event(
@@ -1399,13 +1556,14 @@ def admin_password_login(
         target_type="admin_credentials",
         target_id=cred.id,
         correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
-        new_values={"email": cred.email, "ip": client_ip},
+        new_values={"email": cred.email, "ip": client_ip, "mfa": bool(sec_state and sec_state.totp_enabled)},
     )
     db.commit()
 
     token, ttl = create_admin_session_token(
         user_id=user.id,
         email=cred.email,
+        token_version=token_version,
         settings=settings,
     )
     return AdminPasswordLoginResponse(
@@ -1415,5 +1573,557 @@ def admin_password_login(
         user_id=user.id,
         email=cred.email,
         display_name=user.display_name or f"{user.first_name} {user.last_name or ''}".strip(),
+        mfa_enabled=bool(sec_state and sec_state.totp_enabled),
         admin_permissions=admin_permissions,
     )
+
+
+@router.post("/admin-logout")
+def admin_logout(
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Revoke the current Admin HS256 JWT `jti` immediately on sign-out."""
+    if not principal.is_active_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only administrator sessions can be revoked here.",
+        )
+    if creds is not None:
+        claims = verify_admin_session_token(creds.credentials, settings)
+        if claims and claims.get("jti"):
+            revoke_admin_jti(
+                db,
+                jti=str(claims["jti"]),
+                user_id=principal.user_id,
+                correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
+                ip_address=get_client_ip(request, trust_proxy=settings.trust_proxy_headers),
+            )
+            db.commit()
+    return {"logged_out": True}
+
+
+def _get_or_create_admin_security_state(
+    db: Session,
+    user_id: str,
+    settings: Settings,
+) -> AdminSecurityState:
+    _maybe_create_table(db, AdminSecurityState, settings)
+    row = db.scalar(select(AdminSecurityState).where(AdminSecurityState.user_id == user_id))
+    if row is None:
+        row = AdminSecurityState(
+            id=new_uuid(),
+            user_id=user_id,
+            totp_secret=None,
+            totp_enabled=False,
+            token_version=1,
+        )
+        db.add(row)
+        db.flush()
+    return row
+
+
+@router.post("/admin-logout-all")
+def admin_logout_all_sessions(
+    request: Request,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Invalidate ALL active Admin JWT sessions across every browser/device immediately."""
+    if not principal.is_active_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only administrator accounts can invalidate admin sessions.",
+        )
+    sec_state = _get_or_create_admin_security_state(db, principal.user_id, settings)
+    sec_state.token_version = int(sec_state.token_version) + 1
+    sec_state.updated_at = utcnow()
+    record_audit_log(
+        db,
+        actor_user_id=principal.user_id,
+        actor_role="ADMIN",
+        action="ADMIN_LOGOUT_ALL_SESSIONS",
+        target_type="admin_security_state",
+        target_id=sec_state.id,
+        correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
+        new_values={"token_version": sec_state.token_version},
+        ip_address=get_client_ip(request, trust_proxy=settings.trust_proxy_headers),
+    )
+    db.commit()
+    return {"logged_out_all": True, "token_version": int(sec_state.token_version)}
+
+
+@router.get("/admin-mfa/status", response_model=AdminMfaStatusResponse)
+def admin_mfa_status(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AdminMfaStatusResponse:
+    if not principal.is_active_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
+    sec_state = _get_or_create_admin_security_state(db, principal.user_id, settings)
+    db.commit()
+    return AdminMfaStatusResponse(
+        mfa_enabled=bool(sec_state.totp_enabled),
+        mfa_enabled_at=sec_state.mfa_enabled_at,
+        token_version=int(sec_state.token_version),
+    )
+
+
+@router.post("/admin-mfa/setup", response_model=AdminMfaSetupResponse)
+def admin_mfa_setup(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AdminMfaSetupResponse:
+    if not principal.is_active_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
+    sec_state = _get_or_create_admin_security_state(db, principal.user_id, settings)
+    if sec_state.totp_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="TOTP MFA is already enabled on this administrator account.",
+        )
+    secret = generate_totp_secret()
+    sec_state.totp_secret = secret
+    sec_state.updated_at = utcnow()
+    db.commit()
+
+    otpauth_uri = build_totp_uri(email=principal.email, secret=secret)
+    buf = io.BytesIO()
+    segno.make(otpauth_uri, error="m").save(buf, kind="svg", scale=4, xmldecl=False)
+    qr_svg = buf.getvalue().decode("utf-8")
+    return AdminMfaSetupResponse(secret=secret, otpauth_uri=otpauth_uri, qr_svg=qr_svg)
+
+
+@router.post("/admin-mfa/verify", response_model=AdminMfaStatusResponse)
+def admin_mfa_verify(
+    payload: AdminMfaVerifyRequest,
+    request: Request,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AdminMfaStatusResponse:
+    if not principal.is_active_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
+    sec_state = _get_or_create_admin_security_state(db, principal.user_id, settings)
+    if not sec_state.totp_secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Call /admin-mfa/setup first to generate a TOTP enrollment secret.",
+        )
+    if not verify_totp_code(sec_state.totp_secret, payload.totp_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid 6-digit authenticator code. Please check your device time and retry.",
+        )
+    sec_state.totp_enabled = True
+    sec_state.mfa_enabled_at = utcnow()
+    sec_state.updated_at = utcnow()
+    record_audit_log(
+        db,
+        actor_user_id=principal.user_id,
+        actor_role="ADMIN",
+        action="ADMIN_MFA_ENABLED",
+        target_type="admin_security_state",
+        target_id=sec_state.id,
+        correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
+        ip_address=get_client_ip(request, trust_proxy=settings.trust_proxy_headers),
+    )
+    db.commit()
+    return AdminMfaStatusResponse(
+        mfa_enabled=True,
+        mfa_enabled_at=sec_state.mfa_enabled_at,
+        token_version=int(sec_state.token_version),
+    )
+
+
+@router.post("/admin-mfa/disable", response_model=AdminMfaStatusResponse)
+def admin_mfa_disable(
+    payload: AdminMfaDisableRequest,
+    request: Request,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AdminMfaStatusResponse:
+    if not principal.is_active_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
+    cred = db.scalar(select(AdminCredential).where(AdminCredential.user_id == principal.user_id))
+    if cred is None or not verify_admin_password(payload.password, cred.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid password.")
+    sec_state = _get_or_create_admin_security_state(db, principal.user_id, settings)
+    if not sec_state.totp_enabled or not verify_totp_code(sec_state.totp_secret or "", payload.totp_code):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid MFA code.")
+    sec_state.totp_enabled = False
+    sec_state.totp_secret = None
+    sec_state.mfa_enabled_at = None
+    sec_state.updated_at = utcnow()
+    record_audit_log(
+        db,
+        actor_user_id=principal.user_id,
+        actor_role="ADMIN",
+        action="ADMIN_MFA_DISABLED",
+        target_type="admin_security_state",
+        target_id=sec_state.id,
+        correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
+        ip_address=get_client_ip(request, trust_proxy=settings.trust_proxy_headers),
+    )
+    db.commit()
+    return AdminMfaStatusResponse(
+        mfa_enabled=False,
+        mfa_enabled_at=None,
+        token_version=int(sec_state.token_version),
+    )
+
+
+def _get_or_create_default_wishlist(db: Session, user_id: str, settings: Settings) -> Wishlist:
+    _maybe_create_table(db, Wishlist, settings)
+    _maybe_create_table(db, WishlistItem, settings)
+    wl = db.scalar(select(Wishlist).where(Wishlist.user_id == user_id, Wishlist.is_default == True))  # noqa: E712
+    if wl is None:
+        wl = Wishlist(id=new_uuid(), user_id=user_id, name="Saved Crafts", is_default=True)
+        db.add(wl)
+        db.flush()
+    return wl
+
+
+def _resolve_wishlist_target(db: Session, raw_id: str) -> tuple[str, str | None, str | None] | None:
+    cleaned = (raw_id or "").strip()
+    if not cleaned:
+        return None
+    listing = db.scalar(select(SellerProductListing).where(SellerProductListing.id == cleaned))
+    if listing is not None:
+        return listing.product_id, listing.product_variant_id, listing.id
+    product = db.scalar(
+        select(Product).where((Product.id == cleaned) | (Product.slug == cleaned))
+    )
+    if product is not None:
+        active_listing = db.scalar(
+            select(SellerProductListing)
+            .where(
+                SellerProductListing.product_id == product.id,
+                SellerProductListing.listing_status == "ACTIVE",
+            )
+            .limit(1)
+        )
+        return (
+            product.id,
+            active_listing.product_variant_id if active_listing else None,
+            active_listing.id if active_listing else None,
+        )
+    return None
+
+
+def _wishlist_ids_for_user(db: Session, wishlist_id: str) -> list[str]:
+    rows = list(
+        db.scalars(
+            select(WishlistItem)
+            .where(WishlistItem.wishlist_id == wishlist_id)
+            .order_by(WishlistItem.created_at.desc())
+        ).all()
+    )
+    return [row.seller_listing_id or row.product_id for row in rows]
+
+
+@router.get("/me/wishlist", response_model=WishlistResponse)
+def get_my_wishlist(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> WishlistResponse:
+    wl = _get_or_create_default_wishlist(db, principal.user_id, settings)
+    db.commit()
+    return WishlistResponse(product_ids=_wishlist_ids_for_user(db, wl.id))
+
+
+@router.put("/me/wishlist", response_model=WishlistResponse)
+def sync_my_wishlist(
+    payload: WishlistSyncRequest,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> WishlistResponse:
+    wl = _get_or_create_default_wishlist(db, principal.user_id, settings)
+    existing_items = list(
+        db.scalars(select(WishlistItem).where(WishlistItem.wishlist_id == wl.id)).all()
+    )
+    existing_by_pid = {it.product_id: it for it in existing_items}
+
+    desired_pids: set[str] = set()
+    for raw_id in payload.product_ids:
+        target = _resolve_wishlist_target(db, raw_id)
+        if target is None:
+            continue
+        pid, vid, lid = target
+        desired_pids.add(pid)
+        if pid not in existing_by_pid:
+            item = WishlistItem(
+                id=new_uuid(),
+                wishlist_id=wl.id,
+                product_id=pid,
+                product_variant_id=vid,
+                seller_listing_id=lid,
+            )
+            db.add(item)
+            existing_by_pid[pid] = item
+        elif lid and not existing_by_pid[pid].seller_listing_id:
+            existing_by_pid[pid].seller_listing_id = lid
+
+    for pid, item in existing_by_pid.items():
+        if pid not in desired_pids:
+            db.delete(item)
+    db.commit()
+    return WishlistResponse(product_ids=_wishlist_ids_for_user(db, wl.id))
+
+
+@router.post("/me/wishlist/{item_id}", response_model=WishlistResponse)
+def add_to_my_wishlist(
+    item_id: str,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> WishlistResponse:
+    wl = _get_or_create_default_wishlist(db, principal.user_id, settings)
+    target = _resolve_wishlist_target(db, item_id)
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
+    pid, vid, lid = target
+    existing = db.scalar(
+        select(WishlistItem).where(
+            WishlistItem.wishlist_id == wl.id,
+            WishlistItem.product_id == pid,
+        )
+    )
+    if existing is None:
+        db.add(
+            WishlistItem(
+                id=new_uuid(),
+                wishlist_id=wl.id,
+                product_id=pid,
+                product_variant_id=vid,
+                seller_listing_id=lid,
+            )
+        )
+        db.commit()
+    return WishlistResponse(product_ids=_wishlist_ids_for_user(db, wl.id))
+
+
+@router.delete("/me/wishlist/{item_id}", response_model=WishlistResponse)
+def remove_from_my_wishlist(
+    item_id: str,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> WishlistResponse:
+    wl = _get_or_create_default_wishlist(db, principal.user_id, settings)
+    target = _resolve_wishlist_target(db, item_id)
+    if target is not None:
+        pid, _, _ = target
+        existing = db.scalar(
+            select(WishlistItem).where(
+                WishlistItem.wishlist_id == wl.id,
+                (WishlistItem.product_id == pid) | (WishlistItem.seller_listing_id == item_id),
+            )
+        )
+    else:
+        existing = db.scalar(
+            select(WishlistItem).where(
+                WishlistItem.wishlist_id == wl.id,
+                WishlistItem.seller_listing_id == item_id,
+            )
+        )
+    if existing is not None:
+        db.delete(existing)
+        db.commit()
+    return WishlistResponse(product_ids=_wishlist_ids_for_user(db, wl.id))
+
+
+_ALLOWED_GENDERS = {"", "Female", "Male", "Non-binary", "Prefer not to say"}
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_UPI_HANDLE_RE = re.compile(r"^[a-zA-Z0-9._*-]{2,64}@[a-zA-Z0-9.-]{2,64}$")
+
+
+def _mask_upi_handle(raw: str) -> str:
+    cleaned = raw.strip()
+    if not cleaned:
+        return ""
+    if re.search(r"\b\d{12,19}\b", cleaned):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Never submit card or bank account numbers as a UPI handle.",
+        )
+    if not _UPI_HANDLE_RE.match(cleaned):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Enter a valid UPI handle (for example, name@bank).",
+        )
+    local, bank = cleaned.split("@", 1)
+    if "*" in local:
+        return f"{local}@{bank.lower()}"
+    visible = local[:2] if len(local) > 3 else local[:1]
+    masked_local = f"{visible}{'*' * max(2, len(local) - len(visible))}"
+    return f"{masked_local}@{bank.lower()}"
+
+
+def _validate_dob_18_plus(raw_dob: str) -> str:
+    cleaned = raw_dob.strip()
+    if not cleaned:
+        return ""
+    try:
+        dob_dt = date.fromisoformat(cleaned)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Date of birth must use YYYY-MM-DD format.",
+        )
+    today = date.today()
+    age = today.year - dob_dt.year - ((today.month, today.day) < (dob_dt.month, dob_dt.day))
+    if age < 18 or age > 120:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Under DPDP Act Sec. 9, HunarLink accounts require users to be 18 years or older.",
+        )
+    return dob_dt.isoformat()
+
+
+@router.get("/me/preferences", response_model=UserPreferencesResponse)
+def get_my_preferences(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> UserPreferencesResponse:
+    _maybe_create_table(db, UserPreference, settings)
+    user = db.scalar(select(User).where(User.id == principal.user_id))
+    pref = db.scalar(select(UserPreference).where(UserPreference.user_id == principal.user_id))
+    return UserPreferencesResponse(
+        first_name=user.first_name if user else None,
+        last_name=user.last_name if user else None,
+        phone=user.phone if user else None,
+        gender=(pref.gender or "") if pref else "",
+        dob=(pref.dob or "") if pref else "",
+        preferred_payment=(pref.preferred_payment or "Razorpay UPI Checkout") if pref else "Razorpay UPI Checkout",
+        preferred_upi=(pref.preferred_upi_masked or "") if pref else "",
+        avatar_color=(pref.avatar_color or "#B4471F") if pref else "#B4471F",
+        avatar_photo=(pref.avatar_photo_data or "") if pref else "",
+        updated_at=pref.updated_at if pref else None,
+    )
+
+
+@router.put("/me/preferences", response_model=UserPreferencesResponse)
+def update_my_preferences(
+    payload: UserPreferencesUpdateRequest,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> UserPreferencesResponse:
+    _maybe_create_table(db, UserPreference, settings)
+    user = db.scalar(select(User).where(User.id == principal.user_id))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    # Validate all user-supplied fields before creating or mutating ORM rows
+    next_first: str | None = None
+    next_last: str | None = None
+    if payload.first_name is not None:
+        issues = validate_safe_text("first_name", payload.first_name, required=True, min_len=1, max_len=100)
+        if any(i.severity == GuardrailOutcome.BLOCK for i in issues):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=issues[0].message)
+        next_first = payload.first_name.strip()[:100]
+    if payload.last_name is not None:
+        issues = validate_safe_text("last_name", payload.last_name, required=False, min_len=0, max_len=100)
+        if any(i.severity == GuardrailOutcome.BLOCK for i in issues):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=issues[0].message)
+        next_last = payload.last_name.strip()[:100] or None
+
+    next_gender: str | None = None
+    if payload.gender is not None:
+        g = payload.gender.strip()
+        if g not in _ALLOWED_GENDERS:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid gender option.")
+        next_gender = g or None
+
+    next_dob: str | None = None
+    if payload.dob is not None:
+        next_dob = _validate_dob_18_plus(payload.dob) or None
+
+    next_payment: str | None = None
+    if payload.preferred_payment is not None:
+        issues = validate_safe_text("preferred_payment", payload.preferred_payment, required=False, min_len=0, max_len=64)
+        if any(i.severity == GuardrailOutcome.BLOCK for i in issues):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=issues[0].message)
+        next_payment = payload.preferred_payment.strip()[:64] or "Razorpay UPI Checkout"
+
+    next_upi: str | None = None
+    if payload.preferred_upi is not None:
+        next_upi = _mask_upi_handle(payload.preferred_upi) or None
+
+    next_color: str | None = None
+    if payload.avatar_color is not None:
+        c = payload.avatar_color.strip()
+        if c and not _HEX_COLOR_RE.match(c):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid avatar color.")
+        next_color = c or "#B4471F"
+
+    next_photo: str | None = None
+    if payload.avatar_photo is not None:
+        ap = payload.avatar_photo.strip()
+        if ap and not (
+            ap.startswith("data:image/jpeg;base64,")
+            or ap.startswith("data:image/png;base64,")
+            or ap.startswith("data:image/webp;base64,")
+            or ap.startswith("https://")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Avatar photo must be an HTTPS URL or JPEG/PNG/WebP data image.",
+            )
+        next_photo = ap or None
+
+    pref = db.scalar(select(UserPreference).where(UserPreference.user_id == principal.user_id))
+    if pref is None:
+        pref = UserPreference(id=new_uuid(), user_id=principal.user_id)
+        db.add(pref)
+
+    if next_first is not None:
+        user.first_name = next_first
+    if payload.last_name is not None:
+        user.last_name = next_last
+    if next_first is not None or payload.last_name is not None:
+        user.display_name = f"{user.first_name} {user.last_name or ''}".strip()[:160]
+    if payload.phone is not None:
+        user.phone = payload.phone.strip()[:32] or None
+
+    if payload.gender is not None:
+        pref.gender = next_gender
+    if payload.dob is not None:
+        pref.dob = next_dob
+    if payload.preferred_payment is not None:
+        pref.preferred_payment = next_payment
+    if payload.preferred_upi is not None:
+        pref.preferred_upi_masked = next_upi
+    if payload.avatar_color is not None:
+        pref.avatar_color = next_color
+    if payload.avatar_photo is not None:
+        pref.avatar_photo_data = next_photo
+
+    user.updated_at = utcnow()
+    pref.updated_at = utcnow()
+    db.commit()
+    db.refresh(pref)
+    return UserPreferencesResponse(
+        first_name=user.first_name,
+        last_name=user.last_name,
+        phone=user.phone,
+        gender=pref.gender or "",
+        dob=pref.dob or "",
+        preferred_payment=pref.preferred_payment or "Razorpay UPI Checkout",
+        preferred_upi=pref.preferred_upi_masked or "",
+        avatar_color=pref.avatar_color or "#B4471F",
+        avatar_photo=pref.avatar_photo_data or "",
+        updated_at=pref.updated_at,
+    )
+

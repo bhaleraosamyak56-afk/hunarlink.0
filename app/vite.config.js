@@ -59,6 +59,7 @@ export default defineConfig(({ command, mode }) => {
       proxy: {
         /* HunarSathi AI Buyer Chatbot (:5050) — matched before /api -> FastAPI (:8000) */
         '/api/chat': { target: 'http://127.0.0.1:5050', changeOrigin: true },
+        '/api/session': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/health': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/warmup': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/reset': { target: 'http://127.0.0.1:5050', changeOrigin: true },

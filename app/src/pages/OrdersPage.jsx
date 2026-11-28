@@ -416,9 +416,15 @@ function OrderCard({ order: o, user, draft, onDraft, onAdvance, onReview }) {
                 <IconTruck size={15} /> Live Shipment Status &mdash; {stageInfo.desc}
               </span>
               {stage < 5 ? (
-                <button type="button" className="btn-link-edit" onClick={onAdvance}>
-                  Simulate Next Stage &rarr;
-                </button>
+                o.source !== 'backend' ? (
+                  <button type="button" className="btn-link-edit" onClick={onAdvance}>
+                    Simulate Next Stage &rarr;
+                  </button>
+                ) : (
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-500)' }}>
+                    {o.fulfilmentStatus || stageInfo.label}
+                  </span>
+                )
               ) : (
                 <span
                   style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--success-600)' }}

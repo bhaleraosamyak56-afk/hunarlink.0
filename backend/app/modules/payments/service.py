@@ -753,13 +753,15 @@ def handle_razorpay_webhook(
     order_obj = repository.get_order_for_payment(db, payment)
 
     if event_type in ("payment.captured", "order.paid"):
-        amount_paise = payment_entity.get("amount") or order_entity.get("amount_paid") or rupees_to_paise(payment.amount)
+        raw_amount = payment_entity.get("amount")
+        if raw_amount is None:
+            raw_amount = order_entity.get("amount_paid")
         currency = str(payment_entity.get("currency") or order_entity.get("currency") or "INR").upper()
         expected_paise = rupees_to_paise(payment.amount)
 
-        if int(amount_paise) != expected_paise or currency != payment.currency_code.upper():
+        if raw_amount is None or int(raw_amount) != expected_paise or currency != payment.currency_code.upper():
             webhook_row.processing_status = "FAILED_AMOUNT_OR_CURRENCY_MISMATCH"
-            webhook_row.error_summary = f"Expected {expected_paise} {payment.currency_code}, got {amount_paise} {currency}"
+            webhook_row.error_summary = f"Expected {expected_paise} {payment.currency_code}, got {raw_amount} {currency}"
             payment.payment_status = "RECONCILIATION_REQUIRED"
         elif order_obj is not None:
             _apply_verified_capture(
@@ -767,7 +769,7 @@ def handle_razorpay_webhook(
                 payment=payment,
                 order_obj=order_obj,
                 provider_payment_id=str(rzp_payment_id or payment.provider_payment_id or ""),
-                captured_amount_rupees=paise_to_rupees(int(amount_paise)),
+                captured_amount_rupees=paise_to_rupees(int(raw_amount)),
                 event_source="WEBHOOK",
             )
             webhook_row.processing_status = "PROCESSED"

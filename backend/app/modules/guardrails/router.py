@@ -270,6 +270,7 @@ def download_document(
         path=file_path,
         media_type=scan_row.detected_mime_type,
         filename=f"{scan_row.id}{file_path.suffix}",
+        content_disposition_type="attachment",
         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
 

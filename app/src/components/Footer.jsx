@@ -177,8 +177,14 @@ export default function Footer() {
             >
               GI Authenticity Charter
             </button>
-            <button type="button" className="footer-link-btn" onClick={() => navigate('/orders')}>
-              Insured Transit &amp; Checkout Policy
+            <button type="button" className="footer-link-btn" onClick={() => navigate('/shipping-policy')}>
+              Insured Transit &amp; Shipping Policy
+            </button>
+            <button type="button" className="footer-link-btn" onClick={() => navigate('/returns-policy')}>
+              Returns &amp; Refunds SLA
+            </button>
+            <button type="button" className="footer-link-btn" onClick={() => navigate('/terms')}>
+              Terms of Service
             </button>
             <button type="button" className="footer-link-btn" onClick={() => navigate('/privacy')}>
               Privacy &amp; DPDP Promise

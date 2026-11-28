@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import struct
 import uuid
 from dataclasses import dataclass
@@ -20,6 +21,36 @@ from pathlib import Path
 from fastapi import HTTPException, status
 
 from app.modules.guardrails.providers.malware_scanner import MalwareScanner
+
+_PDF_HEX_ESCAPE_RE = re.compile(rb"#([0-9a-fA-F]{2})")
+_PDF_ACTIVE_TOKENS = (
+    b"/javascript",
+    b"/js",
+    b"/openaction",
+    b"/aa",
+    b"/launch",
+    b"/embeddedfile",
+    b"/richmedia",
+    b"/submitform",
+    b"/gotor",
+    b"/importdata",
+)
+
+
+def _decode_pdf_name_escapes(raw: bytes) -> bytes:
+    """Normalize PDF `#XX` name-hex escapes before inspecting dangerous action names."""
+    return _PDF_HEX_ESCAPE_RE.sub(lambda m: bytes([int(m.group(1), 16)]), raw).lower()
+
+
+def _validate_pdf_safety(payload: bytes) -> None:
+    """Reject PDFs containing embedded scripts, auto-actions, attachments, or launch triggers."""
+    normalized = _decode_pdf_name_escapes(payload)
+    for token in _PDF_ACTIVE_TOKENS:
+        if re.search(re.escape(token) + rb"(?![a-z0-9])", normalized):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="PDF contains disallowed active content (scripts, auto-actions, or embedded files).",
+            )
 
 MAX_IMAGE_DIMENSION = 12_000
 MAX_IMAGE_PIXELS = 50_000_000
@@ -254,14 +285,9 @@ def validate_and_store_private_document(
             ),
         )
 
-    # Extra defense for PDFs: block embedded JavaScript / launch actions in seller docs
-    if detected_mime == "application/pdf" and (
-        b"/JavaScript" in payload or b"/JS " in payload or b"/Launch" in payload
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="PDF contains disallowed embedded script/launch actions.",
-        )
+    # Extra defense for PDFs: block embedded JavaScript, auto-actions, and attachments
+    if detected_mime == "application/pdf":
+        _validate_pdf_safety(payload)
 
     scan = malware_scanner.scan_bytes(payload)
     if scan.scan_status == "INFECTED":

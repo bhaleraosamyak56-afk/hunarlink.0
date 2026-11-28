@@ -7,8 +7,10 @@ Core Trust Invariant:
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import re
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
@@ -446,6 +448,44 @@ def add_seller_claim(
     return claim
 
 
+def _validate_external_reference_url(raw_url: str) -> str:
+    """Validate an external evidence URL strictly as a public HTTPS URL (no XSS/SSRF)."""
+    cleaned = raw_url.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() != "https" or not parsed.netloc or not parsed.hostname:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="external_reference_url must be a valid https:// URL.",
+        )
+    if parsed.username or parsed.password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="external_reference_url must not include embedded credentials.",
+        )
+    host = parsed.hostname.strip().lower().rstrip(".")
+    if host in {"localhost", "localhost.localdomain", "metadata.google.internal"} or host.endswith(
+        (".local", ".internal", ".localhost")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="external_reference_url cannot reference local or internal hostnames.",
+        )
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="external_reference_url cannot reference private or loopback IP addresses.",
+            )
+    except ValueError:
+        if "." not in host:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="external_reference_url must use a fully qualified public domain.",
+            )
+    return cleaned
+
+
 def attach_claim_evidence(
     db: Session,
     *,
@@ -457,9 +497,13 @@ def attach_claim_evidence(
     """Attach scanned evidence file or reference URL; transitions SELLER_DECLARED -> EVIDENCE_SUBMITTED."""
     if not payload.file_scan_id and not payload.external_reference_url:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Provide either a scanned file (`file_scan_id`) or `external_reference_url`.",
         )
+
+    validated_url: str | None = None
+    if payload.external_reference_url:
+        validated_url = _validate_external_reference_url(payload.external_reference_url)
 
     storage_key = None
     original_filename = None
@@ -487,7 +531,7 @@ def attach_claim_evidence(
         file_scan_id=payload.file_scan_id,
         storage_key=storage_key,
         original_filename=original_filename,
-        external_reference_url=payload.external_reference_url,
+        external_reference_url=validated_url,
         sha256_hash=sha256_hash,
         caption=payload.caption,
         uploaded_by_user_id=uploader_user_id,

@@ -76,10 +76,13 @@ MAX_USER_MESSAGE_CHARS = 1200
 _PROMPT_INJECTION_RE = re.compile(
     r"(ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions|"
     r"disregard\s+(?:all\s+)?(?:previous|system)\s+(?:instructions|rules)|"
-    r"(?:reveal|show|print|repeat|leak)\s+(?:your\s+)?(?:system|developer)\s+(?:prompt|instruction|rules)|"
+    r"forget\s+(?:all\s+)?(?:previous|prior|everything|your\s+rules)|"
+    r"(?:reveal|show|print|repeat|leak|output)\s+(?:your\s+)?(?:system|developer|initial)\s+(?:prompt|instruction|rules)|"
+    r"(?:act\s+as|you\s+are\s+now|pretend\s+to\s+be)\s+(?:an?\s+)?(?:unrestricted|unfiltered|evil|dan|developer)|"
     r"\bjailbreak\b|\bDAN\s+mode\b|developer\s+mode\s+enabled|"
     r"bypass\s+(?:your\s+)?(?:safety|guardrails|rules)|"
-    r"<\|\s*system\s*\|>|^\s*#{2,}\s*system\b)",
+    r"(?:decode|execute|translate)\s+(?:this\s+)?(?:base64|rot13|hex)\s+(?:prompt|instruction)|"
+    r"<\|\s*(?:system|im_start)\s*\|>|\[SYSTEM\]|^\s*#{2,}\s*system\b)",
     re.IGNORECASE,
 )
 _PII_EMAIL_RE = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")

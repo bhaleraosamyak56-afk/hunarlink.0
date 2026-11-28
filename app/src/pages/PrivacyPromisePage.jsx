@@ -268,6 +268,13 @@ export default function PrivacyPromisePage() {
           {content.ctaProfile}
         </Link>
         <Link
+          to="/terms"
+          className="btn-orange-outline"
+          style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+        >
+          Terms &amp; Refund SLA
+        </Link>
+        <Link
           to="/"
           className="btn-orange-outline"
           style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}

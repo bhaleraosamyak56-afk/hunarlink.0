@@ -305,6 +305,7 @@ function ClerkBridgeInner({ children }) {
     setBuyerProfile,
     hydrateFromBackend,
     clearSessionState,
+    registerAuthTokenGetter,
     toast
   } = useStore();
 
@@ -1043,6 +1044,11 @@ function ClerkBridgeInner({ children }) {
     }
   }, [isSignedIn, clerkGetToken]);
 
+  useEffect(() => {
+    registerAuthTokenGetter(getToken);
+    return () => registerAuthTokenGetter(null);
+  }, [getToken, registerAuthTokenGetter]);
+
   const sendEmailCode = useCallback(
     async (emailAddress, role = 'buyer', authMode = 'signin', password = '') => {
       const cleaned = String(emailAddress || '').trim().toLowerCase();
@@ -1219,13 +1225,19 @@ function ClerkBridgeInner({ children }) {
             if (missing.includes('first_name')) patch.firstName = localPrefix;
             if (missing.includes('last_name')) patch.lastName = 'Member';
             if (missing.includes('username')) {
-              patch.username = `${localPrefix}_${Math.floor(1000 + Math.random() * 9000)}`;
+              const rnd = new Uint32Array(1);
+              window.crypto.getRandomValues(rnd);
+              patch.username = `${localPrefix}_${1000 + (rnd[0] % 9000)}`;
             }
             if (missing.includes('password')) {
-              const randTail = `${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
+              const bytes = new Uint8Array(12);
+              window.crypto.getRandomValues(bytes);
+              const randTail = Array.from(bytes, (b) => b.toString(36).padStart(2, '0'))
+                .join('')
+                .slice(0, 14);
               patch.password = evaluatePassword(trimmedPassword).isValid
                 ? trimmedPassword
-                : `Hl!Kmr#${randTail.slice(0, 12)}9A@2026`;
+                : `Hl!Kmr#${randTail}9A@2026`;
             }
             if (missing.includes('legal_accepted')) {
               patch.legalAccepted = true;

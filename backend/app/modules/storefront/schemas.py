@@ -103,10 +103,10 @@ class ShippingAddressInput(BaseModel):
 
 
 class CreateRetailOrderRequest(BaseModel):
-    """Browser sends ONLY listing IDs, quantities, shipping address, and payment method.
+    """Browser sends ONLY listing IDs, quantities, shipping address, coupon code, and payment method.
 
     Notice: No price, discount, or total field is accepted from the browser;
-    FastAPI computes every monetary figure from MySQL seller_product_listings.
+    FastAPI computes every monetary figure (including coupon discounts) from MySQL.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -115,6 +115,43 @@ class CreateRetailOrderRequest(BaseModel):
     shipping_address: ShippingAddressInput
     payment_method: Literal["RAZORPAY_STANDARD", "COD"] = "RAZORPAY_STANDARD"
     payment_label: str | None = Field(default=None, max_length=120)
+    coupon_code: str | None = Field(default=None, max_length=64)
+
+
+class CouponValidateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    coupon_code: str = Field(..., min_length=2, max_length=64)
+    items: list[RetailOrderLineInput] = Field(..., min_length=1, max_length=50)
+
+
+class CouponValidateResponse(BaseModel):
+    valid: bool
+    coupon_code: str
+    discount_amount: Decimal
+    subtotal_amount: Decimal
+    total_amount: Decimal
+    description: str | None = None
+
+
+class AdminListingModerationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    listing_status: Literal["ACTIVE", "PAUSED", "REJECTED"]
+
+
+class AdminArtisanApplicationDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["APPROVE", "REJECT"]
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class AdminSellerVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["APPROVED", "REJECTED"]
+    notes: str | None = Field(default=None, max_length=1000)
 
 
 class SellerStudioListingInput(BaseModel):
@@ -158,6 +195,7 @@ class RetailOrderSummaryResponse(BaseModel):
     order_scope: str = "RETAIL"
     payment_method: str
     payment_label: str | None = None
+    coupon_code: str | None = None
     payment_status: str
     fulfilment_status: str
     currency_code: str

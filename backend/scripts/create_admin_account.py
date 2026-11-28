@@ -49,6 +49,8 @@ from app.models.core_models import (
 )
 
 ADMIN_PERMISSIONS = [
+    ("users.read", "identity", False),
+    ("sellers.review", "sellers", False),
     ("payments.read", "payments", False),
     ("payments.refund", "payments", True),
     ("guardrails.read", "guardrails", False),

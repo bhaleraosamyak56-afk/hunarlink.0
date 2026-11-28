@@ -175,6 +175,7 @@ class AdminPasswordLoginRequest(BaseModel):
 
     email: str = Field(..., min_length=3, max_length=255)
     password: str = Field(..., min_length=1, max_length=255)
+    totp_code: str | None = Field(default=None, max_length=16)
 
 
 class AdminPasswordLoginResponse(BaseModel):
@@ -184,7 +185,70 @@ class AdminPasswordLoginResponse(BaseModel):
     user_id: str
     email: str
     display_name: str
+    mfa_enabled: bool = False
     admin_permissions: list[str] = Field(default_factory=list)
+
+
+class AdminMfaStatusResponse(BaseModel):
+    mfa_enabled: bool
+    mfa_enabled_at: datetime | None = None
+    token_version: int = 1
+
+
+class AdminMfaSetupResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+    qr_svg: str
+
+
+class AdminMfaVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    totp_code: str = Field(..., min_length=6, max_length=16)
+
+
+class AdminMfaDisableRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(..., min_length=1, max_length=255)
+    totp_code: str = Field(..., min_length=6, max_length=16)
+
+
+class WishlistSyncRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class WishlistResponse(BaseModel):
+    product_ids: list[str] = Field(default_factory=list)
+
+
+class UserPreferencesUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    last_name: str | None = Field(default=None, max_length=100)
+    phone: str | None = Field(default=None, max_length=32)
+    gender: str | None = Field(default=None, max_length=32)
+    dob: str | None = Field(default=None, max_length=16)
+    preferred_payment: str | None = Field(default=None, max_length=64)
+    preferred_upi: str | None = Field(default=None, max_length=120)
+    avatar_color: str | None = Field(default=None, max_length=16)
+    avatar_photo: str | None = Field(default=None, max_length=120_000)
+
+
+class UserPreferencesResponse(BaseModel):
+    first_name: str | None = None
+    last_name: str | None = None
+    phone: str | None = None
+    gender: str = ""
+    dob: str = ""
+    preferred_payment: str = "Razorpay UPI Checkout"
+    preferred_upi: str = ""
+    avatar_color: str = "#B4471F"
+    avatar_photo: str = ""
+    updated_at: datetime | None = None
 
 
 ConsentScopeLiteral = Literal[

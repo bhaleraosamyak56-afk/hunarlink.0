@@ -14,22 +14,30 @@ from __future__ import annotations
 import re
 import uuid
 from collections import defaultdict
+from datetime import timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_log
-from app.core.auth import AuthenticatedPrincipal, get_current_principal, require_admin_permission
+from app.core.auth import (
+    AuthenticatedPrincipal,
+    get_current_principal,
+    require_admin_permission,
+    require_any_admin_permission,
+)
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.security import SlidingWindowRateLimiter
+from app.core.security import SlidingWindowRateLimiter, get_client_ip
 from app.models.base import new_uuid, utcnow
 from app.models.core_models import (
     AdminCredential,
     AuditLog,
     Category,
+    Coupon,
+    CouponUsage,
     PlatformRole,
     Product,
     ProductImage,
@@ -46,22 +54,29 @@ from app.models.core_models import (
     UserAddress,
     UserLoginLog,
     UserRoleAssignment,
+    WarehouseStock,
 )
 from app.models.guardrail_models import FileSecurityScan
 from app.modules.auth.deletion import execute_user_deletion
 from app.modules.auth.schemas import AdminDeleteUserRequest, DeleteAccountResponse
 from app.modules.guardrails import repository as guardrail_repo, service as guardrail_service
 from app.modules.guardrails.rules.input_validation import validate_safe_text
+from app.modules.guardrails.rules.inventory import reserve_stock_atomic
 from app.modules.guardrails.schemas import (
     GuardrailOutcome,
     GuardrailResponse,
     SellerListingInput,
 )
 from app.modules.storefront.schemas import (
+    AdminArtisanApplicationDecisionRequest,
+    AdminListingModerationRequest,
+    AdminSellerVerifyRequest,
     ArtisanDetailResponse,
     ArtisanReviewItem,
     ArtisanSummaryItem,
     CatalogProductItem,
+    CouponValidateRequest,
+    CouponValidateResponse,
     CreateProductReviewRequest,
     CreateRetailOrderRequest,
     ProductReviewItem,
@@ -99,7 +114,7 @@ _SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,178}[a-z0-9])?$")
 
 
 def _check_lookup_rate_limit(limiter: SlidingWindowRateLimiter, request: Request, response: Response) -> None:
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request, trust_proxy=get_settings().trust_proxy_headers)
     allowed, retry_after = limiter.allow(client_ip)
     if not allowed:
         response.headers["Retry-After"] = str(retry_after)
@@ -461,7 +476,8 @@ def _compute_product_reviews_summary(
     product: Product,
     seller: SellerProfile,
 ) -> ProductReviewsSummaryResponse:
-    ProductReview.__table__.create(bind=db.get_bind(), checkfirst=True)
+    if not get_settings().is_production:
+        ProductReview.__table__.create(bind=db.get_bind(), checkfirst=True)
     db_rows = db.execute(
         select(ProductReview, User)
         .join(User, User.id == ProductReview.reviewer_user_id)
@@ -634,7 +650,8 @@ def create_product_review(
         )
 
     listing, product, _category, seller, _artisan_user = _resolve_active_catalog_row(db, identifier)
-    ProductReview.__table__.create(bind=db.get_bind(), checkfirst=True)
+    if not get_settings().is_production:
+        ProductReview.__table__.create(bind=db.get_bind(), checkfirst=True)
 
     clean_title = _scrub_review_pii((payload.title or "").strip()) or None
     clean_body = _scrub_review_pii(payload.review_body.strip()) or ""
@@ -952,6 +969,7 @@ def _serialize_order(order: RetailOrder, items: list[RetailOrderItem]) -> Retail
         order_scope="RETAIL",
         payment_method=order.payment_method,
         payment_label=snap.get("payment_label"),
+        coupon_code=snap.get("coupon_code"),
         payment_status=order.payment_status,
         fulfilment_status=order.fulfilment_status,
         currency_code=order.currency_code,
@@ -979,6 +997,181 @@ def _serialize_order(order: RetailOrder, items: list[RetailOrderItem]) -> Retail
     )
 
 
+def _ensure_coupon_tables_and_defaults(db: Session, settings: Settings) -> None:
+    if settings.is_production:
+        return
+    Coupon.__table__.create(bind=db.get_bind(), checkfirst=True)
+    CouponUsage.__table__.create(bind=db.get_bind(), checkfirst=True)
+    existing_any = db.scalar(select(Coupon.id).limit(1))
+    if existing_any is None:
+        now = utcnow()
+        end = now + timedelta(days=3650)
+        db.add_all(
+            [
+                Coupon(
+                    id=new_uuid(),
+                    code="VALLEY10",
+                    description="10% artisan direct craft privilege",
+                    discount_type="PERCENTAGE",
+                    discount_value=Decimal("10.00"),
+                    max_discount_amount=Decimal("25000.00"),
+                    min_order_amount=Decimal("1000.00"),
+                    currency_code="INR",
+                    applicable_scope="RETAIL",
+                    max_total_redemptions=None,
+                    max_per_user=1,
+                    starts_at=now - timedelta(days=1),
+                    ends_at=end,
+                    is_active=True,
+                ),
+                Coupon(
+                    id=new_uuid(),
+                    code="FIRSTCRAFT",
+                    description="INR 2,500 first heritage acquisition credit",
+                    discount_type="FIXED_AMOUNT",
+                    discount_value=Decimal("2500.00"),
+                    max_discount_amount=Decimal("2500.00"),
+                    min_order_amount=Decimal("5000.00"),
+                    currency_code="INR",
+                    applicable_scope="RETAIL",
+                    max_total_redemptions=None,
+                    max_per_user=1,
+                    starts_at=now - timedelta(days=1),
+                    ends_at=end,
+                    is_active=True,
+                ),
+            ]
+        )
+        db.flush()
+
+
+def _evaluate_and_calculate_coupon(
+    db: Session,
+    *,
+    coupon_code: str,
+    user_id: str,
+    order_subtotal: Decimal,
+    scope: str = "RETAIL",
+    settings: Settings,
+) -> tuple[Coupon, Decimal]:
+    _ensure_coupon_tables_and_defaults(db, settings)
+    normalized = coupon_code.strip().upper()
+    coupon = db.scalar(select(Coupon).where(Coupon.code == normalized))
+    if coupon is None or not coupon.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Coupon '{normalized}' is invalid or inactive.",
+        )
+
+    now = utcnow()
+    starts = coupon.starts_at.replace(tzinfo=None) if coupon.starts_at.tzinfo else coupon.starts_at
+    ends = (
+        (coupon.ends_at.replace(tzinfo=None) if coupon.ends_at.tzinfo else coupon.ends_at)
+        if coupon.ends_at is not None
+        else None
+    )
+    if now < starts or (ends is not None and now > ends):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Coupon '{normalized}' is expired or not yet active.",
+        )
+    if coupon.applicable_scope not in (scope, "BOTH"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Coupon '{normalized}' does not apply to {scope.lower()} orders.",
+        )
+    if coupon.currency_code.upper() != "INR":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Coupon currency mismatch.",
+        )
+    if order_subtotal < Decimal(coupon.min_order_amount):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Coupon '{normalized}' requires a minimum order of INR {coupon.min_order_amount}.",
+        )
+
+    if coupon.max_total_redemptions is not None:
+        total_used = int(
+            db.scalar(
+                select(func.count(CouponUsage.id)).where(CouponUsage.coupon_id == coupon.id)
+            )
+            or 0
+        )
+        if total_used >= coupon.max_total_redemptions:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Coupon '{normalized}' has reached its maximum redemption limit.",
+            )
+
+    user_used = int(
+        db.scalar(
+            select(func.count(CouponUsage.id)).where(
+                CouponUsage.coupon_id == coupon.id,
+                CouponUsage.user_id == user_id,
+            )
+        )
+        or 0
+    )
+    if user_used >= coupon.max_per_user:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Coupon '{normalized}' has already been redeemed the maximum allowed times for your account.",
+        )
+
+    if coupon.discount_type == "PERCENTAGE":
+        raw_discount = (order_subtotal * Decimal(coupon.discount_value) / Decimal("100")).quantize(
+            Decimal("0.01")
+        )
+        if coupon.max_discount_amount is not None:
+            raw_discount = min(raw_discount, Decimal(coupon.max_discount_amount))
+    else:
+        raw_discount = Decimal(coupon.discount_value).quantize(Decimal("0.01"))
+
+    max_allowed = max(Decimal("0.00"), order_subtotal - Decimal("1.00"))
+    discount_amount = min(raw_discount, max_allowed).quantize(Decimal("0.01"))
+    return coupon, discount_amount
+
+
+@router.post("/catalog/coupons/validate", response_model=CouponValidateResponse)
+def validate_retail_coupon(
+    payload: CouponValidateRequest,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> CouponValidateResponse:
+    """Validate a coupon server-side against live DB listing totals & redemption limits."""
+    subtotal = Decimal("0.00")
+    for req_item in payload.items:
+        listing = db.scalar(
+            select(SellerProductListing).where(SellerProductListing.id == req_item.seller_listing_id)
+        )
+        if listing is None or listing.listing_status != "ACTIVE":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Listing '{req_item.seller_listing_id}' is unavailable or inactive.",
+            )
+        subtotal += (Decimal(listing.selling_price) * Decimal(req_item.quantity)).quantize(Decimal("0.01"))
+
+    coupon, discount_amount = _evaluate_and_calculate_coupon(
+        db,
+        coupon_code=payload.coupon_code,
+        user_id=principal.user_id,
+        order_subtotal=subtotal,
+        scope="RETAIL",
+        settings=settings,
+    )
+    total_after = (subtotal - discount_amount).quantize(Decimal("0.01"))
+    return CouponValidateResponse(
+        valid=True,
+        coupon_code=coupon.code,
+        discount_amount=discount_amount,
+        subtotal_amount=subtotal,
+        total_amount=total_after,
+        description=coupon.description,
+    )
+
+
 @router.post(
     "/orders/retail",
     response_model=RetailOrderSummaryResponse,
@@ -988,6 +1181,7 @@ def create_retail_order_from_cart(
     payload: CreateRetailOrderRequest,
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> RetailOrderSummaryResponse:
     """Create a server-validated RetailOrder whose totals come strictly from DB prices."""
     buyer = db.scalar(select(User).where(User.id == principal.user_id))
@@ -1053,10 +1247,25 @@ def create_retail_order_from_cart(
         order_subtotal += line_total
         grouped_lines[seller.id].append((listing, product, variant, req_item.quantity, line_total))
 
+    discount_amount = Decimal("0.00")
+    applied_coupon: Coupon | None = None
+    if payload.coupon_code and payload.coupon_code.strip():
+        applied_coupon, discount_amount = _evaluate_and_calculate_coupon(
+            db,
+            coupon_code=payload.coupon_code,
+            user_id=principal.user_id,
+            order_subtotal=order_subtotal,
+            scope="RETAIL",
+            settings=settings,
+        )
+
+    final_total = (order_subtotal - discount_amount).quantize(Decimal("0.01"))
     is_cod = payload.payment_method == "COD"
     addr_snap = payload.shipping_address.model_dump(mode="json")
     if payload.payment_label:
         addr_snap["payment_label"] = payload.payment_label.strip()
+    if applied_coupon is not None:
+        addr_snap["coupon_code"] = applied_coupon.code
 
     order = RetailOrder(
         id=new_uuid(),
@@ -1065,10 +1274,10 @@ def create_retail_order_from_cart(
         shipping_address_snapshot_json=addr_snap,
         currency_code="INR",
         subtotal_amount=order_subtotal,
-        discount_amount=Decimal("0.00"),
+        discount_amount=discount_amount,
         tax_amount=Decimal("0.00"),
         shipping_fee=Decimal("0.00"),
-        total_amount=order_subtotal,
+        total_amount=final_total,
         payment_method=payload.payment_method,
         payment_status="COD_PENDING" if is_cod else "PENDING",
         fulfilment_status="CONFIRMED" if is_cod else "PENDING_PAYMENT",
@@ -1076,6 +1285,18 @@ def create_retail_order_from_cart(
     )
     db.add(order)
     db.flush()
+
+    if applied_coupon is not None:
+        db.add(
+            CouponUsage(
+                id=new_uuid(),
+                coupon_id=applied_coupon.id,
+                user_id=principal.user_id,
+                retail_order_id=order.id,
+                discount_applied=discount_amount,
+                currency_code="INR",
+            )
+        )
 
     created_items: list[RetailOrderItem] = []
     for seller_profile_id, seller_items in grouped_lines.items():
@@ -1094,6 +1315,38 @@ def create_retail_order_from_cart(
         db.flush()
 
         for listing, product, variant, qty, line_total in seller_items:
+            # Atomically reserve warehouse stock whenever inventory rows exist for this SKU/listing
+            stock_candidates = list(
+                db.scalars(
+                    select(WarehouseStock).where(
+                        or_(
+                            WarehouseStock.seller_listing_id == listing.id,
+                            WarehouseStock.product_variant_id == variant.id,
+                        )
+                    )
+                ).all()
+            )
+            if stock_candidates:
+                qty_dec = Decimal(qty)
+                preferred = [
+                    s for s in stock_candidates if s.seller_listing_id == listing.id and s.available_quantity >= qty_dec
+                ]
+                fallback = [s for s in stock_candidates if s.available_quantity >= qty_dec]
+                chosen_stock = preferred[0] if preferred else (fallback[0] if fallback else None)
+                if chosen_stock is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=f"Insufficient stock for '{listing.listing_title}'; overselling prevented.",
+                    )
+                reserve_stock_atomic(
+                    db,
+                    warehouse_stock_id=chosen_stock.id,
+                    quantity=qty_dec,
+                    scope="RETAIL",
+                    actor_user_id=principal.user_id,
+                    retail_order_id=order.id,
+                )
+
             row = RetailOrderItem(
                 id=new_uuid(),
                 retail_order_id=order.id,
@@ -1140,7 +1393,11 @@ def list_my_retail_orders(
 
 @router.get("/admin/overview")
 def admin_live_overview(
-    admin: AuthenticatedPrincipal = Depends(require_admin_permission("payments.read")),
+    admin: AuthenticatedPrincipal = Depends(
+        require_any_admin_permission(
+            "users.read", "sellers.review", "guardrails.read", "guardrails.decide", "payments.read"
+        )
+    ),
     db: Session = Depends(get_db),
 ) -> dict:
     """Strictly admin-only real database snapshot for the Admin Console."""
@@ -1222,13 +1479,19 @@ def admin_live_overview(
     pending_apps_count = sum(
         1 for a in applications if a.application_status in {"SUBMITTED", "UNDER_REVIEW", "NEEDS_MORE_INFO"}
     )
+    can_view_kyc_docs = (
+        admin.has_permission("sellers.review")
+        or admin.has_permission("guardrails.read")
+        or admin.has_permission("guardrails.decide")
+    )
     incomplete_artisan_users = [
         u
         for u in users
         if "DIRECT_SELLER" in roles_by_user_id.get(u.id, []) and u.id not in seller_by_user_id
     ]
 
-    UserLoginLog.__table__.create(bind=db.get_bind(), checkfirst=True)
+    if not get_settings().is_production:
+        UserLoginLog.__table__.create(bind=db.get_bind(), checkfirst=True)
     login_logs = list(
         db.scalars(
             select(UserLoginLog).order_by(UserLoginLog.created_at.desc()).limit(500)
@@ -1436,20 +1699,28 @@ def admin_live_overview(
                 ),
                 "claimed_gi_code": app_row.claimed_gi_code,
                 "skill_description": (app_row.submitted_metadata or {}).get("skill_description"),
-                "artisan_card_scan_id": (app_row.submitted_metadata or {}).get("artisan_card_scan_id")
-                or next(
-                    (
-                        scan_id_by_key.get(d.storage_key)
-                        for d in docs_by_app_id.get(app_row.id, [])
-                        if scan_id_by_key.get(d.storage_key)
-                    ),
-                    None,
-                ),
-                "artisan_card_filename": (app_row.submitted_metadata or {}).get("artisan_card_filename")
-                or next(
-                    (d.original_filename for d in docs_by_app_id.get(app_row.id, [])),
-                    None,
-                ),
+                "artisan_card_scan_id": (
+                    (app_row.submitted_metadata or {}).get("artisan_card_scan_id")
+                    or next(
+                        (
+                            scan_id_by_key.get(d.storage_key)
+                            for d in docs_by_app_id.get(app_row.id, [])
+                            if scan_id_by_key.get(d.storage_key)
+                        ),
+                        None,
+                    )
+                )
+                if can_view_kyc_docs
+                else None,
+                "artisan_card_filename": (
+                    (app_row.submitted_metadata or {}).get("artisan_card_filename")
+                    or next(
+                        (d.original_filename for d in docs_by_app_id.get(app_row.id, [])),
+                        None,
+                    )
+                )
+                if can_view_kyc_docs
+                else None,
                 "review_decision_notes": app_row.review_decision_notes,
                 "created_at": app_row.created_at.isoformat(),
             }
@@ -1570,7 +1841,9 @@ def admin_users_by_role(
     role_code: str | None = None,
     activity: str = "all",
     q: str | None = None,
-    admin: AuthenticatedPrincipal = Depends(require_admin_permission("payments.read")),
+    admin: AuthenticatedPrincipal = Depends(
+        require_any_admin_permission("users.read", "guardrails.decide", "sellers.review", "payments.read")
+    ),
     db: Session = Depends(get_db),
 ) -> dict:
     """Dedicated admin endpoint separating Registered vs Logged-In users per role."""
@@ -2006,18 +2279,13 @@ def publish_studio_listing(
 @router.post("/admin/listings/{listing_id}/moderate")
 def admin_moderate_listing(
     listing_id: str,
-    payload: dict,
+    payload: AdminListingModerationRequest,
     request: Request,
-    admin: AuthenticatedPrincipal = Depends(require_admin_permission("guardrails.decide")),
+    admin: AuthenticatedPrincipal = Depends(require_any_admin_permission("guardrails.decide", "catalog.approve")),
     db: Session = Depends(get_db),
 ) -> dict:
     """Allow an authorized Admin to approve (`ACTIVE`), pause (`PAUSED`), or reject (`REJECTED`) a listing."""
-    target_status = str(payload.get("listing_status") or "").strip().upper()
-    if target_status not in {"ACTIVE", "PAUSED", "REJECTED"}:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="listing_status must be ACTIVE, PAUSED, or REJECTED.",
-        )
+    target_status = payload.listing_status
     listing = db.scalar(select(SellerProductListing).where(SellerProductListing.id == listing_id))
     if listing is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found.")
@@ -2048,9 +2316,9 @@ def admin_moderate_listing(
 @router.post("/admin/artisan-applications/{application_id}/decision")
 def admin_decide_artisan_application(
     application_id: str,
-    payload: dict,
+    payload: AdminArtisanApplicationDecisionRequest,
     request: Request,
-    admin: AuthenticatedPrincipal = Depends(require_admin_permission("guardrails.decide")),
+    admin: AuthenticatedPrincipal = Depends(require_any_admin_permission("guardrails.decide", "sellers.review")),
     db: Session = Depends(get_db),
 ) -> dict:
     """Approve or Reject a staged Artisan Verification Application from `/admin`.
@@ -2062,13 +2330,8 @@ def admin_decide_artisan_application(
     - `REJECT`: sets `application_status = 'REJECTED'`, `SellerProfile.verification_status = 'REJECTED'`,
       `SellerProfile.profile_status = 'DRAFT'`, and marks linked documents `REJECTED`.
     """
-    decision = str(payload.get("decision") or "").strip().upper()
-    notes = str(payload.get("notes") or "").strip()[:1000] or None
-    if decision not in {"APPROVE", "REJECT"}:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="decision must be APPROVE or REJECT.",
-        )
+    decision = payload.decision
+    notes = (payload.notes or "").strip()[:1000] or None
 
     app_row = db.scalar(
         select(SellerVerificationApplication).where(
@@ -2197,22 +2460,24 @@ def admin_decide_artisan_application(
 @router.post("/admin/sellers/{seller_id}/verify")
 def admin_verify_seller(
     seller_id: str,
-    payload: dict,
-    admin: AuthenticatedPrincipal = Depends(require_admin_permission("guardrails.decide")),
+    payload: AdminSellerVerifyRequest,
+    request: Request,
+    admin: AuthenticatedPrincipal = Depends(require_any_admin_permission("guardrails.decide", "sellers.review")),
     db: Session = Depends(get_db),
 ) -> dict:
     """Allow an authorized Admin to APPROVE or REJECT an artisan's verification status in DB."""
-    decision = str(payload.get("decision") or "").strip().upper()
-    if decision not in {"APPROVED", "REJECTED"}:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="decision must be APPROVED or REJECTED.",
-        )
+    decision = payload.decision
     seller = db.scalar(select(SellerProfile).where(SellerProfile.id == seller_id))
     if seller is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Artisan profile not found.")
+    if seller.user_id == admin.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrators cannot self-approve their own seller profile.",
+        )
 
     prev_verify = seller.verification_status
+    prev_profile = seller.profile_status
     seller.verification_status = decision
     seller.profile_status = "ACTIVE" if decision == "APPROVED" else "DRAFT"
 
@@ -2226,6 +2491,26 @@ def admin_verify_seller(
         latest_app.application_status = decision
         latest_app.reviewed_by_user_id = admin.user_id
 
+    record_audit_log(
+        db,
+        actor_user_id=admin.user_id,
+        actor_role="ADMIN",
+        action=f"ADMIN_SELLER_VERIFY_{decision}",
+        target_type="seller_profiles",
+        target_id=seller.id,
+        reason=(payload.notes or "").strip()[:1000] or f"Seller verification marked {decision}",
+        correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
+        previous_values={
+            "verification_status": prev_verify,
+            "profile_status": prev_profile,
+        },
+        new_values={
+            "verification_status": seller.verification_status,
+            "profile_status": seller.profile_status,
+        },
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
     db.commit()
     return {
         "seller_id": seller.id,

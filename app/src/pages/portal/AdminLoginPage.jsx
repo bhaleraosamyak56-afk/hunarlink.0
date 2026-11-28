@@ -25,6 +25,8 @@ export default function AdminLoginPage({
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [mfaPrompted, setMfaPrompted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -48,13 +50,24 @@ export default function AdminLoginPage({
 
     setSubmitting(true);
     try {
-      const result = await adminPasswordLogin({ email: trimmedEmail, password });
+      const result = await adminPasswordLogin({
+        email: trimmedEmail,
+        password,
+        totpCode: totpCode.trim() || null
+      });
       setPassword('');
+      setTotpCode('');
       if (onAuthenticated) {
         await onAuthenticated(result);
       }
     } catch (err) {
-      setError(err?.message || 'Invalid administrator email or password.');
+      const msg = err?.message || 'Invalid administrator email or password.';
+      if (/MFA_REQUIRED/i.test(msg)) {
+        setMfaPrompted(true);
+        setError('Two-factor authentication is enabled. Enter the 6-digit code from your authenticator app.');
+      } else {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -210,6 +223,44 @@ export default function AdminLoginPage({
                       required
                     />
                   </div>
+
+                  {mfaPrompted ? (
+                    <div className="admin-login-field">
+                      <label htmlFor="admin-totp">6-Digit Authenticator Code (TOTP)</label>
+                      <input
+                        id="admin-totp"
+                        name="totp_code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={8}
+                        placeholder="123456"
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value)}
+                        disabled={submitting}
+                        autoFocus
+                        required
+                      />
+                    </div>
+                  ) : (
+                    <div style={{ textAlign: 'right', marginBottom: '0.75rem' }}>
+                      <button
+                        type="button"
+                        onClick={() => setMfaPrompted(true)}
+                        style={{
+                          background: 'none',
+                          border: 0,
+                          padding: 0,
+                          color: '#8f6b43',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Have 2FA enabled? Enter authenticator code
+                      </button>
+                    </div>
+                  )}
 
                   <button
                     type="submit"

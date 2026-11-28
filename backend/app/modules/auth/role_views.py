@@ -7,6 +7,7 @@ import re
 
 from sqlalchemy import Engine, inspect, text
 
+from app.core.config import get_settings
 from app.models.core_models import ProductReview, UserConsent, UserLoginLog
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
@@ -147,6 +148,12 @@ def backfill_users_account_role(bind_or_engine) -> int:
 
 def ensure_login_tracking_and_views(engine: Engine) -> dict:
     """Idempotently ensure `users.account_role`, `users.last_login_at`, `user_login_logs`, and MySQL views."""
+    if get_settings().is_production:
+        return {
+            "skipped": True,
+            "reason": "Runtime schema DDL is disabled in production; run Alembic migrations.",
+            "views_applied": [],
+        }
     insp = inspect(engine)
     account_role_added = False
     last_login_added = False

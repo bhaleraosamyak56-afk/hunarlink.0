@@ -1,10 +1,11 @@
 """Security middleware: correlation IDs, HTTP security headers, secret redaction, rate limiting."""
 from __future__ import annotations
 
+import ipaddress
 import threading
 import time
 import uuid
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from typing import Any
 
 from fastapi import Request, Response
@@ -24,6 +25,27 @@ SENSITIVE_KEYS = {
     "pin",
     "api_key",
 }
+
+
+def get_client_ip(request: Request, *, trust_proxy: bool = False) -> str:
+    """Resolve caller IP safely, honoring proxy headers only behind trusted local proxies."""
+    peer_ip = request.client.host if request.client and request.client.host else "unknown"
+    if not trust_proxy:
+        return peer_ip
+    try:
+        peer_addr = ipaddress.ip_address(peer_ip)
+        is_trusted_proxy = peer_addr.is_loopback or peer_addr.is_private
+    except ValueError:
+        is_trusted_proxy = False
+    if not is_trusted_proxy:
+        return peer_ip
+    forwarded = (request.headers.get("X-Forwarded-For") or "").strip()
+    if forwarded:
+        candidate = forwarded.split(",")[0].strip()
+        if candidate:
+            return candidate
+    real_ip = (request.headers.get("X-Real-IP") or "").strip()
+    return real_ip or peer_ip
 
 
 def redact_sensitive(data: Any) -> Any:
@@ -72,19 +94,31 @@ class CorrelationAndHeadersMiddleware(BaseHTTPMiddleware):
 
 
 class SlidingWindowRateLimiter:
-    """Thread-safe in-memory sliding-window rate limiter (use Redis in multi-worker prod)."""
+    """Thread-safe bounded sliding-window rate limiter (use Redis in multi-worker prod)."""
 
-    def __init__(self, max_requests: int = 60, window_seconds: int = 60) -> None:
+    def __init__(self, max_requests: int = 60, window_seconds: int = 60, max_keys: int = 10_000) -> None:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self.max_keys = max(100, max_keys)
         self._lock = threading.Lock()
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: OrderedDict[str, deque[float]] = OrderedDict()
 
     def allow(self, key: str) -> tuple[bool, int]:
         now = time.monotonic()
         cutoff = now - self.window_seconds
         with self._lock:
-            bucket = self._hits[key]
+            bucket = self._hits.get(key)
+            if bucket is None:
+                while len(self._hits) >= self.max_keys:
+                    oldest_key, oldest_bucket = next(iter(self._hits.items()))
+                    while oldest_bucket and oldest_bucket[0] < cutoff:
+                        oldest_bucket.popleft()
+                    self._hits.pop(oldest_key, None)
+                bucket = deque()
+                self._hits[key] = bucket
+            else:
+                self._hits.move_to_end(key)
+
             while bucket and bucket[0] < cutoff:
                 bucket.popleft()
             if len(bucket) >= self.max_requests:

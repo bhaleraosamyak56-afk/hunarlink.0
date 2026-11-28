@@ -9,13 +9,22 @@ Security rules:
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import secrets
+import struct
+import threading
+import time
+import uuid
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 import jwt
+from sqlalchemy import inspect as sa_inspect, select
+from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_log
 from app.core.config import Settings
 
 PBKDF2_ITERATIONS = 390_000
@@ -24,12 +33,16 @@ ADMIN_TOKEN_TYPE = "admin_password_session"
 
 # Ephemeral runtime fallback used only in local dev when ADMIN_JWT_SECRET is unset in .env
 _PROCESS_FALLBACK_SECRET = secrets.token_urlsafe(48)
+_REVOKED_JTIS_LOCK = threading.Lock()
+_REVOKED_JTIS_CACHE: set[str] = set()
 
 
 def _signing_secret(settings: Settings) -> str:
     configured = settings.admin_jwt_secret.get_secret_value().strip()
     if configured:
         return configured
+    if settings.is_production:
+        raise RuntimeError("ADMIN_JWT_SECRET must be configured in production.")
     return _PROCESS_FALLBACK_SECRET
 
 
@@ -71,6 +84,7 @@ def create_admin_session_token(
     *,
     user_id: str,
     email: str = "",
+    token_version: int = 1,
     settings: Settings,
 ) -> tuple[str, int]:
     now = datetime.now(timezone.utc)
@@ -78,6 +92,8 @@ def create_admin_session_token(
     # Keep PII (such as email) out of JWT payloads; DB lookup loads current email.
     payload = {
         "sub": user_id,
+        "jti": uuid.uuid4().hex,
+        "tv": int(token_version),
         "iss": ADMIN_JWT_ISSUER,
         "token_type": ADMIN_TOKEN_TYPE,
         "iat": int(now.timestamp()),
@@ -85,6 +101,131 @@ def create_admin_session_token(
     }
     token = jwt.encode(payload, _signing_secret(settings), algorithm="HS256")
     return token, ttl
+
+
+def generate_totp_secret() -> str:
+    """Generate a 160-bit Base32 RFC 6238 secret without padding."""
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def _normalize_base32_secret(secret: str) -> bytes:
+    cleaned = "".join(secret.strip().split()).upper()
+    pad = (-len(cleaned)) % 8
+    return base64.b32decode(cleaned + ("=" * pad), casefold=True)
+
+
+def generate_totp_code(
+    secret: str,
+    *,
+    for_time: int | None = None,
+    step: int = 30,
+    digits: int = 6,
+) -> str:
+    key = _normalize_base32_secret(secret)
+    counter = int((for_time if for_time is not None else time.time()) // step)
+    msg = struct.pack(">Q", counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code_int = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
+    return str(code_int % (10**digits)).zfill(digits)
+
+
+def verify_totp_code(
+    secret: str,
+    code: str,
+    *,
+    for_time: int | None = None,
+    valid_window: int = 1,
+    step: int = 30,
+    digits: int = 6,
+) -> bool:
+    if not secret or not code:
+        return False
+    cleaned = "".join(c for c in code.strip() if c.isdigit())
+    if len(cleaned) != digits:
+        return False
+    ts = int(for_time if for_time is not None else time.time())
+    try:
+        for delta in range(-valid_window, valid_window + 1):
+            candidate = generate_totp_code(secret, for_time=ts + (delta * step), step=step, digits=digits)
+            if hmac.compare_digest(candidate, cleaned):
+                return True
+    except Exception:
+        return False
+    return False
+
+
+def build_totp_uri(*, email: str, secret: str, issuer: str = "HunarLink Admin") -> str:
+    label = quote(f"{issuer}:{email}")
+    iss = quote(issuer)
+    return f"otpauth://totp/{label}?secret={secret}&issuer={iss}&algorithm=SHA1&digits=6&period=30"
+
+
+def get_admin_token_version(db: Session, user_id: str) -> int:
+    try:
+        if not sa_inspect(db.connection()).has_table("admin_security_state"):
+            return 1
+        from app.models.core_models import AdminSecurityState
+
+        row = db.scalar(select(AdminSecurityState).where(AdminSecurityState.user_id == user_id))
+        return int(row.token_version) if row is not None else 1
+    except Exception:
+        return 1
+
+
+def revoke_admin_jti(
+    db: Session,
+    *,
+    jti: str,
+    user_id: str,
+    correlation_id: str = "",
+    ip_address: str | None = None,
+) -> None:
+    clean_jti = (jti or "").strip()
+    if not clean_jti:
+        return
+    with _REVOKED_JTIS_LOCK:
+        _REVOKED_JTIS_CACHE.add(clean_jti)
+        if len(_REVOKED_JTIS_CACHE) > 20_000:
+            _REVOKED_JTIS_CACHE.clear()
+            _REVOKED_JTIS_CACHE.add(clean_jti)
+    record_audit_log(
+        db,
+        actor_user_id=user_id,
+        actor_role="ADMIN",
+        action="ADMIN_SESSION_REVOKED",
+        target_type="admin_sessions",
+        target_id=clean_jti,
+        correlation_id=correlation_id or uuid.uuid4().hex,
+        ip_address=ip_address,
+    )
+
+
+def is_admin_jti_revoked(db: Session, jti: str | None) -> bool:
+    clean_jti = (jti or "").strip()
+    if not clean_jti:
+        return False
+    with _REVOKED_JTIS_LOCK:
+        if clean_jti in _REVOKED_JTIS_CACHE:
+            return True
+    try:
+        from app.models.core_models import AuditLog
+
+        found = db.scalar(
+            select(AuditLog.id)
+            .where(
+                AuditLog.action == "ADMIN_SESSION_REVOKED",
+                AuditLog.target_id == clean_jti,
+            )
+            .limit(1)
+        )
+        if found is not None:
+            with _REVOKED_JTIS_LOCK:
+                _REVOKED_JTIS_CACHE.add(clean_jti)
+            return True
+    except Exception:
+        return False
+    return False
 
 
 def verify_admin_session_token(token: str, settings: Settings) -> dict | None:

@@ -18,16 +18,54 @@
   }
   const API_BASE = resolveApiBase();
   const SESSION_KEY = "hunarsathi_session_id";
+  const SESSION_TOKEN_KEY = "hunarsathi_session_token";
   const HEALTH_TIMEOUT_MS = 2200;
   const STREAM_TIMEOUT_MS = 20000;
 
+  function randomCsprngHex(byteLen) {
+    const bytes = new Uint8Array(byteLen);
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
   function getSessionId() {
     let sid = sessionStorage.getItem(SESSION_KEY);
-    if (!sid) {
-      sid = "buyer-" + Date.now() + "-" + Math.floor(Math.random() * 10000);
+    if (!sid || sid.length < 16) {
+      sid =
+        typeof window.crypto?.randomUUID === "function"
+          ? "buyer-" + window.crypto.randomUUID()
+          : "buyer-" + randomCsprngHex(16);
       sessionStorage.setItem(SESSION_KEY, sid);
     }
     return sid;
+  }
+
+  async function ensureServerSession() {
+    const existingId = sessionStorage.getItem(SESSION_KEY);
+    const existingTok = sessionStorage.getItem(SESSION_TOKEN_KEY);
+    if (existingId && existingId.length >= 16 && existingTok) {
+      return { sessionId: existingId, sessionToken: existingTok };
+    }
+    try {
+      const resp = await fetchWithTimeout(`${API_BASE}/api/session`, { method: "GET" }, 2000);
+      if (resp.ok) {
+        const data = await resp.json().catch(() => null);
+        if (data?.session_id && data?.session_token) {
+          sessionStorage.setItem(SESSION_KEY, data.session_id);
+          sessionStorage.setItem(SESSION_TOKEN_KEY, data.session_token);
+          return { sessionId: data.session_id, sessionToken: data.session_token };
+        }
+      }
+    } catch {}
+    return { sessionId: getSessionId(), sessionToken: existingTok || "" };
+  }
+
+  function buildChatHeaders(sessionToken) {
+    const headers = { "Content-Type": "application/json" };
+    if (sessionToken) {
+      headers["X-Chatbot-Session-Token"] = sessionToken;
+    }
+    return headers;
   }
 
   let backendOnline = false;
@@ -195,12 +233,13 @@
       appendMessage("bot", WELCOME_MSG);
       if (!backendOnline) return;
       try {
+        const sess = await ensureServerSession();
         await fetchWithTimeout(
           `${API_BASE}/api/reset`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ session_id: getSessionId() }),
+            headers: buildChatHeaders(sess.sessionToken),
+            body: JSON.stringify({ session_id: sess.sessionId }),
           },
           2500
         );
@@ -292,12 +331,13 @@
     let accumulated = "";
 
     try {
+      const sess = await ensureServerSession();
       const res = await fetch(`${API_BASE}/api/chat/stream`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildChatHeaders(sess.sessionToken),
         body: JSON.stringify({
           message: message,
-          session_id: getSessionId(),
+          session_id: sess.sessionId,
         }),
         signal: controller.signal,
       });
@@ -362,14 +402,15 @@
   }
 
   async function fetchJsonFromBackend(message, typingEl) {
+    const sess = await ensureServerSession();
     const res = await fetchWithTimeout(
       `${API_BASE}/api/chat`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildChatHeaders(sess.sessionToken),
         body: JSON.stringify({
           message: message,
-          session_id: getSessionId(),
+          session_id: sess.sessionId,
         }),
       },
       STREAM_TIMEOUT_MS

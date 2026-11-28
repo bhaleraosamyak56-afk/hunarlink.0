@@ -7,10 +7,15 @@ import {
   readRecentlyViewed
 } from '../utils/legacy.js';
 import {
+  addWishlistItem,
+  canAttemptBackend,
   fetchArtisans,
   fetchCatalogProducts,
   fetchMyAddresses,
-  fetchMyRetailOrders
+  fetchMyPreferences,
+  fetchMyRetailOrders,
+  fetchMyWishlist,
+  removeWishlistItem
 } from '../services/apiClient.js';
 
 /* ==========================================================================
@@ -36,8 +41,7 @@ const KEYS = {
   reviews: 'hunarlink_reviews',
   sellerInquiries: 'hunarlink_seller_inquiries',
   buyerProfile: 'hunarlink_buyer_profile',
-  platformUsers: 'hunarlink_platform_users',
-  adminToken: 'hunarlink_admin_token'
+  platformUsers: 'hunarlink_platform_users'
 };
 
 const KEY_TO_SLICE = {
@@ -48,8 +52,7 @@ const KEY_TO_SLICE = {
   [KEYS.user]: 'user',
   [KEYS.reviews]: 'reviews',
   [KEYS.sellerInquiries]: 'sellerInquiries',
-  [KEYS.buyerProfile]: 'buyerProfile',
-  [KEYS.adminToken]: 'adminToken'
+  [KEYS.buyerProfile]: 'buyerProfile'
 };
 
 function normaliseAddress(a) {
@@ -197,6 +200,7 @@ function mapDbOrderToUi(o, catalogueList = []) {
     paymentMethod: o.payment_label || o.payment_method,
     paymentStatus: o.payment_status,
     fulfilmentStatus: o.fulfilment_status,
+    source: 'backend',
     address: snap.locality
       ? `${snap.name || ''}, ${snap.locality}, ${snap.city || ''} - ${snap.pincode || ''}`
       : '',
@@ -225,8 +229,7 @@ const SLICE_DEFAULTS = {
   reviews: {},
   sellerInquiries: [],
   buyerProfile: null,
-  platformUsers: [],
-  adminToken: null
+  platformUsers: []
 };
 
 export const PRICE_BOUNDS = { min: 500, max: 250000 };
@@ -264,7 +267,6 @@ const initialState = {
   sellerInquiries: loadStorage(KEYS.sellerInquiries, []),
   buyerProfile: initialRealUser ? loadStorage(KEYS.buyerProfile, null) : null,
   platformUsers: [],
-  adminToken: loadStorage(KEYS.adminToken, null),
   recentlyViewed: initialRealUser ? readRecentlyViewed() : [],
   compareList: [],
   toasts: [],
@@ -299,6 +301,10 @@ function reducer(state, action) {
         dbArtisans: action.artisans,
         orders: action.orders,
         addresses: action.addresses,
+        wishlist: Array.isArray(action.wishlist) ? action.wishlist : state.wishlist,
+        buyerProfile: action.buyerProfile
+          ? { ...(state.buyerProfile || {}), ...action.buyerProfile }
+          : state.buyerProfile,
         dbSyncStatus: 'ready',
         dbSyncError: null
       };
@@ -317,7 +323,7 @@ function reducer(state, action) {
         compareList: []
       };
     case 'auth/prompt':
-      return { ...state, authPrompt: { seq: Date.now() + Math.random(), reason: action.reason } };
+      return { ...state, authPrompt: { seq: Date.now(), reason: action.reason } };
     case 'auth/clearPrompt':
       return { ...state, authPrompt: null };
 
@@ -415,8 +421,6 @@ function reducer(state, action) {
       return { ...state, buyerProfile: action.profile };
     case 'platformUsers/set':
       return { ...state, platformUsers: [] };
-    case 'adminToken/set':
-      return { ...state, adminToken: action.token };
 
     case 'external/sync': {
       const nextVal = action.value === null ? SLICE_DEFAULTS[action.slice] : action.value;
@@ -510,6 +514,11 @@ const StoreCtx = createContext(null);
 export function StoreProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const mounted = useRef(false);
+  const tokenGetterRef = useRef(null);
+
+  const registerAuthTokenGetter = useCallback((fn) => {
+    tokenGetterRef.current = typeof fn === 'function' ? fn : null;
+  }, []);
 
   /* 100% Real DB Catalogue (plus any seller-created listings in current session).
      Zero static frontend SEED_PRODUCTS dummy data. */
@@ -587,12 +596,15 @@ export function StoreProvider({ children }) {
       return [];
     };
     try {
-      const [rawProducts, rawArtisans, rawOrders, rawAddresses] = await Promise.all([
-        fetchCatalogProducts(null, token).catch(() => []),
-        fetchArtisans(token).catch(() => []),
-        fetchMyRetailOrders(token).catch(allowOffline),
-        fetchMyAddresses(token).catch(allowOffline)
-      ]);
+      const [rawProducts, rawArtisans, rawOrders, rawAddresses, rawWishlist, rawPrefs] =
+        await Promise.all([
+          fetchCatalogProducts(null, token).catch(() => []),
+          fetchArtisans(token).catch(() => []),
+          fetchMyRetailOrders(token).catch(allowOffline),
+          fetchMyAddresses(token).catch(allowOffline),
+          fetchMyWishlist(token).catch(() => null),
+          fetchMyPreferences(token).catch(() => null)
+        ]);
       const mappedCatalogue = Array.isArray(rawProducts)
         ? rawProducts.map(mapDbListingToProduct)
         : [];
@@ -603,13 +615,36 @@ export function StoreProvider({ children }) {
       const mappedAddresses = Array.isArray(rawAddresses)
         ? rawAddresses.map(normaliseAddress)
         : [];
+      const mappedWishlist = Array.isArray(rawWishlist?.product_ids)
+        ? rawWishlist.product_ids
+        : null;
+      const mappedPrefs =
+        rawPrefs && typeof rawPrefs === 'object'
+          ? {
+              ...(rawPrefs.first_name ? { firstName: rawPrefs.first_name } : {}),
+              ...(rawPrefs.last_name !== null && rawPrefs.last_name !== undefined
+                ? { lastName: rawPrefs.last_name }
+                : {}),
+              ...(rawPrefs.phone !== null && rawPrefs.phone !== undefined
+                ? { phone: rawPrefs.phone }
+                : {}),
+              gender: rawPrefs.gender || '',
+              dob: rawPrefs.dob || '',
+              preferredPayment: rawPrefs.preferred_payment || 'Razorpay UPI Checkout',
+              preferredUpi: rawPrefs.preferred_upi || '',
+              avatarColor: rawPrefs.avatar_color || '#B4471F',
+              avatarPhoto: rawPrefs.avatar_photo || ''
+            }
+          : null;
 
       dispatch({
         type: 'db/hydrated',
         catalogue: mappedCatalogue,
         artisans: mappedArtisans,
         orders: mappedOrders,
-        addresses: mappedAddresses
+        addresses: mappedAddresses,
+        wishlist: mappedWishlist,
+        buyerProfile: mappedPrefs
       });
     } catch (err) {
       if (
@@ -654,7 +689,11 @@ export function StoreProvider({ children }) {
     saveStorage(KEYS.reviews, state.reviews);
     saveStorage(KEYS.sellerInquiries, state.sellerInquiries);
     saveStorage(KEYS.buyerProfile, state.buyerProfile);
-    saveStorage(KEYS.adminToken, state.adminToken);
+    try {
+      window.localStorage.removeItem('hunarlink_admin_token');
+    } catch {
+      /* ignore storage errors */
+    }
   }, [
     state.cart,
     state.wishlist,
@@ -663,8 +702,7 @@ export function StoreProvider({ children }) {
     state.user,
     state.reviews,
     state.sellerInquiries,
-    state.buyerProfile,
-    state.adminToken
+    state.buyerProfile
   ]);
 
   useEffect(() => {
@@ -718,6 +756,7 @@ export function StoreProvider({ children }) {
       hydrateFromBackend,
       loadPublicCatalog,
       clearSessionState,
+      registerAuthTokenGetter,
       clearAuthPrompt: () => dispatch({ type: 'auth/clearPrompt' }),
       cartCount: isRealSignedIn ? state.cart.reduce((n, e) => n + e.qty, 0) : 0,
       wishlistCount: isRealSignedIn ? state.wishlist.length : 0,
@@ -776,8 +815,26 @@ export function StoreProvider({ children }) {
             adding ? 'success' : 'default'
           );
         }
+        if (canAttemptBackend() && tokenGetterRef.current) {
+          Promise.resolve(tokenGetterRef.current())
+            .then((tok) => {
+              if (!tok) return;
+              const targetId = p?.sellerListingId || p?.productId || productId;
+              return adding
+                ? addWishlistItem(targetId, tok)
+                : removeWishlistItem(targetId, tok);
+            })
+            .catch(() => {});
+        }
       },
-      removeFromWishlist: (id) => dispatch({ type: 'wishlist/remove', productId: id }),
+      removeFromWishlist: (id) => {
+        dispatch({ type: 'wishlist/remove', productId: id });
+        if (canAttemptBackend() && tokenGetterRef.current) {
+          Promise.resolve(tokenGetterRef.current())
+            .then((tok) => (tok ? removeWishlistItem(id, tok) : null))
+            .catch(() => {});
+        }
+      },
 
       applyCoupon(code) {
         if (!isRealSignedIn) {
@@ -813,7 +870,6 @@ export function StoreProvider({ children }) {
       replyToInquiry: (id, reply) => dispatch({ type: 'inquiries/reply', id, reply }),
       setBuyerProfile,
       setPlatformUsers: () => dispatch({ type: 'platformUsers/set', users: [] }),
-      setAdminToken: (token) => dispatch({ type: 'adminToken/set', token }),
 
       placeOrder: (order) => {
         if (!isRealSignedIn) {
@@ -899,7 +955,7 @@ export function StoreProvider({ children }) {
         return list;
       })()
     };
-  }, [state, catalogue, totals, toast, hydrateFromBackend, loadPublicCatalog, clearSessionState, setBuyerProfile, setUser]);
+  }, [state, catalogue, totals, toast, hydrateFromBackend, loadPublicCatalog, clearSessionState, registerAuthTokenGetter, setBuyerProfile, setUser]);
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

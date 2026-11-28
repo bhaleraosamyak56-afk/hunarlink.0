@@ -367,9 +367,31 @@ def execute_user_deletion(
     original_clerk_id = user.clerk_user_id
     original_email = user.email
 
-    # 2. Optional server-side password verification (self-delete flow)
-    if clerk_secret and current_password:
-        verify_clerk_password_server_side(original_clerk_id, current_password, clerk_secret)
+    # 2. Server-side password re-verification (self-delete flow)
+    if clerk_secret:
+        if current_password:
+            verify_clerk_password_server_side(original_clerk_id, current_password, clerk_secret)
+        elif self_delete_mode and not original_clerk_id.startswith(("deleted_", "hl_admin_")):
+            try:
+                user_resp = httpx.get(
+                    f"https://api.clerk.com/v1/users/{original_clerk_id}",
+                    headers={"Authorization": f"Bearer {clerk_secret}"},
+                    timeout=8.0,
+                )
+                if user_resp.status_code == 200:
+                    clerk_data = user_resp.json()
+                    if isinstance(clerk_data, dict) and clerk_data.get("password_enabled") is True:
+                        raise HTTPException(
+                            status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Current password confirmation is required before deleting this account.",
+                        )
+            except HTTPException:
+                raise
+            except httpx.HTTPError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Could not verify account deletion factor with Clerk.",
+                ) from exc
 
     # 3. Delete personal/ephemeral data (addresses, login logs, carts, wishlists, notifications)
     db.execute(delete(UserAddress).where(UserAddress.user_id == user.id))
@@ -398,6 +420,10 @@ def execute_user_deletion(
                 {"uid": user.id},
             )
         db.execute(text("DELETE FROM wishlists WHERE user_id = :uid"), {"uid": user.id})
+    if insp.has_table("user_preferences"):
+        db.execute(text("DELETE FROM user_preferences WHERE user_id = :uid"), {"uid": user.id})
+    if insp.has_table("admin_security_state"):
+        db.execute(text("DELETE FROM admin_security_state WHERE user_id = :uid"), {"uid": user.id})
 
     # 4. Try clean physical purge when explicitly allowed AND no FKs/triggers block it
     purged = False

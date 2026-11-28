@@ -532,7 +532,12 @@ def upload_private_document(
     settings: Settings,
     correlation_id: str,
 ) -> FileUploadResponse:
-    scanner = MalwareScanner(mode=settings.malware_scanner_mode)
+    scanner = MalwareScanner(
+        mode=settings.malware_scanner_mode,
+        host=settings.malware_scanner_host,
+        port=settings.malware_scanner_port,
+        timeout_seconds=settings.malware_scanner_timeout_seconds,
+    )
     stored = validate_and_store_private_document(
         original_filename=original_filename,
         payload=payload,

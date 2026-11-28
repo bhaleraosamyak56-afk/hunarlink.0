@@ -5,7 +5,8 @@ import { formatINR } from '../../utils/legacy.js';
 import {
   createMyAddress,
   createRetailOrder,
-  probeBackendHealth
+  probeBackendHealth,
+  resolveApiBase
 } from '../../services/apiClient.js';
 import {
   executeServerRetailCheckout,
@@ -353,13 +354,21 @@ export default function CheckoutModal() {
     setMethod(paymentMethod);
     const isCod = /cod|delivery/i.test(paymentMethod);
     const now = new Date();
-    let orderId = `HL-ORD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const randBuf = new Uint32Array(2);
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(randBuf);
+    } else {
+      randBuf[0] = Date.now() & 0xffff;
+      randBuf[1] = (Date.now() >>> 4) & 0xffffffff;
+    }
+    let orderId = `HL-ORD-2026-${1000 + (randBuf[0] % 9000)}`;
     let authoritativeTotal = totals.netPayable;
-    const demoUtr = `6${Math.floor(10000000000 + Math.random() * 89999999999)}`;
+    const demoUtr = `6${1000000000 + (randBuf[1] % 8999999999)}`;
 
     let verifiedPaymentStatus = isCod
       ? 'COD (Pay on Delivery — Separate from Online Checkout)'
-      : `Sandbox Demo Confirmed (Ref: ${demoUtr})`;
+      : `Sandbox Preview (Ref: ${demoUtr})`;
+    let onlinePaymentPending = false;
 
     const authToken = ui.modal?.authToken || (clerkSignedIn && getToken ? await getToken() : null);
     const serverListingItems = cartItems
@@ -398,6 +407,7 @@ export default function CheckoutModal() {
               pincode: selected?.pincode || '180001'
             },
             paymentMethod: 'RAZORPAY_STANDARD',
+            couponCode: coupon || null,
             authToken,
             buyer: {
               name: buyer.name || selected?.name,
@@ -411,7 +421,7 @@ export default function CheckoutModal() {
         } else if (allItemsHaveServerListing) {
           ranLiveServerCheckout = true;
           if (!isCod) {
-            setProcessingBanner(bannerText || `Recording ${paymentMethod} order in database…`);
+            setProcessingBanner(bannerText || `Recording ${paymentMethod} order (awaiting payment verification)…`);
           }
           const createdOrder = await createRetailOrder(
             {
@@ -425,7 +435,8 @@ export default function CheckoutModal() {
                 pincode: selected?.pincode || '180001'
               },
               payment_method: isCod ? 'COD' : 'RAZORPAY_STANDARD',
-              payment_label: paymentMethod
+              payment_label: paymentMethod,
+              coupon_code: coupon || null
             },
             authToken
           );
@@ -433,6 +444,9 @@ export default function CheckoutModal() {
           orderId = createdOrder.order_number || orderId;
           authoritativeTotal = Number(createdOrder.total_amount) || totals.netPayable;
           verifiedPaymentStatus = `${createdOrder.payment_status} (${createdOrder.fulfilment_status})`;
+          if (!isCod && createdOrder.payment_status !== 'CAPTURED' && createdOrder.payment_status !== 'PAID') {
+            onlinePaymentPending = true;
+          }
         }
       } catch (err) {
         setMethod(null);
@@ -440,6 +454,13 @@ export default function CheckoutModal() {
         toast(err?.message || 'Server checkout could not be completed.', 'error');
         return;
       }
+    }
+
+    if (!ranLiveServerCheckout && import.meta.env.PROD && resolveApiBase() !== null) {
+      setMethod(null);
+      setProcessingBanner(null);
+      toast('Live server verification is required to complete checkout in production.', 'error');
+      return;
     }
 
     if (ranLiveServerCheckout && authToken) {
@@ -504,8 +525,12 @@ export default function CheckoutModal() {
     toast(
       isCod
         ? `COD Order ${orderId} confirmed.`
-        : `Order ${orderId} confirmed via ${paymentMethod}!`,
-      'success'
+        : onlinePaymentPending
+          ? `Order ${orderId} saved — awaiting online payment capture.`
+          : ranLiveServerCheckout
+            ? `Order ${orderId} confirmed via ${paymentMethod}!`
+            : `Preview order ${orderId} recorded in sandbox mode.`,
+      onlinePaymentPending ? 'default' : 'success'
     );
   };
 

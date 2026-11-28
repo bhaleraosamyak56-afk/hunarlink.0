@@ -8,8 +8,10 @@ import {
   decideAdminArtisanApplication,
   decideAdminGuardrailCase,
   deleteAdminUser,
+  disableAdminMfa,
   fetchAdminGuardrailCases,
   fetchAdminGuardrailRules,
+  fetchAdminMfaStatus,
   fetchAdminOverview,
   fetchAdminPayments,
   fetchAdminPaymentWebhooks,
@@ -17,7 +19,11 @@ import {
   fetchGuardrailDocumentBlobUrl,
   fetchMyAuthProfile,
   initiateAdminRefund,
+  logoutAdminSession,
+  logoutAllAdminSessions,
   moderateAdminListing,
+  setupAdminMfa,
+  verifyAdminMfa,
   verifyAdminSeller,
   broadcastSessionRevocation
 } from '../../services/apiClient.js';
@@ -54,7 +60,8 @@ const TABS = [
   { id: 'orders', label: 'Retail Orders', icon: <IconPackage size={15} /> },
   { id: 'payments', label: 'Payments & Refunds', icon: <IconReceipt size={15} /> },
   { id: 'guardrails', label: 'ASIGS Guardrails', icon: <IconShield size={15} /> },
-  { id: 'craftproof', label: 'CraftProof Claims', icon: <IconShield size={15} /> }
+  { id: 'craftproof', label: 'CraftProof Claims', icon: <IconShield size={15} /> },
+  { id: 'security', label: 'Security & 2FA', icon: <IconShield size={15} /> }
 ];
 
 const inr = (n) =>
@@ -424,7 +431,10 @@ export default function AdminPage() {
             <button
               type="button"
               className="up-nav-pill up-nav-signout"
-              onClick={() => {
+              onClick={async () => {
+                if (adminToken) {
+                  await logoutAdminSession(adminToken).catch(() => {});
+                }
                 clearAdminSession(null);
                 navigate('/', { replace: true });
               }}
@@ -1571,6 +1581,16 @@ export default function AdminPage() {
         {tab === 'craftproof' && (
           <AdminCraftProofTab adminToken={adminToken} toast={toast} />
         )}
+
+        {tab === 'security' && (
+          <AdminSecurityTab
+            adminToken={adminToken}
+            toast={toast}
+            onSignedOutAll={() => {
+              clearAdminSession('All administrator sessions were signed out. Please sign in again.');
+            }}
+          />
+        )}
       </main>
 
       {deleteConfirmUser && (
@@ -1812,3 +1832,211 @@ export default function AdminPage() {
     </>
   );
 }
+
+function AdminSecurityTab({ adminToken, toast, onSignedOutAll }) {
+  const [mfaStatus, setMfaStatus] = useState({ mfa_enabled: false, token_version: 1, mfa_enabled_at: null });
+  const [setupData, setSetupData] = useState(null);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [disableForm, setDisableForm] = useState({ password: '', totpCode: '' });
+  const [busy, setBusy] = useState(false);
+
+  const loadStatus = useCallback(async () => {
+    if (!adminToken) return;
+    try {
+      const res = await fetchAdminMfaStatus(adminToken);
+      setMfaStatus(res);
+    } catch {
+      /* ignore */
+    }
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
+
+  async function handleStartSetup() {
+    setBusy(true);
+    try {
+      const res = await setupAdminMfa(adminToken);
+      setSetupData(res);
+      setVerifyCode('');
+    } catch (err) {
+      toast(err?.message || 'Could not start MFA setup.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleVerifySetup(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await verifyAdminMfa(verifyCode.trim(), adminToken);
+      setMfaStatus(res);
+      setSetupData(null);
+      setVerifyCode('');
+      toast('Two-factor authentication (TOTP) enabled for Admin login.', 'success');
+    } catch (err) {
+      toast(err?.message || 'Invalid 6-digit MFA code.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDisableMfa(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await disableAdminMfa(
+        { password: disableForm.password, totpCode: disableForm.totpCode.trim() },
+        adminToken
+      );
+      setMfaStatus(res);
+      setDisableForm({ password: '', totpCode: '' });
+      toast('Two-factor authentication disabled.');
+    } catch (err) {
+      toast(err?.message || 'Could not disable MFA.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLogoutAll() {
+    setBusy(true);
+    try {
+      await logoutAllAdminSessions(adminToken);
+      toast('All active administrator sessions invalidated.', 'success');
+      if (onSignedOutAll) onSignedOutAll();
+    } catch (err) {
+      toast(err?.message || 'Could not invalidate all sessions.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="fk-panel-card" style={{ padding: '1.5rem', display: 'grid', gap: '1.5rem' }}>
+      <div>
+        <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.15rem' }}>Administrator MFA &amp; Sessions</h2>
+        <p style={{ margin: 0, opacity: 0.78, fontSize: '0.88rem' }}>
+          Protect privileged admin actions with an RFC 6238 authenticator app (Google Authenticator,
+          1Password, Authy) and invalidate all active JWT sessions globally.
+        </p>
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gap: '1.25rem'
+        }}
+      >
+        <div style={{ border: '1px solid rgba(0,0,0,0.1)', borderRadius: 12, padding: '1.15rem' }}>
+          <div style={{ fontSize: '0.78rem', opacity: 0.7, marginBottom: 4 }}>2FA / TOTP STATUS</div>
+          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.75rem' }}>
+            {mfaStatus.mfa_enabled ? 'Enabled & Enforced at Sign-In' : 'Not Enabled Yet'}
+          </div>
+
+          {!mfaStatus.mfa_enabled && !setupData && (
+            <button type="button" className="btn-orange" onClick={handleStartSetup} disabled={busy}>
+              Enable TOTP 2FA
+            </button>
+          )}
+
+          {!mfaStatus.mfa_enabled && setupData && (
+            <form onSubmit={handleVerifySetup} style={{ display: 'grid', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <img
+                  src={`data:image/svg+xml;utf8,${encodeURIComponent(setupData.qr_svg)}`}
+                  alt="Scan TOTP QR code with authenticator app"
+                  width={132}
+                  height={132}
+                  style={{ borderRadius: 8, border: '1px solid rgba(0,0,0,0.12)', background: '#fff' }}
+                />
+                <div style={{ flex: 1, minWidth: 160 }}>
+                  <div style={{ fontSize: '0.76rem', opacity: 0.7 }}>MANUAL SETUP KEY</div>
+                  <code style={{ fontSize: '0.84rem', wordBreak: 'break-all' }}>{setupData.secret}</code>
+                </div>
+              </div>
+              <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>
+                Confirm 6-digit code
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value)}
+                  placeholder="123456"
+                  required
+                  style={{ display: 'block', width: '100%', marginTop: 4, padding: '0.5rem' }}
+                />
+              </label>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button type="submit" className="btn-orange" disabled={busy}>
+                  Verify &amp; Activate 2FA
+                </button>
+                <button
+                  type="button"
+                  className="btn-orange-outline"
+                  onClick={() => setSetupData(null)}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {mfaStatus.mfa_enabled && (
+            <form onSubmit={handleDisableMfa} style={{ display: 'grid', gap: '0.6rem' }}>
+              <div style={{ fontSize: '0.8rem', opacity: 0.75 }}>
+                To disable 2FA, confirm your admin password and a current 6-digit code:
+              </div>
+              <input
+                type="password"
+                placeholder="Admin password"
+                value={disableForm.password}
+                onChange={(e) => setDisableForm((p) => ({ ...p, password: e.target.value }))}
+                required
+                style={{ padding: '0.45rem 0.6rem' }}
+              />
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="6-digit authenticator code"
+                value={disableForm.totpCode}
+                onChange={(e) => setDisableForm((p) => ({ ...p, totpCode: e.target.value }))}
+                required
+                style={{ padding: '0.45rem 0.6rem' }}
+              />
+              <button type="submit" className="btn-orange-outline" disabled={busy}>
+                Disable TOTP 2FA
+              </button>
+            </form>
+          )}
+        </div>
+
+        <div style={{ border: '1px solid rgba(0,0,0,0.1)', borderRadius: 12, padding: '1.15rem' }}>
+          <div style={{ fontSize: '0.78rem', opacity: 0.7, marginBottom: 4 }}>SESSION CONTROL</div>
+          <div style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>
+            Session Version #{mfaStatus.token_version || 1}
+          </div>
+          <p style={{ fontSize: '0.84rem', opacity: 0.78, marginBottom: '1rem' }}>
+            Immediately revokes every active Administrator JWT token across all browsers and devices.
+          </p>
+          <button
+            type="button"
+            className="btn-orange-outline"
+            style={{ borderColor: '#b91c1c', color: '#b91c1c' }}
+            onClick={handleLogoutAll}
+            disabled={busy}
+          >
+            Log Out All Admin Sessions Everywhere
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+

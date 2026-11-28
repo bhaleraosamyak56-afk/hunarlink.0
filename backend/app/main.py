@@ -23,6 +23,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.security import CorrelationAndHeadersMiddleware
 from app.modules.auth.router import router as auth_router
+from app.modules.auth.webhook_router import clerk_webhook_router
 from app.modules.craftproof.router import router as craftproof_router
 from app.modules.demand_bridge.router import router as demand_bridge_router
 from app.modules.guardrails.router import router as guardrails_router
@@ -35,6 +36,7 @@ logger = logging.getLogger("hunarlink.backend")
 
 def create_app(settings_override: Settings | None = None) -> FastAPI:
     settings = settings_override or get_settings()
+    settings.validate_production_readiness()
 
     application = FastAPI(
         title=settings.app_name,
@@ -140,6 +142,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(auth_router, prefix=settings.api_v1_prefix)
+    application.include_router(clerk_webhook_router, prefix=settings.api_v1_prefix)
     application.include_router(storefront_router, prefix=settings.api_v1_prefix)
     application.include_router(guardrails_router, prefix=settings.api_v1_prefix)
     application.include_router(payments_router, prefix=settings.api_v1_prefix)

@@ -284,6 +284,44 @@ export function deleteMyAddress(addressId, token) {
   });
 }
 
+export function fetchMyWishlist(token) {
+  return apiRequest('/api/v1/auth/me/wishlist', { token });
+}
+
+export function syncMyWishlist(productIds, token) {
+  return apiRequest('/api/v1/auth/me/wishlist', {
+    method: 'PUT',
+    body: { product_ids: Array.isArray(productIds) ? productIds : [] },
+    token
+  });
+}
+
+export function addWishlistItem(itemId, token) {
+  return apiRequest(`/api/v1/auth/me/wishlist/${encodeURIComponent(itemId)}`, {
+    method: 'POST',
+    token
+  });
+}
+
+export function removeWishlistItem(itemId, token) {
+  return apiRequest(`/api/v1/auth/me/wishlist/${encodeURIComponent(itemId)}`, {
+    method: 'DELETE',
+    token
+  });
+}
+
+export function fetchMyPreferences(token) {
+  return apiRequest('/api/v1/auth/me/preferences', { token });
+}
+
+export function updateMyPreferences(payload, token) {
+  return apiRequest('/api/v1/auth/me/preferences', {
+    method: 'PUT',
+    body: payload,
+    token
+  });
+}
+
 /* --- 1:1 Authenticated Storefront, Artisans & Retail Order Endpoints --- */
 export function fetchCatalogProducts(categorySlug = null, token = null) {
   const params = new URLSearchParams({ limit: '200' });
@@ -323,6 +361,10 @@ export function fetchArtisanBySlug(slugOrId, token = null) {
 
 export function createRetailOrder(payload, token) {
   return apiRequest('/api/v1/orders/retail', { method: 'POST', body: payload, token });
+}
+
+export function validateRetailCoupon(payload, token) {
+  return apiRequest('/api/v1/catalog/coupons/validate', { method: 'POST', body: payload, token });
 }
 
 export function fetchMyRetailOrders(token) {
@@ -411,11 +453,53 @@ export function fetchAdminGuardrailRules(token) {
   return apiRequest('/api/v1/admin/guardrail/rules', { token });
 }
 
-/* --- 1:1 Dedicated Admin Email + Password Login & Overview Endpoints --- */
-export function adminPasswordLogin({ email, password }) {
+/* --- 1:1 Dedicated Admin Email + Password Login, MFA & Overview Endpoints --- */
+export function adminPasswordLogin({ email, password, totpCode = null }) {
+  const body = { email, password };
+  if (totpCode && String(totpCode).trim()) {
+    body.totp_code = String(totpCode).trim();
+  }
   return apiRequest('/api/v1/auth/admin-login', {
     method: 'POST',
-    body: { email, password }
+    body
+  });
+}
+
+export function logoutAdminSession(token) {
+  return apiRequest('/api/v1/auth/admin-logout', {
+    method: 'POST',
+    token
+  });
+}
+
+export function logoutAllAdminSessions(token) {
+  return apiRequest('/api/v1/auth/admin-logout-all', {
+    method: 'POST',
+    token
+  });
+}
+
+export function fetchAdminMfaStatus(token) {
+  return apiRequest('/api/v1/auth/admin-mfa/status', { token });
+}
+
+export function setupAdminMfa(token) {
+  return apiRequest('/api/v1/auth/admin-mfa/setup', { method: 'POST', token });
+}
+
+export function verifyAdminMfa(totpCode, token) {
+  return apiRequest('/api/v1/auth/admin-mfa/verify', {
+    method: 'POST',
+    body: { totp_code: totpCode },
+    token
+  });
+}
+
+export function disableAdminMfa({ password, totpCode }, token) {
+  return apiRequest('/api/v1/auth/admin-mfa/disable', {
+    method: 'POST',
+    body: { password, totp_code: totpCode },
+    token
   });
 }
 

@@ -19,7 +19,11 @@ from jwt import PyJWKClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.admin_security import verify_admin_session_token
+from app.core.admin_security import (
+    get_admin_token_version,
+    is_admin_jti_revoked,
+    verify_admin_session_token,
+)
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.models.core_models import (
@@ -228,7 +232,19 @@ def get_current_principal(
     # 1. Dedicated HunarLink Admin Email+Password HS256 JWT (strictly verified against DB)
     admin_claims = verify_admin_session_token(creds.credentials, settings)
     if admin_claims is not None:
-        principal = load_admin_principal_by_user_id(db, str(admin_claims["sub"]))
+        if is_admin_jti_revoked(db, admin_claims.get("jti")):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Administrator session has been logged out or revoked.",
+            )
+        user_id = str(admin_claims["sub"])
+        claim_tv = admin_claims.get("tv")
+        if claim_tv is not None and int(claim_tv) != get_admin_token_version(db, user_id):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="All administrator sessions were signed out. Please sign in again.",
+            )
+        principal = load_admin_principal_by_user_id(db, user_id)
         request.state.actor_user_id = principal.user_id
         return principal
 
@@ -261,6 +277,22 @@ def require_admin_permission(permission_code: str) -> Callable:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Missing required Admin permission: {permission_code}.",
+            )
+        return principal
+
+    return _dep
+
+
+def require_any_admin_permission(*permission_codes: str) -> Callable:
+    def _dep(
+        principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    ) -> AuthenticatedPrincipal:
+        if not principal.is_active_admin or not any(
+            principal.has_permission(code) for code in permission_codes
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Missing one of required Admin permissions: {', '.join(permission_codes)}.",
             )
         return principal
 

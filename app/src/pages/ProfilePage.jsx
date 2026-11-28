@@ -9,7 +9,8 @@ import {
   deleteMyAddress,
   exportMyPersonalData,
   fetchMyConsents,
-  updateMyConsents
+  updateMyConsents,
+  updateMyPreferences
 } from '../services/apiClient.js';
 import PortalScope from '../components/PortalScope.jsx';
 import { asset, formatINR } from '../utils/legacy.js';
@@ -258,6 +259,34 @@ export default function ProfilePage() {
   }, []);
 
   /* Explicit persistence helper called ONLY on user commits (save, swatch, upload). */
+  const syncPreferencesToBackend = useCallback(
+    async (next) => {
+      if (!canAttemptBackend() || !clerk?.isSignedIn || !clerk?.getToken) return null;
+      try {
+        const token = await clerk.getToken();
+        if (!token) return null;
+        return await updateMyPreferences(
+          {
+            first_name: next.firstName || undefined,
+            last_name: next.lastName ?? undefined,
+            phone: next.phone ?? undefined,
+            gender: next.gender ?? '',
+            dob: next.dob ?? '',
+            preferred_payment: next.preferredPayment || 'Razorpay UPI Checkout',
+            preferred_upi: next.preferredUpi ?? '',
+            avatar_color: next.avatarColor || '#B4471F',
+            avatar_photo: next.avatarPhoto ?? ''
+          },
+          token
+        );
+      } catch (err) {
+        toast(err?.message || 'Could not sync preferences to database.', 'error');
+        return null;
+      }
+    },
+    [clerk, toast]
+  );
+
   const commitProfile = useCallback(
     (patchOrNext) => {
       const next = buildNormalizedProfile(profileRef.current, patchOrNext);
@@ -310,7 +339,7 @@ export default function ProfilePage() {
     setEditing((e) => ({ ...e, [section]: next }));
   }
 
-  function submitPersonal(e) {
+  async function submitPersonal(e) {
     e.preventDefault();
     if (profile.dob) {
       const dobDate = new Date(`${profile.dob}T00:00:00Z`);
@@ -330,30 +359,34 @@ export default function ProfilePage() {
         }
       }
     }
-    commitProfile(profile);
+    const next = commitProfile(profile);
+    await syncPreferencesToBackend(next);
     setSavedSnapshot(null);
     setEditing((ed) => ({ ...ed, personal: false }));
     toast('Personal information updated & synced across HunarLink!', 'success');
   }
 
-  function submitEmail(e) {
+  async function submitEmail(e) {
     e.preventDefault();
-    commitProfile({ email: profile.email });
+    const next = commitProfile({ email: profile.email });
+    await syncPreferencesToBackend(next);
     setSavedSnapshot(null);
     setEditing((ed) => ({ ...ed, email: false }));
     toast('Email address saved!', 'success');
   }
 
-  function submitPhone(e) {
+  async function submitPhone(e) {
     e.preventDefault();
-    commitProfile({ phone: profile.phone });
+    const next = commitProfile({ phone: profile.phone });
+    await syncPreferencesToBackend(next);
     setSavedSnapshot(null);
     setEditing((ed) => ({ ...ed, phone: false }));
     toast('Mobile number saved!', 'success');
   }
 
-  function selectAvatarColor(hex) {
-    commitProfile({ avatarColor: hex, avatarPhoto: '' });
+  async function selectAvatarColor(hex) {
+    const next = commitProfile({ avatarColor: hex, avatarPhoto: '' });
+    await syncPreferencesToBackend(next);
     toast('Avatar theme updated!', 'success');
   }
 
@@ -363,7 +396,7 @@ export default function ProfilePage() {
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const canvas = document.createElement('canvas');
         canvas.width = 180;
         canvas.height = 180;
@@ -371,7 +404,8 @@ export default function ProfilePage() {
         const sx = (img.width - minDim) / 2;
         const sy = (img.height - minDim) / 2;
         canvas.getContext('2d').drawImage(img, sx, sy, minDim, minDim, 0, 0, 180, 180);
-        commitProfile({ avatarPhoto: canvas.toDataURL('image/jpeg', 0.85) });
+        const next = commitProfile({ avatarPhoto: canvas.toDataURL('image/jpeg', 0.85) });
+        await syncPreferencesToBackend(next);
         toast('Profile photo updated!', 'success');
       };
       img.src = reader.result;
@@ -380,17 +414,23 @@ export default function ProfilePage() {
     ev.target.value = '';
   }
 
-  function removeAvatar() {
-    commitProfile({ avatarPhoto: '' });
+  async function removeAvatar() {
+    const next = commitProfile({ avatarPhoto: '' });
+    await syncPreferencesToBackend(next);
     toast('Profile photo removed.');
   }
 
-  function submitPayments(e) {
+  async function submitPayments(e) {
     e.preventDefault();
-    commitProfile({
+    const next = commitProfile({
       preferredUpi: payDraft.preferredUpi.trim(),
       preferredPayment: payDraft.preferredPayment
     });
+    const saved = await syncPreferencesToBackend(next);
+    if (saved && typeof saved.preferred_upi === 'string') {
+      const maskedNext = commitProfile({ preferredUpi: saved.preferred_upi });
+      setPayDraft((p) => ({ ...p, preferredUpi: maskedNext.preferredUpi || '' }));
+    }
     setPayDirty(false);
     toast('Payment & UPI preferences saved!', 'success');
   }

@@ -21,6 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, UTCDateTime, UUIDChar, new_uuid, utcnow
@@ -907,3 +908,108 @@ class UserConsent(Base):
     withdrawn_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class Coupon(Base):
+    """Server-side promotional coupons matching `sql/08_promotions_notifications_and_admin_operations.sql`."""
+
+    __tablename__ = "coupons"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    discount_type: Mapped[str] = mapped_column(String(24), nullable=False)  # PERCENTAGE | FIXED_AMOUNT
+    discount_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    max_discount_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    min_order_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    applicable_scope: Mapped[str] = mapped_column(String(16), default="RETAIL", nullable=False)  # RETAIL | WHOLESALE | BOTH
+    max_total_redemptions: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_per_user: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_by_user_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class CouponUsage(Base):
+    """Tracks per-user & global coupon redemptions matching `sql/08_promotions_notifications_and_admin_operations.sql`."""
+
+    __tablename__ = "coupon_usage"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    coupon_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("coupons.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=False)
+    retail_order_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("retail_orders.id"), nullable=True)
+    wholesale_order_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("wholesale_orders.id"), nullable=True)
+    discount_applied: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    used_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class Wishlist(Base):
+    """Saved craft wishlists matching `sql/05_inventory_and_retail.sql`."""
+
+    __tablename__ = "wishlists"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), default="Saved Crafts", nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class WishlistItem(Base):
+    """Items inside a user's wishlist matching `sql/05_inventory_and_retail.sql`."""
+
+    __tablename__ = "wishlist_items"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    wishlist_id: Mapped[str] = mapped_column(
+        UUIDChar(), ForeignKey("wishlists.id", ondelete="CASCADE"), nullable=False
+    )
+    product_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("products.id"), nullable=False)
+    product_variant_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("product_variants.id"), nullable=True
+    )
+    seller_listing_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("seller_product_listings.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class UserPreference(Base):
+    """Extended optional buyer profile & UI preferences moved out of browser localStorage."""
+
+    __tablename__ = "user_preferences"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), unique=True, nullable=False)
+    gender: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    dob: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    preferred_payment: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    preferred_upi_masked: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    avatar_color: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    avatar_photo_data: Mapped[str | None] = mapped_column(
+        Text().with_variant(LONGTEXT(), "mysql"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class AdminSecurityState(Base):
+    """Per-admin TOTP MFA configuration and global session token version."""
+
+    __tablename__ = "admin_security_state"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), unique=True, nullable=False)
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    token_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
