@@ -62,7 +62,10 @@ from app.modules.auth.deletion import execute_user_deletion
 from app.modules.auth.schemas import AdminDeleteUserRequest, DeleteAccountResponse
 from app.modules.guardrails import repository as guardrail_repo, service as guardrail_service
 from app.modules.guardrails.rules.input_validation import validate_safe_text
-from app.modules.guardrails.rules.inventory import reserve_stock_atomic
+from app.modules.guardrails.rules.inventory import (
+    release_expired_stock_reservations,
+    reserve_stock_atomic,
+)
 from app.modules.guardrails.schemas import (
     GuardrailOutcome,
     GuardrailResponse,
@@ -160,6 +163,24 @@ def _has_active_direct_seller_role(db: Session, user_id: str) -> bool:
         .limit(1)
     )
     return hit is not None
+
+
+def _filter_active_direct_seller_user_ids(db: Session, user_ids: list[str]) -> set[str]:
+    if not user_ids:
+        return set()
+    unique_ids = list(dict.fromkeys(user_ids))
+    return set(
+        db.scalars(
+            select(UserRoleAssignment.user_id)
+            .join(PlatformRole, PlatformRole.id == UserRoleAssignment.platform_role_id)
+            .where(
+                UserRoleAssignment.user_id.in_(unique_ids),
+                UserRoleAssignment.assignment_status == "ACTIVE",
+                PlatformRole.code == "DIRECT_SELLER",
+                PlatformRole.is_active == True,  # noqa: E712
+            )
+        ).all()
+    )
 
 
 def _load_product_images_map(db: Session, product_ids: list[str]) -> dict[str, list[str]]:
@@ -371,11 +392,11 @@ def list_active_catalog_products(
     if category_slug:
         stmt = stmt.where(Category.slug == category_slug.strip())
 
-    rows = [
-        row
-        for row in db.execute(stmt).all()
-        if _has_active_direct_seller_role(db, row[4].id)
-    ]
+    raw_rows = db.execute(stmt).all()
+    active_seller_uids = _filter_active_direct_seller_user_ids(
+        db, [row[4].id for row in raw_rows]
+    )
+    rows = [row for row in raw_rows if row[4].id in active_seller_uids]
 
     product_ids = list({product.id for _, product, _, _, _ in rows})
     seller_ids = list({seller.id for _, _, _, seller, _ in rows})
@@ -809,39 +830,47 @@ def list_verified_artisans(
     db: Session = Depends(get_db),
 ) -> list[ArtisanSummaryItem]:
     """Return verified/active artisans strictly from the database for public browsing."""
+    raw_sellers = db.execute(
+        select(SellerProfile, User)
+        .join(User, User.id == SellerProfile.user_id)
+        .where(*_verified_seller_conditions())
+        .order_by(SellerProfile.created_at.asc())
+    ).all()
+    active_seller_uids = _filter_active_direct_seller_user_ids(
+        db, [artisan_user.id for _, artisan_user in raw_sellers]
+    )
     sellers = [
         (seller, artisan_user)
-        for seller, artisan_user in db.execute(
-            select(SellerProfile, User)
-            .join(User, User.id == SellerProfile.user_id)
-            .where(*_verified_seller_conditions())
-            .order_by(SellerProfile.created_at.asc())
-        ).all()
-        if _has_active_direct_seller_role(db, artisan_user.id)
+        for seller, artisan_user in raw_sellers
+        if artisan_user.id in active_seller_uids
     ]
 
     seller_ids = [s.id for s, _ in sellers]
     portraits_map = _load_seller_portraits_map(db, seller_ids)
     meta_map = _load_seller_metadata_map(db, seller_ids)
-
-    results: list[ArtisanSummaryItem] = []
-    for seller, artisan_user in sellers:
-        listing_rows = db.execute(
+    listings_by_seller: dict[str, list[tuple[SellerProductListing, Category]]] = defaultdict(list)
+    if seller_ids:
+        all_listing_rows = db.execute(
             select(SellerProductListing, Category)
             .join(Product, Product.id == SellerProductListing.product_id)
             .join(Category, Category.id == Product.category_id)
             .where(
-                SellerProductListing.seller_profile_id == seller.id,
+                SellerProductListing.seller_profile_id.in_(seller_ids),
                 SellerProductListing.listing_status == "ACTIVE",
                 Product.is_active == True,  # noqa: E712
                 Product.approval_status == "APPROVED",
             )
         ).all()
+        for listing, category in all_listing_rows:
+            listings_by_seller[listing.seller_profile_id].append((listing, category))
+
+    results: list[ArtisanSummaryItem] = []
+    for seller, artisan_user in sellers:
         results.append(
             _serialize_artisan_summary(
                 seller,
                 artisan_user,
-                listing_rows,
+                listings_by_seller.get(seller.id, []),
                 portrait_url=portraits_map.get(seller.id),
                 meta=meta_map.get(seller.id),
             )
@@ -1335,6 +1364,33 @@ def create_retail_order_from_cart(
                 fallback = [s for s in stock_candidates if s.available_quantity >= qty_dec]
                 chosen_stock = preferred[0] if preferred else (fallback[0] if fallback else None)
                 if chosen_stock is None:
+                    # Reclaim any expired checkout holds before rejecting for insufficient stock
+                    released_any = 0
+                    for candidate in stock_candidates:
+                        released_any += release_expired_stock_reservations(
+                            db,
+                            warehouse_stock_id=candidate.id,
+                            actor_user_id=principal.user_id,
+                        )
+                    if released_any:
+                        stock_candidates = list(
+                            db.scalars(
+                                select(WarehouseStock)
+                                .where(
+                                    or_(
+                                        WarehouseStock.seller_listing_id == listing.id,
+                                        WarehouseStock.product_variant_id == variant.id,
+                                    )
+                                )
+                                .execution_options(populate_existing=True)
+                            ).all()
+                        )
+                        preferred = [
+                            s for s in stock_candidates if s.seller_listing_id == listing.id and s.available_quantity >= qty_dec
+                        ]
+                        fallback = [s for s in stock_candidates if s.available_quantity >= qty_dec]
+                        chosen_stock = preferred[0] if preferred else (fallback[0] if fallback else None)
+                if chosen_stock is None:
                     raise HTTPException(
                         status_code=status.HTTP_409_CONFLICT,
                         detail=f"Insufficient stock for '{listing.listing_title}'; overselling prevented.",
@@ -1343,9 +1399,10 @@ def create_retail_order_from_cart(
                     db,
                     warehouse_stock_id=chosen_stock.id,
                     quantity=qty_dec,
-                    scope="RETAIL",
+                    scope="RETAIL_ORDER",
                     actor_user_id=principal.user_id,
                     retail_order_id=order.id,
+                    ttl_minutes=43200 if is_cod else 15,
                 )
 
             row = RetailOrderItem(

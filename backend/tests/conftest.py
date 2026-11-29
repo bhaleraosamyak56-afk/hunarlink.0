@@ -7,6 +7,7 @@ with live MySQL 8.4 execution or Razorpay Live Mode readiness.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -17,7 +18,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -138,9 +139,10 @@ class FakeRazorpayGateway:
 
 @pytest.fixture()
 def test_settings(tmp_path: Path) -> Settings:
+    mysql_url = os.getenv("TEST_MYSQL_DATABASE_URL", "").strip()
     return Settings(
         app_env="testing",
-        database_url="sqlite+pysqlite:///:memory:",
+        database_url=mysql_url or "sqlite+pysqlite:///:memory:",
         private_storage_dir=str(tmp_path / "private_uploads"),
         max_upload_size_bytes=512_000,
         malware_scanner_mode="pending_only",
@@ -150,8 +152,64 @@ def test_settings(tmp_path: Path) -> Settings:
     )
 
 
+def _seed_reference_rows(session: Session) -> None:
+    for code, name in [
+        ("CUSTOMER", "Retail Customer"),
+        ("DIRECT_SELLER", "Direct Artisan Seller"),
+        ("SUPPLIER", "Craft Supplier"),
+        ("DEALER", "Wholesale Dealer"),
+        ("ADMIN", "Platform Admin"),
+    ]:
+        if session.scalar(select(PlatformRole.id).where(PlatformRole.code == code)) is None:
+            session.add(PlatformRole(id=new_uuid(), code=code, name=name))
+
+    if (
+        session.scalar(
+            select(GuardrailRule.id).where(
+                GuardrailRule.rule_code == "PROD_SELLER_CANNOT_SELF_VERIFY_GI"
+            )
+        )
+        is None
+    ):
+        session.add(
+            GuardrailRule(
+                id=new_uuid(),
+                rule_code="PROD_SELLER_CANNOT_SELF_VERIFY_GI",
+                layer="PRODUCT",
+                name="Block seller self-assignment of GI_VERIFIED",
+                default_outcome="BLOCK",
+                is_active=True,
+                rule_version="1.0.0",
+            )
+        )
+    session.commit()
+
+
 @pytest.fixture()
 def db_session() -> Session:
+    mysql_url = os.getenv("TEST_MYSQL_DATABASE_URL", "").strip()
+    if mysql_url:
+        engine = create_engine(mysql_url, pool_pre_ping=True, future=True)
+        connection = engine.connect()
+        outer_tx = connection.begin()
+        session = Session(
+            bind=connection,
+            join_transaction_mode="create_savepoint",
+            autoflush=False,
+            autocommit=False,
+            expire_on_commit=False,
+        )
+        _seed_reference_rows(session)
+        try:
+            yield session
+        finally:
+            session.close()
+            if outer_tx.is_active:
+                outer_tx.rollback()
+            connection.close()
+            engine.dispose()
+        return
+
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
         connect_args={"check_same_thread": False},
@@ -161,28 +219,7 @@ def db_session() -> Session:
     Base.metadata.create_all(bind=engine)
     SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
     session = SessionLocal()
-
-    for code, name in [
-        ("CUSTOMER", "Retail Customer"),
-        ("DIRECT_SELLER", "Direct Artisan Seller"),
-        ("SUPPLIER", "Craft Supplier"),
-        ("DEALER", "Wholesale Dealer"),
-        ("ADMIN", "Platform Admin"),
-    ]:
-        session.add(PlatformRole(id=new_uuid(), code=code, name=name))
-
-    session.add(
-        GuardrailRule(
-            id=new_uuid(),
-            rule_code="PROD_SELLER_CANNOT_SELF_VERIFY_GI",
-            layer="PRODUCT",
-            name="Block seller self-assignment of GI_VERIFIED",
-            default_outcome="BLOCK",
-            is_active=True,
-            rule_version="1.0.0",
-        )
-    )
-    session.commit()
+    _seed_reference_rows(session)
 
     try:
         yield session

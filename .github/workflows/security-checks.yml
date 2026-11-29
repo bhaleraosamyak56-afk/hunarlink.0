@@ -71,6 +71,11 @@ jobs:
           PYTHONPATH=backend alembic -c backend/alembic.ini stamp 0001_hunarlink_mysql_baseline
           PYTHONPATH=backend alembic -c backend/alembic.ini upgrade head
           PYTHONPATH=backend alembic -c backend/alembic.ini current
+      - name: Run live MySQL 8.4 transactional DB, payment & storefront integration tests
+        env:
+          TEST_MYSQL_DATABASE_URL: mysql+pymysql://root:root_test_password@127.0.0.1:3306/hunarlink_alembic?charset=utf8mb4
+        run: |
+          pytest backend/tests/test_db_production_hardening.py backend/tests/test_razorpay_payments.py backend/tests/test_storefront_integration.py backend/tests/test_craftproof_and_demand_bridge.py -v
 
   frontend-build-and-static-audit:
     runs-on: ubuntu-latest

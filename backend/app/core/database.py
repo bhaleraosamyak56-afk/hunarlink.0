@@ -12,15 +12,21 @@ from app.core.config import Settings, get_settings
 def create_db_engine(settings: Settings | None = None) -> Engine:
     cfg = settings or get_settings()
     url = cfg.database_url or cfg.build_mysql_url()
-    connect_args = {}
-    if isinstance(url, str) and url.startswith("sqlite"):
-        connect_args = {"check_same_thread": False}
-    engine = create_engine(
-        url,
-        pool_pre_ping=True,
-        future=True,
-        connect_args=connect_args,
-    )
+    url_str = str(url)
+    is_sqlite = url_str.startswith("sqlite")
+    engine_kwargs: dict = {
+        "pool_pre_ping": True,
+        "future": True,
+    }
+    if is_sqlite:
+        engine_kwargs["connect_args"] = {"check_same_thread": False}
+    else:
+        engine_kwargs["pool_size"] = cfg.db_pool_size
+        engine_kwargs["max_overflow"] = cfg.db_max_overflow
+        engine_kwargs["pool_recycle"] = cfg.db_pool_recycle_seconds
+        engine_kwargs["pool_timeout"] = cfg.db_pool_timeout_seconds
+
+    engine = create_engine(url, **engine_kwargs)
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")
         def _enable_sqlite_fks(dbapi_connection, _connection_record):
@@ -67,5 +73,8 @@ def get_db() -> Generator[Session, None, None]:
     session = get_session_factory()()
     try:
         yield session
+    except Exception:
+        session.rollback()
+        raise
     finally:
         session.close()

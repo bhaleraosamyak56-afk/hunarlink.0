@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     mysql_password: SecretStr = Field(default=SecretStr(""))
     mysql_charset: str = Field(default="utf8mb4")
     database_url: str = Field(default="")
+    db_pool_size: int = Field(default=10, ge=1, le=100)
+    db_max_overflow: int = Field(default=20, ge=0, le=200)
+    db_pool_recycle_seconds: int = Field(default=1800, ge=60, le=86400)
+    db_pool_timeout_seconds: int = Field(default=30, ge=5, le=120)
 
     # Clerk authentication (identity only)
     clerk_issuer: str = Field(default="")

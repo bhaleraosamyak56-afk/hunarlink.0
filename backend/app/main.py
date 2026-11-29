@@ -56,9 +56,30 @@ def _build_lifespan(settings: Settings):
                     try:
                         session_factory = get_session_factory()
                         with session_factory() as session:
-                            summary = run_retention_purge(session, execute=True)
-                            session.commit()
-                            logger.info("Scheduled DPDP retention purge completed: %s", summary)
+                            lock_acquired = True
+                            is_mysql = session.bind is not None and session.bind.dialect.name == "mysql"
+                            if is_mysql:
+                                lock_acquired = bool(
+                                    session.execute(
+                                        text("SELECT GET_LOCK('hunarlink_retention_purge', 0)")
+                                    ).scalar()
+                                )
+                            if lock_acquired:
+                                try:
+                                    summary = run_retention_purge(session, execute=True)
+                                    session.commit()
+                                    logger.info("Scheduled DPDP retention purge completed: %s", summary)
+                                finally:
+                                    if is_mysql:
+                                        try:
+                                            session.execute(
+                                                text("SELECT RELEASE_LOCK('hunarlink_retention_purge')")
+                                            )
+                                            session.commit()
+                                        except Exception:
+                                            pass
+                            else:
+                                logger.debug("Skipping scheduled retention purge; another worker holds lock.")
                     except Exception:
                         logger.warning("Scheduled DPDP retention purge failed.", exc_info=True)
                     await asyncio.sleep(interval)

@@ -32,12 +32,16 @@ from app.core.database import get_session_factory
 from app.models.base import utcnow
 from app.models.core_models import (
     PaymentWebhookEvent,
+    RetailOrder,
     SellerDocument,
     SellerVerificationApplication,
+    StockReservation,
     UserLoginLog,
+    WholesaleOrder,
 )
 from app.models.craftproof_models import CraftClaimEvidence, CraftUnboxingVerification
 from app.models.guardrail_models import FileSecurityScan
+from app.modules.guardrails.rules.inventory import release_expired_stock_reservations
 
 
 def run_retention_purge(
@@ -62,7 +66,41 @@ def run_retention_purge(
         "orphan_scans_purged": 0,
         "orphan_files_removed": 0,
         "webhook_events_purged": 0,
+        "expired_reservations_released": 0,
     }
+
+    if insp.has_table("stock_reservations") and insp.has_table("warehouse_stock"):
+        if execute:
+            summary["expired_reservations_released"] = release_expired_stock_reservations(db)
+        else:
+            candidates = list(
+                db.scalars(
+                    select(StockReservation).where(
+                        StockReservation.reservation_status == "ACTIVE",
+                        StockReservation.expires_at <= now,
+                    )
+                ).all()
+            )
+            releasable = 0
+            for row in candidates:
+                if row.retail_order_id:
+                    ro = db.scalar(select(RetailOrder).where(RetailOrder.id == row.retail_order_id))
+                    if ro is not None and (
+                        ro.payment_status in {"CAPTURED", "AUTHORIZED"}
+                        or ro.fulfilment_status not in {"PENDING_PAYMENT", "CANCELLED"}
+                    ):
+                        continue
+                if row.wholesale_order_id:
+                    wo = db.scalar(
+                        select(WholesaleOrder).where(WholesaleOrder.id == row.wholesale_order_id)
+                    )
+                    if wo is not None and (
+                        wo.payment_status in {"CAPTURED", "AUTHORIZED"}
+                        or wo.fulfilment_status not in {"PENDING_PAYMENT", "CANCELLED"}
+                    ):
+                        continue
+                releasable += 1
+            summary["expired_reservations_released"] = releasable
 
     if insp.has_table("user_login_logs"):
         old_logs = list(

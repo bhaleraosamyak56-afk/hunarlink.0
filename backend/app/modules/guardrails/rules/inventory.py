@@ -28,6 +28,15 @@ from app.models.core_models import (
 )
 
 
+def _normalise_reservation_scope(scope: str) -> str:
+    upper = str(scope or "").strip().upper()
+    if upper in {"RETAIL", "RETAIL_ORDER"}:
+        return "RETAIL_ORDER"
+    if upper in {"WHOLESALE", "WHOLESALE_ORDER"}:
+        return "WHOLESALE_ORDER"
+    return upper or "RETAIL_ORDER"
+
+
 def reserve_stock_atomic(
     db: Session,
     *,
@@ -45,6 +54,8 @@ def reserve_stock_atomic(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Reservation quantity must be positive.",
         )
+
+    norm_scope = _normalise_reservation_scope(scope)
 
     # Atomic conditional UPDATE guarantees available_quantity can never drop below 0
     # even when two transactions execute concurrently!
@@ -72,7 +83,7 @@ def reserve_stock_atomic(
     reservation = StockReservation(
         id=new_uuid(),
         warehouse_stock_id=warehouse_stock_id,
-        reservation_scope=scope,
+        reservation_scope=norm_scope,
         retail_order_id=retail_order_id,
         wholesale_order_id=wholesale_order_id,
         reserved_by_user_id=actor_user_id,
@@ -92,13 +103,232 @@ def reserve_stock_atomic(
             available_after=stock.available_quantity,
             reserved_after=stock.reserved_quantity,
             damaged_after=stock.damaged_quantity,
-            reference_type=scope,
+            reference_type=norm_scope,
             reference_id=retail_order_id or wholesale_order_id,
             actor_user_id=actor_user_id,
             reason="Atomic stock reservation for order checkout",
         )
     )
+    db.flush()
     return reservation
+
+
+def release_stock_reservation_atomic(
+    db: Session,
+    reservation: StockReservation,
+    *,
+    target_status: str = "RELEASED",
+    actor_user_id: str | None = None,
+    reason: str = "Released reserved stock back to available inventory",
+) -> bool:
+    """Atomically transition an ACTIVE reservation to RELEASED/EXPIRED once and restore stock."""
+    if target_status not in {"RELEASED", "EXPIRED"}:
+        raise ValueError(f"Unsupported reservation release status: {target_status}")
+
+    now = utcnow()
+    marked = db.execute(
+        update(StockReservation)
+        .where(
+            StockReservation.id == reservation.id,
+            StockReservation.reservation_status == "ACTIVE",
+        )
+        .values(reservation_status=target_status, resolved_at=now)
+    )
+    if marked.rowcount != 1:
+        return False
+
+    qty = Decimal(reservation.reserved_quantity)
+    restored = db.execute(
+        update(WarehouseStock)
+        .where(
+            WarehouseStock.id == reservation.warehouse_stock_id,
+            WarehouseStock.reserved_quantity >= qty,
+        )
+        .values(
+            available_quantity=WarehouseStock.available_quantity + qty,
+            reserved_quantity=WarehouseStock.reserved_quantity - qty,
+            version=WarehouseStock.version + 1,
+        )
+    )
+    if restored.rowcount != 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Warehouse reserved balance mismatch while releasing reservation.",
+        )
+
+    stock = db.scalar(
+        select(WarehouseStock).where(WarehouseStock.id == reservation.warehouse_stock_id)
+    )
+    assert stock is not None
+    db.add(
+        InventoryTransaction(
+            id=new_uuid(),
+            warehouse_stock_id=stock.id,
+            warehouse_id=stock.warehouse_id,
+            product_variant_id=stock.product_variant_id,
+            movement_type="RELEASE_RESERVATION",
+            quantity_delta=qty,
+            available_after=stock.available_quantity,
+            reserved_after=stock.reserved_quantity,
+            damaged_after=stock.damaged_quantity,
+            reference_type=reservation.reservation_scope,
+            reference_id=reservation.retail_order_id or reservation.wholesale_order_id,
+            actor_user_id=actor_user_id,
+            reason=reason,
+        )
+    )
+    return True
+
+
+def release_expired_stock_reservations(
+    db: Session,
+    *,
+    warehouse_stock_id: str | None = None,
+    actor_user_id: str | None = None,
+) -> int:
+    """Reclaim ACTIVE checkout holds past `expires_at` back to available inventory.
+
+    Confirmed/captured orders are never expired by a stale checkout TTL.
+    """
+    from app.models.core_models import RetailOrder, WholesaleOrder
+
+    now = utcnow()
+    stmt = select(StockReservation).where(
+        StockReservation.reservation_status == "ACTIVE",
+        StockReservation.expires_at <= now,
+    )
+    if warehouse_stock_id:
+        stmt = stmt.where(StockReservation.warehouse_stock_id == warehouse_stock_id)
+
+    expired_rows = list(db.scalars(stmt).all())
+    released = 0
+    for row in expired_rows:
+        if row.retail_order_id:
+            ro = db.scalar(select(RetailOrder).where(RetailOrder.id == row.retail_order_id))
+            if ro is not None and (
+                ro.payment_status in {"CAPTURED", "AUTHORIZED"}
+                or ro.fulfilment_status not in {"PENDING_PAYMENT", "CANCELLED"}
+            ):
+                continue
+        if row.wholesale_order_id:
+            wo = db.scalar(select(WholesaleOrder).where(WholesaleOrder.id == row.wholesale_order_id))
+            if wo is not None and (
+                wo.payment_status in {"CAPTURED", "AUTHORIZED"}
+                or wo.fulfilment_status not in {"PENDING_PAYMENT", "CANCELLED"}
+            ):
+                continue
+
+        if release_stock_reservation_atomic(
+            db,
+            row,
+            target_status="EXPIRED",
+            actor_user_id=actor_user_id,
+            reason="Expired checkout reservation automatically released",
+        ):
+            released += 1
+    return released
+
+
+def release_order_stock_reservations(
+    db: Session,
+    *,
+    retail_order_id: str | None = None,
+    wholesale_order_id: str | None = None,
+    actor_user_id: str | None = None,
+    reason: str = "Order cancelled or payment failed; reservation released",
+) -> int:
+    """Release all ACTIVE reservations for a specific retail or wholesale order."""
+    if not retail_order_id and not wholesale_order_id:
+        return 0
+    stmt = select(StockReservation).where(StockReservation.reservation_status == "ACTIVE")
+    if retail_order_id:
+        stmt = stmt.where(StockReservation.retail_order_id == retail_order_id)
+    else:
+        stmt = stmt.where(StockReservation.wholesale_order_id == wholesale_order_id)
+
+    rows = list(db.scalars(stmt).all())
+    released = 0
+    for row in rows:
+        if release_stock_reservation_atomic(
+            db,
+            row,
+            target_status="RELEASED",
+            actor_user_id=actor_user_id,
+            reason=reason,
+        ):
+            released += 1
+    return released
+
+
+def consume_order_stock_reservations(
+    db: Session,
+    *,
+    retail_order_id: str | None = None,
+    wholesale_order_id: str | None = None,
+    actor_user_id: str | None = None,
+    reason: str = "Order payment captured/confirmed; reserved stock consumed",
+) -> int:
+    """Atomically finalize ACTIVE reservations to CONSUMED upon order confirmation/capture."""
+    if not retail_order_id and not wholesale_order_id:
+        return 0
+    stmt = select(StockReservation).where(StockReservation.reservation_status == "ACTIVE")
+    if retail_order_id:
+        stmt = stmt.where(StockReservation.retail_order_id == retail_order_id)
+    else:
+        stmt = stmt.where(StockReservation.wholesale_order_id == wholesale_order_id)
+
+    rows = list(db.scalars(stmt).all())
+    consumed = 0
+    now = utcnow()
+    for row in rows:
+        marked = db.execute(
+            update(StockReservation)
+            .where(
+                StockReservation.id == row.id,
+                StockReservation.reservation_status == "ACTIVE",
+            )
+            .values(reservation_status="CONSUMED", resolved_at=now)
+        )
+        if marked.rowcount != 1:
+            continue
+        qty = Decimal(row.reserved_quantity)
+        updated = db.execute(
+            update(WarehouseStock)
+            .where(
+                WarehouseStock.id == row.warehouse_stock_id,
+                WarehouseStock.reserved_quantity >= qty,
+            )
+            .values(
+                reserved_quantity=WarehouseStock.reserved_quantity - qty,
+                version=WarehouseStock.version + 1,
+            )
+        )
+        if updated.rowcount != 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Warehouse reserved balance mismatch while consuming reservation.",
+            )
+        stock = db.scalar(select(WarehouseStock).where(WarehouseStock.id == row.warehouse_stock_id))
+        assert stock is not None
+        db.add(
+            InventoryTransaction(
+                id=new_uuid(),
+                warehouse_stock_id=stock.id,
+                warehouse_id=stock.warehouse_id,
+                product_variant_id=stock.product_variant_id,
+                movement_type="CONSUME_RESERVATION",
+                quantity_delta=-qty,
+                available_after=stock.available_quantity,
+                reserved_after=stock.reserved_quantity,
+                damaged_after=stock.damaged_quantity,
+                reference_type=row.reservation_scope,
+                reference_id=row.retail_order_id or row.wholesale_order_id,
+                actor_user_id=actor_user_id,
+                reason=reason,
+            )
+        )
+        consumed += 1
+    return consumed
 
 
 def post_goods_receipt_to_dealer_inventory(
