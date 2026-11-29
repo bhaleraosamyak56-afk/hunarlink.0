@@ -4,7 +4,7 @@ from __future__ import annotations
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from app.core.config import get_settings
 from app.models import Base  # noqa: F401  registers all SQLAlchemy metadata
@@ -48,6 +48,18 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
+        if connection.dialect.name == "mysql":
+            connection.execute(
+                text(
+                    "CREATE TABLE IF NOT EXISTS `alembic_version` ("
+                    "`version_num` VARCHAR(64) NOT NULL PRIMARY KEY"
+                    ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+                )
+            )
+            connection.execute(
+                text("ALTER TABLE `alembic_version` MODIFY `version_num` VARCHAR(64) NOT NULL")
+            )
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

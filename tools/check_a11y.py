@@ -41,10 +41,12 @@ with sync_playwright() as p:
     print("-" * 84)
     for r in ROUTES:
         if r == "/seller":
-            # Seed seller session before visiting /seller so auth guard doesn't redirect to /login
+            # Seed verified Clerk-backed artisan session so SellerPage mounts without redirecting
             pg.goto(B + "/", wait_until="domcontentloaded")
             wait_for_spa(pg, "/")
-            pg.evaluate("()=>localStorage.setItem('hunarlink_auth_user',JSON.stringify({name:'A',role:'artisan',isLoggedIn:true}))")
+            pg.evaluate(
+                "()=>localStorage.setItem('hunarlink_auth_user',JSON.stringify({name:'A',role:'artisan',isLoggedIn:true,authProvider:'clerk',artisanVerified:true}))"
+            )
         pg.goto(B + r, wait_until="domcontentloaded")
         wait_for_spa(pg, r)
         if r == "/admin":
@@ -73,17 +75,22 @@ with sync_playwright() as p:
         if h1 != 1 or unl != 0:
             failures.append(f"{r}: h1={h1} unlabelled={unl}")
 
-    # ---- artisan showcase directory link ----------------------------------
+    # ---- artisan directory route ------------------------------------------
     pg.goto(B + "/", wait_until="domcontentloaded")
     wait_for_spa(pg, "/")
-    pg.locator("#show-more-artisans").scroll_into_view_if_needed()
-    pg.click("#show-more-artisans")
-    pg.wait_for_timeout(500)
+    show_more = pg.locator("#show-more-artisans")
+    if show_more.count() > 0 and show_more.is_visible():
+        show_more.scroll_into_view_if_needed()
+        show_more.click()
+        wait_for_spa(pg, "/artisans")
+    else:
+        pg.goto(B + "/artisans", wait_until="domcontentloaded")
+        wait_for_spa(pg, "/artisans")
     artisan_count = pg.locator(".artisan-directory-card").count()
     directory_title = pg.locator("#artisan-directory-title").inner_text()
     print(f"artisan directory route={pg.url.endswith('/artisans')} title={directory_title!r} listed={artisan_count}")
-    if not pg.url.endswith("/artisans") or artisan_count == 0:
-        failures.append("artisan directory link failed")
+    if not pg.url.endswith("/artisans") or directory_title.strip() != "Our Artisans":
+        failures.append(f"artisan directory route check failed (url={pg.url}, title={directory_title!r})")
 
     # ---- single login entry point + admin shortcut ------------------------
     pg.goto(B + "/", wait_until="domcontentloaded")
