@@ -52,6 +52,7 @@ class Settings(BaseSettings):
 
     # Dedicated Admin Email+Password JWT signing secret (HS256; never hardcode in prod)
     admin_jwt_secret: SecretStr = Field(default=SecretStr(""))
+    admin_totp_encryption_key: SecretStr = Field(default=SecretStr(""))
     admin_session_ttl_seconds: int = Field(default=28800, ge=300, le=86400)
 
     # CraftProof HMAC-SHA256 QR signing secret (configure in prod; ephemeral fallback in dev)
@@ -69,6 +70,7 @@ class Settings(BaseSettings):
     private_storage_dir: str = Field(default="./var/private_uploads")
     max_upload_size_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
     malware_scanner_mode: str = Field(default="disabled")
+    require_clean_scan_for_download: bool = Field(default=False)
     malware_scanner_host: str = Field(default="127.0.0.1")
     malware_scanner_port: int = Field(default=3310, ge=1, le=65535)
     malware_scanner_timeout_seconds: int = Field(default=10, ge=1, le=60)
@@ -92,6 +94,8 @@ class Settings(BaseSettings):
             errors.append("QR_SIGNING_SECRET must be set to at least 32 characters in production.")
         if not self.clerk_issuer.strip() or not self.clerk_jwks_url.strip():
             errors.append("CLERK_ISSUER and CLERK_JWKS_URL must be configured in production.")
+        if self.malware_scanner_mode.strip().lower() not in ("clamav", "clamd"):
+            errors.append("MALWARE_SCANNER_MODE must be configured ('clamav' or 'clamd') in production.")
         if self.razorpay_key_id.strip():
             if not self.razorpay_key_secret.get_secret_value().strip():
                 errors.append("RAZORPAY_KEY_SECRET must be configured when RAZORPAY_KEY_ID is set.")

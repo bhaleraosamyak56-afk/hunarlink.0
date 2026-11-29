@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `user_preferences` (
 CREATE TABLE IF NOT EXISTS `admin_security_state` (
   `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `user_id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  `totp_secret` VARCHAR(64) NULL,
+  `totp_secret` VARCHAR(255) NULL,
   `totp_enabled` TINYINT(1) NOT NULL DEFAULT 0,
   `token_version` INT NOT NULL DEFAULT 1,
   `mfa_enabled_at` DATETIME(6) NULL,

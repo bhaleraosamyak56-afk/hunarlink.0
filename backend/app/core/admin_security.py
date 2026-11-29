@@ -21,6 +21,9 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 import jwt
+from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from sqlalchemy import inspect as sa_inspect, select
 from sqlalchemy.orm import Session
 
@@ -44,6 +47,46 @@ def _signing_secret(settings: Settings) -> str:
     if settings.is_production:
         raise RuntimeError("ADMIN_JWT_SECRET must be configured in production.")
     return _PROCESS_FALLBACK_SECRET
+
+
+def _totp_fernet(settings: Settings) -> Fernet:
+    raw_key = settings.admin_totp_encryption_key.get_secret_value().strip()
+    if not raw_key:
+        raw_key = _signing_secret(settings)
+    hkdf = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=b"hunarlink-admin-totp-salt-v1",
+        info=b"hunarlink-admin-totp-fernet-v1",
+    )
+    derived = hkdf.derive(raw_key.encode("utf-8"))
+    return Fernet(base64.urlsafe_b64encode(derived))
+
+
+def encrypt_totp_secret(plain_secret: str, settings: Settings) -> str:
+    cleaned = "".join(plain_secret.strip().split()).upper()
+    if not cleaned:
+        raise ValueError("TOTP secret cannot be empty.")
+    token = _totp_fernet(settings).encrypt(cleaned.encode("utf-8")).decode("ascii")
+    return f"enc:v1:{token}"
+
+
+def decrypt_totp_secret(stored_value: str | None, settings: Settings) -> str:
+    raw = (stored_value or "").strip()
+    if not raw:
+        return ""
+    if raw.startswith("enc:v1:"):
+        token = raw[len("enc:v1:") :]
+        try:
+            return _totp_fernet(settings).decrypt(token.encode("ascii")).decode("utf-8")
+        except (InvalidToken, ValueError):
+            return ""
+    # Legacy plaintext Base32 support for zero-downtime migration
+    return raw
+
+
+def is_totp_secret_encrypted(stored_value: str | None) -> bool:
+    return (stored_value or "").strip().startswith("enc:v1:")
 
 
 def hash_admin_password(plain_password: str) -> str:

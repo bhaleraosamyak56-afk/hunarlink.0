@@ -224,3 +224,81 @@ LEFT JOIN (
 ) ll ON ll.`user_id` = u.`id` AND ll.`role_code` = pr.`code`
 WHERE pr.`is_active` = 1
 GROUP BY pr.`code`, pr.`name`;
+
+-- 7. PII-Masked Read-Only Reporting Views (for `hunarlink_readonly` BI / Support)
+--    Masks email & phone and omits `clerk_user_id` completely.
+CREATE OR REPLACE VIEW `vw_masked_buyers` AS
+SELECT
+    `user_id`,
+    CONCAT(LEFT(`email`, 2), '***@', SUBSTRING_INDEX(`email`, '@', -1)) AS `masked_email`,
+    `display_name`,
+    CASE
+        WHEN `phone` IS NULL OR CHAR_LENGTH(`phone`) < 4 THEN NULL
+        ELSE CONCAT('******', RIGHT(`phone`, 4))
+    END AS `masked_phone`,
+    `account_role`,
+    `account_status`,
+    `role_code`,
+    `registered_at`,
+    `last_login_at`,
+    `login_count`,
+    `has_logged_in`
+FROM `vw_registered_buyers`;
+
+CREATE OR REPLACE VIEW `vw_masked_artisans` AS
+SELECT
+    `user_id`,
+    CONCAT(LEFT(`email`, 2), '***@', SUBSTRING_INDEX(`email`, '@', -1)) AS `masked_email`,
+    `display_name`,
+    CASE
+        WHEN `phone` IS NULL OR CHAR_LENGTH(`phone`) < 4 THEN NULL
+        ELSE CONCAT('******', RIGHT(`phone`, 4))
+    END AS `masked_phone`,
+    `account_role`,
+    `account_status`,
+    `role_code`,
+    `seller_profile_id`,
+    `store_name`,
+    `workshop_district`,
+    `verification_path`,
+    `verification_status`,
+    `profile_status`,
+    `registered_at`,
+    `last_login_at`,
+    `login_count`,
+    `has_logged_in`
+FROM `vw_registered_artisans`;
+
+CREATE OR REPLACE VIEW `vw_masked_admins` AS
+SELECT
+    `user_id`,
+    `admin_credential_id`,
+    CONCAT(LEFT(`email`, 2), '***@', SUBSTRING_INDEX(`email`, '@', -1)) AS `masked_email`,
+    `display_name`,
+    `account_role`,
+    `account_status`,
+    `is_active`,
+    `department`,
+    `registered_at`,
+    `last_login_at`,
+    `login_count`,
+    `has_logged_in`
+FROM `vw_registered_admins`;
+
+CREATE OR REPLACE VIEW `vw_masked_wholesale_accounts` AS
+SELECT
+    `user_id`,
+    CONCAT(LEFT(`email`, 2), '***@', SUBSTRING_INDEX(`email`, '@', -1)) AS `masked_email`,
+    `display_name`,
+    CASE
+        WHEN `phone` IS NULL OR CHAR_LENGTH(`phone`) < 4 THEN NULL
+        ELSE CONCAT('******', RIGHT(`phone`, 4))
+    END AS `masked_phone`,
+    `account_role`,
+    `account_status`,
+    `role_code`,
+    `registered_at`,
+    `last_login_at`,
+    `login_count`,
+    `has_logged_in`
+FROM `vw_registered_wholesale_accounts`;

@@ -267,6 +267,18 @@ def test_production_settings_fail_closed_and_runtime_secrets():
     with pytest.raises(RuntimeError, match="QR_SIGNING_SECRET"):
         resolve_qr_secret(bad_prod)
 
+    no_av_prod = Settings(
+        app_env="production",
+        database_url="sqlite:///:memory:",
+        admin_jwt_secret=SecretStr("A" * 40),
+        qr_signing_secret=SecretStr("B" * 40),
+        clerk_issuer="https://clerk.hunarlink.in",
+        clerk_jwks_url="https://clerk.hunarlink.in/.well-known/jwks.json",
+        malware_scanner_mode="disabled",
+    )
+    with pytest.raises(RuntimeError, match="MALWARE_SCANNER_MODE"):
+        no_av_prod.validate_production_readiness()
+
     good_prod = Settings(
         app_env="production",
         database_url="sqlite:///:memory:",
@@ -279,6 +291,7 @@ def test_production_settings_fail_closed_and_runtime_secrets():
         razorpay_key_id="rzp_live_12345",
         razorpay_key_secret=SecretStr("rzp_secret_12345"),
         razorpay_webhook_secret=SecretStr("rzp_webhook_12345"),
+        malware_scanner_mode="clamav",
     )
     good_prod.validate_production_readiness()
 
@@ -1114,5 +1127,246 @@ def test_retention_purge_script_dry_run_and_execute(app_and_client, db_session, 
         db_session.scalar(select(AuditLog).where(AuditLog.action == "RETENTION_PURGE_EXECUTED"))
         is not None
     )
+
+
+def test_private_document_blocks_unscanned_when_clean_enforced(app_and_client, db_session, tmp_path):
+    from fastapi import HTTPException
+    from pydantic import SecretStr
+    from tests.conftest import seed_marketplace_entities
+    from app.core.auth import AuthenticatedPrincipal
+    from app.core.config import Settings
+    from app.models.base import new_uuid
+    from app.models.guardrail_models import FileSecurityScan
+    from app.modules.guardrails.service import retrieve_private_document
+
+    env = seed_marketplace_entities(db_session)
+    seller_user = env["seller_user"]
+    doc_bytes = b"%PDF-1.4 safe test document"
+    (tmp_path / "doc_pending.pdf").write_bytes(doc_bytes)
+    (tmp_path / "doc_err.pdf").write_bytes(doc_bytes)
+    (tmp_path / "doc_clean.pdf").write_bytes(doc_bytes)
+
+    pending = FileSecurityScan(
+        id=new_uuid(),
+        uploader_user_id=seller_user.id,
+        owner_scope="gi_certificate",
+        storage_key="doc_pending.pdf",
+        original_filename="pending.pdf",
+        detected_mime_type="application/pdf",
+        file_size_bytes=len(doc_bytes),
+        sha256_hash="1" * 64,
+        scanner_engine="disabled",
+        scan_status="PENDING_SCAN",
+    )
+    err_scan = FileSecurityScan(
+        id=new_uuid(),
+        uploader_user_id=seller_user.id,
+        owner_scope="gi_certificate",
+        storage_key="doc_err.pdf",
+        original_filename="err.pdf",
+        detected_mime_type="application/pdf",
+        file_size_bytes=len(doc_bytes),
+        sha256_hash="2" * 64,
+        scanner_engine="clamav",
+        scan_status="SCAN_ERROR",
+    )
+    clean = FileSecurityScan(
+        id=new_uuid(),
+        uploader_user_id=seller_user.id,
+        owner_scope="gi_certificate",
+        storage_key="doc_clean.pdf",
+        original_filename="clean.pdf",
+        detected_mime_type="application/pdf",
+        file_size_bytes=len(doc_bytes),
+        sha256_hash="3" * 64,
+        scanner_engine="clamav",
+        scan_status="CLEAN",
+    )
+    db_session.add_all([pending, err_scan, clean])
+    db_session.commit()
+
+    seller_principal = AuthenticatedPrincipal(
+        user_id=seller_user.id,
+        clerk_user_id=seller_user.clerk_user_id,
+        email=seller_user.email,
+        account_status="ACTIVE",
+        roles=frozenset({"DIRECT_SELLER"}),
+    )
+    strict_settings = Settings(
+        app_env="production",
+        database_url="sqlite:///:memory:",
+        private_storage_dir=str(tmp_path),
+        malware_scanner_mode="clamav",
+        admin_jwt_secret=SecretStr("A" * 40),
+        qr_signing_secret=SecretStr("B" * 40),
+        clerk_issuer="https://clerk.hunarlink.in",
+        clerk_jwks_url="https://clerk.hunarlink.in/.well-known/jwks.json",
+    )
+    flag_settings = Settings(
+        app_env="development",
+        database_url="sqlite:///:memory:",
+        private_storage_dir=str(tmp_path),
+        malware_scanner_mode="disabled",
+        require_clean_scan_for_download=True,
+    )
+
+    import pytest
+
+    for cfg in (strict_settings, flag_settings):
+        for bad_row in (pending, err_scan):
+            with pytest.raises(HTTPException) as exc:
+                retrieve_private_document(
+                    db_session,
+                    principal=seller_principal,
+                    scan_id=bad_row.id,
+                    settings=cfg,
+                )
+            assert exc.value.status_code == 403
+            assert "CLEAN" in exc.value.detail
+
+    row, resolved_path = retrieve_private_document(
+        db_session,
+        principal=seller_principal,
+        scan_id=clean.id,
+        settings=strict_settings,
+    )
+    assert resolved_path.exists()
+    assert row.scan_status == "CLEAN"
+
+
+def test_admin_totp_secret_encrypted_at_rest_and_legacy_plaintext_upgraded(app_and_client, db_session):
+    import hashlib
+    import hmac
+    import struct
+    import time
+    from base64 import b32decode
+    from app.core.admin_security import decrypt_totp_secret, generate_totp_secret, hash_admin_password, is_totp_secret_encrypted
+    from app.core.auth import get_current_principal
+    from app.core.config import get_settings
+    from app.models.base import new_uuid
+    from app.models.core_models import AdminCredential, AdminProfile, AdminSecurityState, PlatformRole, UserRoleAssignment
+
+    app, client = app_and_client
+    app.dependency_overrides.pop(get_current_principal, None)
+
+    admin_user = User(
+        id=new_uuid(),
+        clerk_user_id="hl_admin_totp_enc",
+        email="totp.admin@hunarlink.test",
+        email_verified=True,
+        first_name="Totp",
+        last_name="Admin",
+        display_name="Totp Admin",
+        account_role="ADMIN",
+        account_status="ACTIVE",
+    )
+    db_session.add(admin_user)
+    db_session.flush()
+    role = db_session.scalar(select(PlatformRole).where(PlatformRole.code == "ADMIN"))
+    if role is None:
+        role = PlatformRole(id=new_uuid(), code="ADMIN", name="Admin", description="Admin")
+        db_session.add(role)
+        db_session.flush()
+    db_session.add(
+        UserRoleAssignment(
+            id=new_uuid(),
+            user_id=admin_user.id,
+            platform_role_id=role.id,
+            assignment_status="ACTIVE",
+        )
+    )
+    db_session.add(AdminProfile(id=new_uuid(), user_id=admin_user.id, department="Security"))
+    db_session.add(
+        AdminCredential(
+            id=new_uuid(),
+            user_id=admin_user.id,
+            email=admin_user.email,
+            password_hash=hash_admin_password("StrongAdmin#2026"),
+            is_active=True,
+        )
+    )
+    db_session.commit()
+
+    def _totp_now(secret_b32: str) -> str:
+        padded = secret_b32.strip().upper()
+        padded += "=" * ((8 - len(padded) % 8) % 8)
+        key = b32decode(padded, casefold=True)
+        counter = int(time.time()) // 30
+        digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+        offset = digest[-1] & 0x0F
+        code = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
+        return f"{code:06d}"
+
+    # 1. Login and enroll TOTP MFA
+    login_res = client.post(
+        "/api/v1/auth/admin-login",
+        json={"email": "totp.admin@hunarlink.test", "password": "StrongAdmin#2026"},
+    )
+    assert login_res.status_code == 200
+    token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    setup_res = client.post("/api/v1/auth/admin-mfa/setup", headers=headers)
+    assert setup_res.status_code == 200
+    raw_secret = setup_res.json()["secret"]
+
+    # Verify DB row stores encrypted ciphertext, NOT raw Base32 secret
+    db_session.expire_all()
+    sec_row = db_session.scalar(select(AdminSecurityState).where(AdminSecurityState.user_id == admin_user.id))
+    assert sec_row is not None
+    assert is_totp_secret_encrypted(sec_row.totp_secret)
+    assert raw_secret not in (sec_row.totp_secret or "")
+    assert decrypt_totp_secret(sec_row.totp_secret, get_settings()) == raw_secret
+
+    # 2. Verify code activates MFA & subsequent login enforces MFA using encrypted secret
+    verify_res = client.post(
+        "/api/v1/auth/admin-mfa/verify",
+        headers=headers,
+        json={"totp_code": _totp_now(raw_secret)},
+    )
+    assert verify_res.status_code == 200
+    assert verify_res.json()["mfa_enabled"] is True
+
+    mfa_missing = client.post(
+        "/api/v1/auth/admin-login",
+        json={"email": "totp.admin@hunarlink.test", "password": "StrongAdmin#2026"},
+    )
+    assert mfa_missing.status_code == 403
+    assert "MFA_REQUIRED" in mfa_missing.json()["detail"]
+
+    mfa_ok = client.post(
+        "/api/v1/auth/admin-login",
+        json={
+            "email": "totp.admin@hunarlink.test",
+            "password": "StrongAdmin#2026",
+            "totp_code": _totp_now(raw_secret),
+        },
+    )
+    assert mfa_ok.status_code == 200
+
+    # 3. Disable MFA, simulate legacy plaintext Base32 row, verify seamless upgrade to enc:v1:
+    disable_res = client.post(
+        "/api/v1/auth/admin-mfa/disable",
+        headers=headers,
+        json={"password": "StrongAdmin#2026", "totp_code": _totp_now(raw_secret)},
+    )
+    assert disable_res.status_code == 200
+
+    legacy_secret = generate_totp_secret()
+    sec_row.totp_secret = legacy_secret
+    sec_row.totp_enabled = False
+    db_session.commit()
+
+    upgrade_res = client.post(
+        "/api/v1/auth/admin-mfa/verify",
+        headers=headers,
+        json={"totp_code": _totp_now(legacy_secret)},
+    )
+    assert upgrade_res.status_code == 200
+    db_session.expire_all()
+    upgraded_row = db_session.scalar(select(AdminSecurityState).where(AdminSecurityState.user_id == admin_user.id))
+    assert is_totp_secret_encrypted(upgraded_row.totp_secret)
+    assert decrypt_totp_secret(upgraded_row.totp_secret, get_settings()) == legacy_secret
+
 
 

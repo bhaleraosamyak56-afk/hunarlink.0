@@ -26,7 +26,10 @@ from sqlalchemy.orm import Session
 from app.core.admin_security import (
     build_totp_uri,
     create_admin_session_token,
+    decrypt_totp_secret,
+    encrypt_totp_secret,
     generate_totp_secret,
+    is_totp_secret_encrypted,
     revoke_admin_jti,
     verify_admin_password,
     verify_admin_session_token,
@@ -1520,7 +1523,8 @@ def admin_password_login(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="MFA_REQUIRED: Enter the 6-digit authenticator code for this administrator account.",
             )
-        if not verify_totp_code(sec_state.totp_secret or "", payload.totp_code or ""):
+        decrypted_secret = decrypt_totp_secret(sec_state.totp_secret, settings)
+        if not verify_totp_code(decrypted_secret, payload.totp_code or ""):
             record_audit_log(
                 db,
                 actor_user_id=user.id,
@@ -1689,7 +1693,7 @@ def admin_mfa_setup(
             detail="TOTP MFA is already enabled on this administrator account.",
         )
     secret = generate_totp_secret()
-    sec_state.totp_secret = secret
+    sec_state.totp_secret = encrypt_totp_secret(secret, settings)
     sec_state.updated_at = utcnow()
     db.commit()
 
@@ -1716,11 +1720,14 @@ def admin_mfa_verify(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Call /admin-mfa/setup first to generate a TOTP enrollment secret.",
         )
-    if not verify_totp_code(sec_state.totp_secret, payload.totp_code):
+    plain_secret = decrypt_totp_secret(sec_state.totp_secret, settings)
+    if not verify_totp_code(plain_secret, payload.totp_code):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid 6-digit authenticator code. Please check your device time and retry.",
         )
+    if not is_totp_secret_encrypted(sec_state.totp_secret):
+        sec_state.totp_secret = encrypt_totp_secret(plain_secret, settings)
     sec_state.totp_enabled = True
     sec_state.mfa_enabled_at = utcnow()
     sec_state.updated_at = utcnow()
@@ -1756,7 +1763,8 @@ def admin_mfa_disable(
     if cred is None or not verify_admin_password(payload.password, cred.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid password.")
     sec_state = _get_or_create_admin_security_state(db, principal.user_id, settings)
-    if not sec_state.totp_enabled or not verify_totp_code(sec_state.totp_secret or "", payload.totp_code):
+    plain_secret = decrypt_totp_secret(sec_state.totp_secret, settings)
+    if not sec_state.totp_enabled or not verify_totp_code(plain_secret, payload.totp_code):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid MFA code.")
     sec_state.totp_enabled = False
     sec_state.totp_secret = None

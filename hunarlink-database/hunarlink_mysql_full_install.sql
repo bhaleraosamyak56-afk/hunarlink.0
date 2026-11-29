@@ -2421,7 +2421,7 @@ USE `hunarlink`;
 CREATE TABLE IF NOT EXISTS `coupons` (
   `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   `code` VARCHAR(64) NOT NULL,
-  `description` VARCHAR(255) NULL,
+  `description` VARCHAR(500) NULL,
   `discount_type` ENUM('PERCENTAGE', 'FIXED_AMOUNT') NOT NULL,
   `discount_value` DECIMAL(14,2) NOT NULL,
   `max_discount_amount` DECIMAL(14,2) NULL,

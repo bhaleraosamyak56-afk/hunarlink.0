@@ -1007,7 +1007,7 @@ class AdminSecurityState(Base):
 
     id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
     user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), unique=True, nullable=False)
-    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     token_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     mfa_enabled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

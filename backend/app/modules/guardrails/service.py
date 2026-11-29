@@ -646,6 +646,14 @@ def retrieve_private_document(
     if scan_row.scan_status == "INFECTED":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Quarantined document cannot be downloaded.")
 
+    scanner_active = settings.malware_scanner_mode.strip().lower() in ("clamav", "clamd")
+    enforce_clean = settings.is_production or settings.require_clean_scan_for_download or scanner_active
+    if enforce_clean and scan_row.scan_status != "CLEAN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Document has not cleared malware scanning (status: {scan_row.scan_status}); download blocked until CLEAN.",
+        )
+
     resolved_root = settings.private_storage_path.resolve()
     file_path = (resolved_root / scan_row.storage_key).resolve()
     if resolved_root not in file_path.parents or not file_path.is_file():
