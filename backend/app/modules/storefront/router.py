@@ -2128,7 +2128,10 @@ def list_my_studio_listings(
         select(SellerProductListing, Product, Category)
         .join(Product, Product.id == SellerProductListing.product_id)
         .join(Category, Category.id == Product.category_id)
-        .where(SellerProductListing.seller_profile_id == seller.id)
+        .where(
+            SellerProductListing.seller_profile_id == seller.id,
+            SellerProductListing.listing_status != "ARCHIVED",
+        )
         .order_by(SellerProductListing.created_at.desc())
     ).all()
     return [
@@ -2274,6 +2277,110 @@ def publish_studio_listing(
             detail=res.model_dump(mode="json"),
         )
     return res
+
+
+@router.patch(
+    "/seller/studio/listings/{listing_id}",
+    response_model=GuardrailResponse,
+)
+def update_studio_listing(
+    listing_id: str,
+    payload: SellerStudioListingInput,
+    request: Request,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> GuardrailResponse:
+    """Update an existing Seller Studio craft after re-running all 10 ASIGS guardrail layers."""
+    seller = db.scalar(select(SellerProfile).where(SellerProfile.user_id == principal.user_id))
+    if seller is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Seller profile not found.")
+    listing = db.scalar(select(SellerProductListing).where(SellerProductListing.id == listing_id))
+    if listing is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found.")
+    if listing.seller_profile_id != seller.id and not principal.is_active_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this listing.")
+
+    corr_id = getattr(request.state, "correlation_id", "") or str(uuid.uuid4())
+    listing_in = SellerListingInput(
+        product_id=listing.product_id,
+        product_variant_id=listing.product_variant_id,
+        seller_sku=listing.seller_sku,
+        listing_title=payload.title,
+        description=payload.description,
+        technique=payload.technique,
+        dimensions=payload.dimensions,
+        origin_district=payload.origin_district,
+        purity_metric=payload.purity_metric,
+        selling_price=payload.selling_price,
+        compare_at_mrp=payload.compare_at_mrp,
+        currency_code=payload.currency_code,
+        stock_quantity=payload.stock_quantity,
+        min_order_qty=payload.min_order_qty,
+        requested_gi_status=payload.requested_gi_status,
+        requested_listing_status=payload.requested_listing_status,
+    )
+    res = guardrail_service.evaluate_seller_listing(
+        db,
+        principal=principal,
+        payload=listing_in,
+        correlation_id=corr_id,
+        create_record=False,
+    )
+    if res.outcome == GuardrailOutcome.BLOCK:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=res.model_dump(mode="json"),
+        )
+
+    product = db.scalar(select(Product).where(Product.id == listing.product_id))
+    new_title = payload.title.strip()[:220]
+    new_desc = (payload.description or payload.title).strip()
+    content_changed = (
+        new_title != (listing.listing_title or "").strip()
+        or (product is not None and new_desc != (product.description or "").strip())
+    )
+    listing.listing_title = new_title
+    listing.selling_price = payload.selling_price
+    listing.compare_at_mrp = payload.compare_at_mrp
+    if product is not None:
+        product.name = new_title
+        product.short_description = new_desc[:450]
+        product.description = new_desc
+
+    req_status = (payload.requested_listing_status or "").strip().upper()
+    if req_status == "PAUSED" and listing.listing_status in {"ACTIVE", "PAUSED"}:
+        listing.listing_status = "PAUSED"
+    elif content_changed and listing.listing_status == "ACTIVE":
+        # Content edits require re-review rather than staying self-approved
+        listing.listing_status = "PENDING_APPROVAL"
+
+    db.commit()
+    return res.model_copy(
+        update={
+            "created_resource_id": listing.id,
+            "business_status": listing.listing_status,
+        }
+    )
+
+
+@router.delete("/seller/studio/listings/{listing_id}", status_code=status.HTTP_200_OK)
+def archive_studio_listing(
+    listing_id: str,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Archive a seller's studio listing (FK-safe soft delete)."""
+    seller = db.scalar(select(SellerProfile).where(SellerProfile.user_id == principal.user_id))
+    if seller is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Seller profile not found.")
+    listing = db.scalar(select(SellerProductListing).where(SellerProductListing.id == listing_id))
+    if listing is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found.")
+    if listing.seller_profile_id != seller.id and not principal.is_active_admin:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this listing.")
+    listing.listing_status = "ARCHIVED"
+    db.commit()
+    return {"listing_id": listing.id, "listing_status": listing.listing_status}
 
 
 @router.post("/admin/listings/{listing_id}/moderate")

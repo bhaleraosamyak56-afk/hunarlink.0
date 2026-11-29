@@ -937,3 +937,27 @@ def test_24_legitimate_craft_words_colors_and_kashmiri_surnames_never_false_posi
         assert "INPUT_PROHIBITED_OR_ILLEGAL_GOODS" not in body["triggered_rule_codes"], title
         assert body["outcome"] == "PASS", f"Unexpected outcome for {title!r}: {body}"
 
+
+# 25. Explicit narcotics / drugs & obfuscated variants are always blocked with 422
+def test_25_contraband_drugs_and_obfuscations_hard_blocked(app_and_client, db_session):
+    app, client = app_and_client
+    entities = seed_marketplace_entities(db_session)
+    set_authenticated_principal(app, entities["seller_principal"])
+
+    for bad_title in ("drugs", "Pure Drug Powder", "Herbal dr*gs packet", "Nasha Contraband"):
+        resp = client.post(
+            "/api/v1/seller/studio/listings",
+            json={
+                "title": bad_title,
+                "guild": "pashmina",
+                "description": bad_title,
+                "selling_price": "1500",
+                "compare_at_mrp": "1990",
+            },
+        )
+        assert resp.status_code == 422, f"Expected 422 block for {bad_title!r}"
+        detail = resp.json()["detail"]
+        assert detail["outcome"] == "BLOCK"
+        assert "INPUT_PROHIBITED_OR_ILLEGAL_GOODS" in detail["triggered_rule_codes"]
+
+

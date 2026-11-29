@@ -47,6 +47,7 @@ MASKED_PROHIBITED_PATTERNS = tuple(
     for pat in (
         r"\bd[*_@a]+ru\b",
         r"\bsh[*_@a]+r[*_@a]+b\b",
+        r"\bdr[*_u]+g[sz]?\b",
     )
 )
 
@@ -215,6 +216,9 @@ _ROMAN_PROHIBITED_TOKENS: frozenset[str] = frozenset({
     "whisky", "whiskey", "vodka", "tequila", "bourbon", "scotch",
     "brandy", "cognac", "champagne", "beer", "lager",
     # Tobacco, vapes, narcotics & controlled substances
+    "drug", "drugs", "nasha", "nashe", "contraband",
+    "steroid", "steroids", "opioid", "opioids", "amphetamine", "amphetamines",
+    "psilocybin", "psychedelic", "psychedelics", "poison", "poisons", "toxic", "hash",
     "ganja", "charas", "bhang", "hashish", "marijuana", "cannabis", "weed",
     "cocaine", "heroin", "opium", "afeem", "afim", "meth", "methamphetamine",
     "mdma", "ecstasy", "lsd", "smack", "chitta", "ketamine", "fentanyl",
@@ -248,6 +252,13 @@ _ROMAN_PROHIBITED_PHRASES: tuple[str, ...] = (
     "e-cigarette",
     "hookah tobacco",
     "hookah flavor",
+    "illegal drug",
+    "illegal drugs",
+    "recreational drug",
+    "recreational drugs",
+    "magic mushroom",
+    "magic mushrooms",
+    "brown sugar",
     "ak-47",
     "machine gun",
     "elephant ivory",

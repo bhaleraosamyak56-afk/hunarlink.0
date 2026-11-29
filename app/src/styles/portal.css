@@ -3744,6 +3744,18 @@ button, input, select, textarea {
   border: 1px solid #F3D1A0;
 }
 
+.status-chip.pending {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+}
+
+.status-chip.rejected {
+  background: #FDE8E8;
+  color: #B91C1C;
+  border: 1px solid #FCA5A5;
+}
+
 .status-chip.new-order {
   background: #FDE8E8;
   color: #C62828;

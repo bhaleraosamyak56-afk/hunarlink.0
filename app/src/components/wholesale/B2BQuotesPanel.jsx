@@ -167,8 +167,8 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
         <div>
           <h3>Corporate Gifting &amp; Formal B2B Quote Desk</h3>
           <p className="wp-card-sub">
-            Request formal multi-unit dealer quotations (`wholesale_rfqs`) and convert accepted quotes
-            directly into audited B2B orders (`wholesale_orders`).
+            Request formal multi-unit dealer quotations and convert accepted quotes directly into
+            audited wholesale orders.
           </p>
         </div>
         <span className="wp-tab-badge">{rfqs.length} RFQs</span>

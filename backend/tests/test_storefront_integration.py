@@ -619,3 +619,73 @@ def test_13_product_reviews_persistence_verified_purchase_and_guardrails(app_and
     assert db_count == 2
 
 
+def test_seller_studio_patch_and_archive_enforce_asigs(app_and_client, db_session):
+    """Editing an existing studio craft must re-run ASIGS and never bypass moderation."""
+    app, client = app_and_client
+    entities = seed_marketplace_entities(db_session)
+    set_authenticated_principal(app, entities["seller_principal"])
+
+    created = client.post(
+        "/api/v1/seller/studio/listings",
+        json={
+            "title": "Handspun Sozni Scarf",
+            "guild": "pashmina",
+            "description": "Authentic Srinagar hand-embroidered stole",
+            "selling_price": "4500",
+            "compare_at_mrp": "5400",
+        },
+    )
+    assert created.status_code == 201
+    listing_id = created.json()["created_resource_id"]
+
+    # Attempting to edit a clean listing into contraband 'drugs' is blocked 422
+    bad_patch = client.patch(
+        f"/api/v1/seller/studio/listings/{listing_id}",
+        json={
+            "title": "drugs",
+            "guild": "pashmina",
+            "description": "drugs",
+            "selling_price": "4500",
+            "compare_at_mrp": "5400",
+        },
+    )
+    assert bad_patch.status_code == 422
+    assert "INPUT_PROHIBITED_OR_ILLEGAL_GOODS" in bad_patch.json()["detail"]["triggered_rule_codes"]
+
+    # Attempting to bypass approval by requesting ACTIVE is also blocked 422
+    bypass_patch = client.patch(
+        f"/api/v1/seller/studio/listings/{listing_id}",
+        json={
+            "title": "Handspun Sozni Scarf",
+            "guild": "pashmina",
+            "description": "Authentic Srinagar hand-embroidered stole",
+            "selling_price": "4500",
+            "compare_at_mrp": "5400",
+            "requested_listing_status": "ACTIVE",
+        },
+    )
+    assert bypass_patch.status_code == 422
+
+    # Clean edit updates price & keeps PENDING_APPROVAL
+    good_patch = client.patch(
+        f"/api/v1/seller/studio/listings/{listing_id}",
+        json={
+            "title": "Handspun Sozni Scarf Edition II",
+            "guild": "pashmina",
+            "description": "Updated authentic Srinagar embroidery notes",
+            "selling_price": "4900",
+            "compare_at_mrp": "5800",
+        },
+    )
+    assert good_patch.status_code == 200
+    assert good_patch.json()["business_status"] == "PENDING_APPROVAL"
+
+    # Archiving soft-deletes from Seller Studio feed
+    archived = client.delete(f"/api/v1/seller/studio/listings/{listing_id}")
+    assert archived.status_code == 200
+    assert archived.json()["listing_status"] == "ARCHIVED"
+    mine_after = client.get("/api/v1/seller/studio/listings").json()
+    assert all(row["listing_id"] != listing_id for row in mine_after)
+
+
+

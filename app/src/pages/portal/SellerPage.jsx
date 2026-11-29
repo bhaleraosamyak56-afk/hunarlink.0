@@ -5,9 +5,11 @@ import PortalScope from '../../components/PortalScope.jsx';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useClerkBridge } from '../../data/clerkConfig.js';
 import {
+  deleteSellerStudioListing,
   fetchSellerStudioListings,
   probeBackendHealth,
   publishSellerStudioListing,
+  updateSellerStudioListing,
   uploadGuardrailDocument,
   validateSellerStudioListing
 } from '../../services/apiClient.js';
@@ -481,7 +483,7 @@ export default function SellerPage() {
 
   const newOrderCount = orders.filter((o) => o.isNewForSeller).length;
   const totalRevenue = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-  const liveCount = products.filter((p) => p.status !== 'paused').length;
+  const liveCount = products.filter((p) => p.status === 'live').length;
 
   const initials =
     seller?.badge ||
@@ -630,7 +632,7 @@ export default function SellerPage() {
       stock: product.stock ?? 1,
       hours: product.loomHours || 120,
       dimensions: product.dimensions || '',
-      status: product.status === 'paused' ? 'paused' : 'live',
+      status: product.status || 'pending_approval',
       purity: product.purityMetric || '',
       giId: product.giId || '',
       description: product.description || ''
@@ -643,29 +645,80 @@ export default function SellerPage() {
     setEditImage(null);
   }
 
-  function saveEdit(e) {
+  async function saveEdit(e) {
     e.preventDefault();
     const id = editingId;
     const price = parseInt(editForm.price, 10) || 1000;
     const mrpInput = parseInt(editForm.mrp, 10) || price;
+    const mrp = Math.max(price, mrpInput);
     const guild = editForm.guild;
+    const stock = Math.max(0, parseInt(editForm.stock, 10) || 0);
+    const title = editForm.title.trim();
+    const description = editForm.description.trim();
+    const dimensions = editForm.dimensions.trim();
+    const purity = editForm.purity.trim();
+    const isDbListing = (dbListings || []).some((row) => row.listing_id === id);
+
+    if (backendStatus.online && clerk?.getToken) {
+      setAsigsBusy(true);
+      try {
+        const token = await clerk.getToken();
+        const reqStatus = editForm.status === 'paused' ? 'PAUSED' : undefined;
+        const payload = {
+          title,
+          guild: guild || 'pashmina',
+          technique: editForm.technique || null,
+          description: description || title,
+          selling_price: String(price),
+          compare_at_mrp: String(mrp),
+          currency_code: 'INR',
+          stock_quantity: stock,
+          min_order_qty: 1,
+          seller_sku: `HL-EDIT-${Date.now().toString().slice(-5)}`,
+          dimensions: dimensions || null,
+          origin_district: seller?.district || 'Srinagar',
+          purity_metric: purity || null,
+          requested_listing_status: reqStatus
+        };
+        if (isDbListing) {
+          const res = await updateSellerStudioListing(id, payload, token);
+          setAsigsResult({ response: res });
+          await refreshStudioDbListings();
+          closeEdit();
+          toast(`Updated "${title}" (${res.business_status || 'PENDING_APPROVAL'}).`, 'success');
+          return;
+        }
+        const check = await validateSellerStudioListing(payload, token);
+        setAsigsResult({ response: check });
+      } catch (err) {
+        setAsigsResult({
+          error: err?.message || 'ASIGS blocked this edit.',
+          status: err?.status,
+          detail: err?.payload?.detail
+        });
+        toast(err?.message || 'ASIGS blocked this edit — prohibited or invalid craft details.', 'error');
+        return;
+      } finally {
+        setAsigsBusy(false);
+      }
+    }
 
     const updates = {
-      title: editForm.title.trim(),
+      title,
       guild,
       technique: GUILD_META[guild]?.techniques.length
         ? editForm.technique || GUILD_META[guild].techniques[0].id
         : '',
       guildLabel: GUILD_META[guild]?.label || guild,
       price,
-      mrp: Math.max(price, mrpInput),
-      stock: Math.max(0, parseInt(editForm.stock, 10) || 0),
+      mrp,
+      stock,
       loomHours: parseInt(editForm.hours, 10) || 120,
-      dimensions: editForm.dimensions.trim(),
+      dimensions,
       status: editForm.status,
-      purityMetric: editForm.purity.trim(),
+      purityMetric: purity,
       giId: editForm.giId.trim(),
-      description: editForm.description.trim(),
+      description,
       image: editImage || GUILD_META[guild].defaultImg,
       updatedAt: new Date().toISOString()
     };
@@ -678,7 +731,7 @@ export default function SellerPage() {
       setOverrides((map) => ({ ...map, [id]: { ...(map[id] || {}), ...updates } }));
     }
     closeEdit();
-    toast(`Customized "${updates.title}" — live on HunarLink!`, 'success');
+    toast(`Updated "${updates.title}".`, 'success');
   }
 
   function adjustStock(id, delta) {
@@ -693,8 +746,19 @@ export default function SellerPage() {
     toast('Stock updated and synced to storefront!', 'success');
   }
 
-  function removeProduct(id) {
+  async function removeProduct(id) {
     if (!window.confirm('Remove this product listing from HunarLink?')) return;
+    const isDbListing = (dbListings || []).some((row) => row.listing_id === id);
+    if (isDbListing && backendStatus.online && clerk?.getToken) {
+      try {
+        const token = await clerk.getToken();
+        await deleteSellerStudioListing(id, token);
+        await refreshStudioDbListings();
+      } catch (err) {
+        toast(err?.message || 'Could not remove listing from database.', 'error');
+        return;
+      }
+    }
     removeProductFromStore(id);
     toast('Listing removed from HunarLink catalog.');
   }
@@ -1325,11 +1389,11 @@ export default function SellerPage() {
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                       <div>
-                        <strong style={{ fontSize: '0.86rem' }}>ASIGS Server Guardrail Pre-Check</strong>
+                        <strong style={{ fontSize: '0.86rem' }}>ASIGS Automated Safety &amp; Authenticity Check</strong>
                         <div style={{ fontSize: '0.75rem', color: 'var(--text-500)' }}>
                           {backendStatus.online
-                            ? '● FastAPI ASIGS connected (/api/v1/seller/listings/validate & /guardrails/documents/upload)'
-                            : '○ Static Preview Mode — local publishing stays active; connect FastAPI for live server ASIGS enforcement'}
+                            ? '● Guardrails active — automatically screens craft titles, pricing fairness, and GI/KYC files before moderation.'
+                            : '○ Preview Mode — start the backend service to run full server-side ASIGS checks.'}
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -1476,7 +1540,14 @@ export default function SellerPage() {
                     </div>
                   ) : (
                     filteredProducts.map((p) => {
-                      const paused = p.status === 'paused';
+                      const statusChip =
+                        p.status === 'live'
+                          ? { cls: 'live', label: '● Live' }
+                          : p.status === 'paused'
+                          ? { cls: 'paused', label: '⏸ Paused' }
+                          : p.status === 'rejected'
+                          ? { cls: 'rejected', label: '✕ Rejected' }
+                          : { cls: 'pending', label: '⏳ Pending Approval' };
                       const discPct = p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
                       const wishCount = wishlist.includes(p.id) ? 1 : 0;
                       const soldCount = orders.reduce(
@@ -1494,8 +1565,8 @@ export default function SellerPage() {
                               <img src={resolveImg(p.image)} alt={p.title} />
                               <div className="sp-badges">
                                 <span className="status-chip gi">{p.giId || 'GI-VERIFIED'}</span>
-                                <span className={`status-chip ${paused ? 'paused' : 'live'}`}>
-                                  {paused ? '⏸ Paused' : '● Live'}
+                                <span className={`status-chip ${statusChip.cls}`}>
+                                  {statusChip.label}
                                 </span>
                               </div>
                             </div>
@@ -1887,10 +1958,19 @@ export default function SellerPage() {
                     <select
                       id="edit-status" className="field-select"
                       value={editForm.status}
+                      disabled={editForm.status === 'pending_approval' || editForm.status === 'rejected'}
                       onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                     >
-                      <option value="live">Active (Live on HunarLink)</option>
-                      <option value="paused">Paused (Hidden from Store)</option>
+                      {(editForm.status === 'live' || editForm.status === 'paused') ? (
+                        <>
+                          <option value="live">Active (Live on HunarLink)</option>
+                          <option value="paused">Paused (Hidden from Store)</option>
+                        </>
+                      ) : editForm.status === 'rejected' ? (
+                        <option value="rejected">Rejected by Moderation</option>
+                      ) : (
+                        <option value="pending_approval">Pending Admin Approval</option>
+                      )}
                     </select>
                   </div>
                 </div>

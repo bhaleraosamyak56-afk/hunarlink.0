@@ -392,6 +392,21 @@ export function publishSellerStudioListing(payload, token) {
   return apiRequest('/api/v1/seller/studio/listings', { method: 'POST', body: payload, token });
 }
 
+export function updateSellerStudioListing(listingId, payload, token) {
+  return apiRequest(`/api/v1/seller/studio/listings/${encodeURIComponent(listingId)}`, {
+    method: 'PATCH',
+    body: payload,
+    token
+  });
+}
+
+export function deleteSellerStudioListing(listingId, token) {
+  return apiRequest(`/api/v1/seller/studio/listings/${encodeURIComponent(listingId)}`, {
+    method: 'DELETE',
+    token
+  });
+}
+
 export function moderateAdminListing(listingId, listingStatus, token) {
   return apiRequest(`/api/v1/admin/listings/${encodeURIComponent(listingId)}/moderate`, {
     method: 'POST',
