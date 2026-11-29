@@ -13,24 +13,35 @@ import time
 from playwright.sync_api import sync_playwright
 
 B = os.environ.get("HUNARLINK_BASE", "http://127.0.0.1:8123").rstrip("/") + "/hunarlink"
-ROUTES = ["/", "/product?id=hl-pash-001", "/artisans", "/auth", "/wholesale", "/seller", "/admin", "/profile", "/orders", "/login"]
+PUBLIC_ROUTES = ["/", "/product?id=hl-pash-001", "/artisans", "/auth", "/admin", "/login"]
+PROTECTED_ROUTES = ["/wholesale", "/seller", "/profile", "/orders"]
+ALL_ROUTES = [*PUBLIC_ROUTES, *PROTECTED_ROUTES]
 
 
-def wait_for_spa(pg, url_hint=""):
-    """Wait reliably across 404.html SPA handoff and lazy React chunk mounts."""
-    deadline = time.monotonic() + 12.0
+def wait_for_spa(pg, route_path="/"):
+    """Wait reliably across 404.html SPA handoff, Suspense fallback, and route match."""
+    clean_target = route_path.split("?", 1)[0]
+    expected_suffix = "/hunarlink/" if clean_target == "/" else f"/hunarlink{clean_target}"
+    deadline = time.monotonic() + 14.0
     while time.monotonic() < deadline:
         try:
             ready = pg.evaluate(
-                "() => !window.sessionStorage.getItem('hunar_spa_redirect') && document.querySelectorAll('h1').length > 0 && document.querySelectorAll('main,header,section').length > 0"
+                """(expected) => {
+                    if (window.sessionStorage.getItem('hunar_spa_redirect')) return false;
+                    if (document.querySelector('[aria-busy="true"]')) return false;
+                    if (window.location.pathname !== expected) return false;
+                    return document.querySelectorAll('h1').length > 0
+                        && document.querySelectorAll('main,header,section').length > 0;
+                }""",
+                expected_suffix,
             )
             if ready:
-                pg.wait_for_timeout(250)
+                pg.wait_for_timeout(200)
                 return
         except Exception:
             pass
         time.sleep(0.15)
-    raise TimeoutError(f"SPA did not finish hydrating for {url_hint} (current url: {pg.url})")
+    raise TimeoutError(f"SPA did not finish hydrating for {route_path} (current url: {pg.url})")
 
 
 failures = []
@@ -40,16 +51,19 @@ try:
         pg = br.new_page(viewport={"width": 1440, "height": 950})
         print(f"{'route':26s} {'h1':>3s} {'title':38s} {'unlabelled':>10s}")
         print("-" * 84)
-        for r in ROUTES:
-            if r == "/seller":
-                # Seed verified Clerk-backed artisan session so SellerPage mounts without redirecting
+
+        for idx, r in enumerate(ALL_ROUTES):
+            if r in PROTECTED_ROUTES and idx == len(PUBLIC_ROUTES):
+                # Seed Clerk-backed verified session before auditing protected portals
                 pg.goto(B + "/", wait_until="domcontentloaded")
                 wait_for_spa(pg, "/")
                 pg.evaluate(
                     "()=>localStorage.setItem('hunarlink_auth_user',JSON.stringify({name:'A',role:'artisan',isLoggedIn:true,authProvider:'clerk',artisanVerified:true}))"
                 )
+
             pg.goto(B + r, wait_until="domcontentloaded")
             wait_for_spa(pg, r)
+
             if r == "/admin":
                 pg.evaluate("()=>{window.sessionStorage.removeItem('hunarlink_admin_session_jwt');window.localStorage.removeItem('hunarlink_admin_token');}")
                 pg.goto(B + "/admin", wait_until="domcontentloaded")
@@ -63,6 +77,7 @@ try:
                 print(f"admin login screen visible={login_visible} h1={login_h1} labelled_fields={login_labels}")
                 if not (login_visible and login_h1 == 1 and login_labels):
                     failures.append("/admin login card accessibility check failed")
+
             h1 = pg.evaluate("document.querySelectorAll('h1').length")
             title = pg.title()
             unl = pg.evaluate(
