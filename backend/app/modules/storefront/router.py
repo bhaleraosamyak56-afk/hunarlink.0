@@ -18,7 +18,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_log
@@ -2110,7 +2110,7 @@ def _resolve_or_stage_studio_product(
     *,
     principal: AuthenticatedPrincipal,
     payload: SellerStudioListingInput,
-    persist_product: bool,
+    persist_product: bool = True,
 ) -> tuple[str, str, str]:
     """Resolve real DB Category/Product/Variant IDs for Seller Studio ASIGS evaluation."""
     guild_key = (payload.guild or "pashmina").strip().lower()
@@ -2122,16 +2122,6 @@ def _resolve_or_stage_studio_product(
         if payload.seller_sku and payload.seller_sku.strip()
         else f"HL-{cat_code[:6]}-{uuid.uuid4().hex[:6].upper()}"
     )
-
-    if not persist_product:
-        existing_var = db.scalar(
-            select(ProductVariant)
-            .join(Product, Product.id == ProductVariant.product_id)
-            .where(Product.is_active == True, Product.approval_status == "APPROVED")  # noqa: E712
-            .limit(1)
-        )
-        if existing_var is not None:
-            return existing_var.product_id, existing_var.id, sku
 
     cat = db.scalar(select(Category).where(Category.code == cat_code))
     if cat is None:
@@ -2176,6 +2166,12 @@ def _resolve_or_stage_studio_product(
     db.add(variant)
     db.flush()
     return prod.id, variant.id, sku
+
+
+def _cleanup_staged_studio_product(db: Session, *, product_id: str, variant_id: str) -> None:
+    db.execute(delete(ProductVariant).where(ProductVariant.id == variant_id))
+    db.execute(delete(Product).where(Product.id == product_id))
+    db.commit()
 
 
 @router.get("/seller/studio/listings")
@@ -2227,7 +2223,7 @@ def validate_studio_listing(
 ) -> GuardrailResponse:
     """Dry-run an Artisan Studio craft through all 10 ASIGS Guardrail layers."""
     product_id, variant_id, sku = _resolve_or_stage_studio_product(
-        db, principal=principal, payload=payload, persist_product=False
+        db, principal=principal, payload=payload
     )
     listing_in = SellerListingInput(
         product_id=product_id,
@@ -2248,13 +2244,16 @@ def validate_studio_listing(
         requested_listing_status=payload.requested_listing_status,
     )
     corr_id = getattr(request.state, "correlation_id", "") or str(uuid.uuid4())
-    return guardrail_service.evaluate_seller_listing(
-        db,
-        principal=principal,
-        payload=listing_in,
-        correlation_id=corr_id,
-        create_record=False,
-    )
+    try:
+        return guardrail_service.evaluate_seller_listing(
+            db,
+            principal=principal,
+            payload=listing_in,
+            correlation_id=corr_id,
+            create_record=False,
+        )
+    finally:
+        _cleanup_staged_studio_product(db, product_id=product_id, variant_id=variant_id)
 
 
 @router.post(
@@ -2270,44 +2269,8 @@ def publish_studio_listing(
 ) -> GuardrailResponse:
     """Persist an Artisan Studio craft through all 10 ASIGS Guardrail layers into the live DB."""
     corr_id = getattr(request.state, "correlation_id", "") or str(uuid.uuid4())
-
-    # First dry-run to avoid creating orphan Product rows on BLOCK
-    dry_prod_id, dry_var_id, sku = _resolve_or_stage_studio_product(
-        db, principal=principal, payload=payload, persist_product=False
-    )
-    dry_in = SellerListingInput(
-        product_id=dry_prod_id,
-        product_variant_id=dry_var_id,
-        seller_sku=sku,
-        listing_title=payload.title,
-        description=payload.description,
-        technique=payload.technique,
-        dimensions=payload.dimensions,
-        origin_district=payload.origin_district,
-        purity_metric=payload.purity_metric,
-        selling_price=payload.selling_price,
-        compare_at_mrp=payload.compare_at_mrp,
-        currency_code=payload.currency_code,
-        stock_quantity=payload.stock_quantity,
-        min_order_qty=payload.min_order_qty,
-        requested_gi_status=payload.requested_gi_status,
-        requested_listing_status=payload.requested_listing_status,
-    )
-    dry_res = guardrail_service.evaluate_seller_listing(
-        db,
-        principal=principal,
-        payload=dry_in,
-        correlation_id=corr_id,
-        create_record=False,
-    )
-    if dry_res.outcome == GuardrailOutcome.BLOCK:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=dry_res.model_dump(mode="json"),
-        )
-
     product_id, variant_id, final_sku = _resolve_or_stage_studio_product(
-        db, principal=principal, payload=payload, persist_product=True
+        db, principal=principal, payload=payload
     )
     listing_in = SellerListingInput(
         product_id=product_id,
@@ -2335,6 +2298,7 @@ def publish_studio_listing(
         create_record=True,
     )
     if res.outcome == GuardrailOutcome.BLOCK:
+        _cleanup_staged_studio_product(db, product_id=product_id, variant_id=variant_id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=res.model_dump(mode="json"),

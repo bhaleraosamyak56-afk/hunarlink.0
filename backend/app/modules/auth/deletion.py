@@ -394,6 +394,11 @@ def _cleanup_non_financial_records_before_user_purge(
             text("DELETE FROM file_security_scans WHERE uploader_user_id = :uid"),
             {"uid": user_id},
         )
+    if insp.has_table("products"):
+        db.execute(
+            text("UPDATE products SET created_by_user_id = NULL WHERE created_by_user_id = :uid"),
+            {"uid": user_id},
+        )
 
 
 def execute_user_deletion(

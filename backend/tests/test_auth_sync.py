@@ -1359,15 +1359,16 @@ def test_15_admin_delete_user_cleans_db_and_deletes_clerk_automatically(
     monkeypatch.setattr("app.modules.auth.deletion.httpx.get", _fake_get)
     monkeypatch.setattr("app.modules.auth.deletion.httpx.delete", _fake_delete)
 
-    admin_principal = AuthenticatedPrincipal(
-        user_id="00000000-0000-0000-0000-000000000099",
-        clerk_user_id="hl_admin_test_99",
+    from tests.conftest import create_user_with_roles
+
+    _admin_user, admin_principal = create_user_with_roles(
+        db_session,
         email="ops.admin@hunarlink.in",
-        account_status="ACTIVE",
-        roles=frozenset({"ADMIN"}),
-        admin_permissions=frozenset({"payments.read", "guardrails.decide"}),
-        is_active_admin=True,
+        full_name="Ops Admin",
+        roles=["ADMIN"],
+        permissions={"payments.read", "guardrails.decide"},
     )
+    db_session.commit()
     set_authenticated_principal(app, admin_principal)
 
     # Delete Buyer via POST alias
@@ -1671,18 +1672,17 @@ def test_24_admin_deleted_user_immediately_rejected_by_me_orders_and_signin(
     assert client.get("/api/v1/orders/retail/my", headers=headers).status_code == 200
 
     # 2. Admin deletes "Sho"
-    set_authenticated_principal(
-        app,
-        AuthenticatedPrincipal(
-            user_id="admin-test-01",
-            clerk_user_id="hl_admin_01",
-            email="admin@hunarlink.example",
-            account_status="ACTIVE",
-            roles=frozenset({"ADMIN"}),
-            admin_permissions=frozenset({"guardrails.decide"}),
-            is_active_admin=True,
-        ),
+    from tests.conftest import create_user_with_roles
+
+    _admin_user, admin_principal = create_user_with_roles(
+        db_session,
+        email="admin@hunarlink.example",
+        full_name="Test Admin",
+        roles=["ADMIN"],
+        permissions={"guardrails.decide"},
     )
+    db_session.commit()
+    set_authenticated_principal(app, admin_principal)
     del_resp = client.delete(f"/api/v1/admin/users/{sho_user_id}")
     assert del_resp.status_code == 200
     assert del_resp.json()["deleted"] is True
@@ -1776,7 +1776,7 @@ def test_25_admin_delete_artisan_with_profile_docs_and_listings_purges_from_db(
         SellerDocument(
             seller_profile_id=seller_profile.id,
             uploaded_by_user_id=seller_user.id,
-            document_type="ARTISAN_ID",
+            document_type="IDENTITY_PROOF",
             storage_key=scan.storage_key,
             original_filename="card.pdf",
             detected_mime_type="application/pdf",

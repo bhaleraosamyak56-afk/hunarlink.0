@@ -379,7 +379,9 @@ def create_razorpay_order(
         idempotency_key=payload.idempotency_key,
     )
     db.add(payment)
+    db.flush()
     db.add(attempt)
+    db.flush()
     repository.append_payment_status_history(
         db,
         payment=payment,

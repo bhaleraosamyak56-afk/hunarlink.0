@@ -257,7 +257,9 @@ class Product(Base):
 
     id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
     category_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("categories.id"), nullable=False)
-    created_by_user_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=True)
+    created_by_user_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     sku_root: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(220), nullable=False)
     slug: Mapped[str] = mapped_column(String(240), unique=True, nullable=False)
@@ -886,7 +888,9 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
-    actor_user_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=True)
+    actor_user_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     actor_role: Mapped[str] = mapped_column(String(64), nullable=False)
     action: Mapped[str] = mapped_column(String(120), nullable=False)
     target_type: Mapped[str] = mapped_column(String(80), nullable=False)

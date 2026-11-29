@@ -68,7 +68,7 @@ def test_01_unauthenticated_seller_submission_rejected(app_and_client, db_sessio
 def test_02_unverified_seller_blocked_from_publishing(app_and_client, db_session):
     app, client = app_and_client
     entities = seed_marketplace_entities(db_session)
-    entities["seller_profile"].verification_status = "PENDING_REVIEW"
+    entities["seller_profile"].verification_status = "UNDER_REVIEW"
     db_session.commit()
     set_authenticated_principal(app, entities["seller_principal"])
 
@@ -500,7 +500,7 @@ def test_18_procurement_inventory_isolation_and_goods_receipt_gates(app_and_clie
         destination_warehouse_id=entities["warehouse"].id,
         subtotal_amount=Decimal("190000.00"),
         total_amount=Decimal("190000.00"),
-        po_status="DISPATCHED",
+        po_status="IN_TRANSIT",
         created_by_user_id=entities["dealer_user"].id,
     )
     db_session.add(po)

@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -216,6 +216,13 @@ def db_session() -> Session:
         poolclass=StaticPool,
         future=True,
     )
+
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_fks(dbapi_connection, _connection_record):
+        cur = dbapi_connection.cursor()
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.close()
+
     Base.metadata.create_all(bind=engine)
     SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
     session = SessionLocal()
@@ -349,6 +356,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         is_active=True,
     )
     db.add(variant)
+    db.flush()
 
     seller_user, seller_principal = create_user_with_roles(
         db, email="seller@example.com", full_name="Bashir Ahmad", roles=["DIRECT_SELLER"]
@@ -363,6 +371,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         profile_status="ACTIVE",
     )
     db.add(seller_profile)
+    db.flush()
 
     supplier_user, supplier_principal = create_user_with_roles(
         db, email="supplier@example.com", full_name="Farooq Crafts", roles=["SUPPLIER"]
@@ -375,6 +384,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         profile_status="ACTIVE",
     )
     db.add(supplier_profile)
+    db.flush()
 
     dealer_user, dealer_principal = create_user_with_roles(
         db, email="dealer@example.com", full_name="Chinar Wholesale", roles=["DEALER"]
@@ -420,6 +430,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         version=1,
     )
     db.add(stock)
+    db.flush()
 
     active_listing = SellerProductListing(
         id=new_uuid(),
@@ -435,6 +446,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         listing_status="ACTIVE",
     )
     db.add(active_listing)
+    db.flush()
 
     ws_listing = DealerWholesaleListing(
         id=new_uuid(),
@@ -451,6 +463,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         listing_status="ACTIVE",
     )
     db.add(ws_listing)
+    db.flush()
 
     gi_ref = GIReferenceRecord(
         id=new_uuid(),
