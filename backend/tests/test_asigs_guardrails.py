@@ -959,5 +959,8 @@ def test_25_contraband_drugs_and_obfuscations_hard_blocked(app_and_client, db_se
         detail = resp.json()["detail"]
         assert detail["outcome"] == "BLOCK"
         assert "INPUT_PROHIBITED_OR_ILLEGAL_GOODS" in detail["triggered_rule_codes"]
+        msg = detail["field_errors"][0]["message"]
+        assert msg.startswith("Product Title references prohibited")
+        assert "listing_title" not in msg
 
 

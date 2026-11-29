@@ -61,7 +61,7 @@ def validate_retail_pricing(
                 field="compare_at_mrp",
                 rule_code="COMM_MRP_BELOW_SELLING_PRICE",
                 severity=GuardrailOutcome.BLOCK,
-                message="compare_at_mrp cannot be lower than selling_price.",
+                message="Showroom MRP cannot be lower than Selling Price.",
             )
         )
 

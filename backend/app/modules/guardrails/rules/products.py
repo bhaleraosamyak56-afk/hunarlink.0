@@ -94,7 +94,7 @@ def validate_seller_listing_product_rules(
                 field="max_order_qty",
                 rule_code="PROD_INVALID_QTY_RANGE",
                 severity=GuardrailOutcome.BLOCK,
-                message="max_order_qty must be greater than or equal to min_order_qty.",
+                message="Maximum order quantity must be greater than or equal to minimum order quantity.",
             )
         )
 

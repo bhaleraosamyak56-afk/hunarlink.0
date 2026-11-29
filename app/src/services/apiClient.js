@@ -154,6 +154,23 @@ export function broadcastSessionRevocation({ userId = null, clerkUserId = null, 
   }
 }
 
+const FRIENDLY_ERROR_FIELDS = {
+  listing_title: 'Product Title',
+  title: 'Product Title',
+  description: 'Product Description',
+  technique: 'Craft Technique',
+  dimensions: 'Dimensions / Size',
+  origin_district: 'Origin District',
+  purity_metric: 'Material Purity Specification',
+  seller_sku: 'Seller SKU',
+  selling_price: 'Selling Price',
+  compare_at_mrp: 'Showroom MRP',
+  stock_quantity: 'Available Stock',
+  store_name: 'Shop / Studio Name',
+  craft_specialty: 'Craft Specialty',
+  workshop_district: 'Workshop District'
+};
+
 export async function apiRequest(path, { method = 'GET', body = undefined, token = null, isFormData = false } = {}) {
   const base = resolveApiBase();
   if (base === null) {
@@ -183,8 +200,9 @@ export async function apiRequest(path, { method = 'GET', body = undefined, token
       detail = data.detail;
     } else if (Array.isArray(data?.detail) && data.detail.length > 0) {
       const first = data.detail[0];
-      const field = Array.isArray(first?.loc) ? first.loc[first.loc.length - 1] : '';
-      detail = field ? `${field}: ${first.msg}` : first?.msg || detail;
+      const rawField = Array.isArray(first?.loc) ? String(first.loc[first.loc.length - 1] || '') : '';
+      const fieldLabel = FRIENDLY_ERROR_FIELDS[rawField] || (rawField ? rawField.replace(/_/g, ' ') : '');
+      detail = fieldLabel ? `${fieldLabel}: ${first.msg}` : first?.msg || detail;
     } else if (data?.detail?.field_errors?.[0]?.message) {
       detail = data.detail.field_errors[0].message;
     } else if (data?.detail?.issues?.[0]?.message) {

@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import re
 
-from app.modules.guardrails.rules.content_moderation import validate_content_policy
+from app.modules.guardrails.rules.content_moderation import (
+    friendly_field_label,
+    validate_content_policy,
+)
 from app.modules.guardrails.schemas import FieldIssue, GuardrailOutcome
 
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
@@ -30,6 +33,7 @@ def validate_safe_text(
     max_len: int = 5000,
 ) -> list[FieldIssue]:
     issues: list[FieldIssue] = []
+    label = friendly_field_label(field)
     if value is None or not value.strip():
         if required:
             issues.append(
@@ -37,7 +41,7 @@ def validate_safe_text(
                     field=field,
                     rule_code="INPUT_REQUIRED",
                     severity=GuardrailOutcome.BLOCK,
-                    message=f"Field '{field}' is required and cannot be blank.",
+                    message=f"{label} is required and cannot be blank.",
                 )
             )
         return issues
@@ -49,7 +53,7 @@ def validate_safe_text(
                 field=field,
                 rule_code="INPUT_LENGTH_OUT_OF_RANGE",
                 severity=GuardrailOutcome.BLOCK,
-                message=f"Field '{field}' must be between {min_len} and {max_len} characters.",
+                message=f"{label} must be between {min_len} and {max_len} characters.",
             )
         )
 
@@ -59,7 +63,7 @@ def validate_safe_text(
                 field=field,
                 rule_code="INPUT_INVALID_CONTROL_CHARS",
                 severity=GuardrailOutcome.BLOCK,
-                message=f"Field '{field}' contains disallowed control characters.",
+                message=f"{label} contains disallowed control characters.",
             )
         )
 
@@ -69,7 +73,7 @@ def validate_safe_text(
                 field=field,
                 rule_code="INPUT_ACTIVE_SCRIPT_TAG",
                 severity=GuardrailOutcome.BLOCK,
-                message=f"Field '{field}' cannot include embedded script or HTML event handlers.",
+                message=f"{label} cannot include embedded script or HTML event handlers.",
             )
         )
 

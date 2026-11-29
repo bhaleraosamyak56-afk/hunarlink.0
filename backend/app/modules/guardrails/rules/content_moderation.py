@@ -372,6 +372,34 @@ def _matches_script_terms(normalized: str, terms: frozenset[str]) -> bool:
     return False
 
 
+_FRIENDLY_FIELD_LABELS: dict[str, str] = {
+    "listing_title": "Product Title",
+    "title": "Product Title",
+    "description": "Product Description",
+    "technique": "Craft Technique",
+    "dimensions": "Dimensions / Size",
+    "origin_district": "Origin District",
+    "purity_metric": "Material Purity Specification",
+    "seller_sku": "Seller SKU",
+    "dealer_sku": "Dealer SKU",
+    "selling_price": "Selling Price",
+    "compare_at_mrp": "Showroom MRP",
+    "base_unit_price": "Wholesale Unit Price",
+    "store_name": "Shop / Studio Name",
+    "legal_business_name": "Registered Business Name",
+    "craft_specialty": "Craft Specialty",
+    "workshop_district": "Workshop District",
+    "claimed_gi_code": "GI Tag Code",
+    "buyer_notes": "Order Notes",
+}
+
+
+def friendly_field_label(field: str) -> str:
+    """Convert internal snake_case schema keys into plain-English UI labels."""
+    clean = (field or "").strip()
+    return _FRIENDLY_FIELD_LABELS.get(clean, clean.replace("_", " ").strip().title() or "Input")
+
+
 def validate_content_policy(field: str, value: str | None) -> list[FieldIssue]:
     """Validate text against English/Hindi/Urdu vulgarity and prohibited-item policies."""
     if not value or not value.strip():
@@ -398,6 +426,7 @@ def validate_content_policy(field: str, value: str | None) -> list[FieldIssue]:
     )
 
     issues: list[FieldIssue] = []
+    label = friendly_field_label(field)
     if vulgar_hit:
         issues.append(
             FieldIssue(
@@ -405,8 +434,8 @@ def validate_content_policy(field: str, value: str | None) -> list[FieldIssue]:
                 rule_code="INPUT_VULGAR_OR_ABUSIVE_CONTENT",
                 severity=GuardrailOutcome.BLOCK,
                 message=(
-                    f"Field '{field}' contains vulgar, profane, or abusive language "
-                    "(English/Hindi/Urdu) and is blocked by ASIGS content guardrails."
+                    f"{label} contains vulgar, profane, or abusive language "
+                    "(English/Hindi/Urdu) and cannot be listed on HunarLink."
                 ),
             )
         )
@@ -417,7 +446,7 @@ def validate_content_policy(field: str, value: str | None) -> list[FieldIssue]:
                 rule_code="INPUT_PROHIBITED_OR_ILLEGAL_GOODS",
                 severity=GuardrailOutcome.BLOCK,
                 message=(
-                    f"Field '{field}' references prohibited or non-handicraft regulated items "
+                    f"{label} references prohibited or non-handicraft regulated items "
                     "(alcohol, tobacco, narcotics, weapons, or banned wildlife) and cannot be listed on HunarLink."
                 ),
             )
