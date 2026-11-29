@@ -2520,7 +2520,11 @@ button {
   flex-shrink: 0;
 }
 
-.footer-assurance-item strong {
+.footer-assurance-icon svg {
+  display: block;
+}
+
+.footer-assurance-item > div strong {
   display: block;
   font-size: 0.77rem;
   font-weight: 700;
@@ -2528,7 +2532,7 @@ button {
   line-height: 1.25;
 }
 
-.footer-assurance-item span {
+.footer-assurance-item > div span {
   display: block;
   font-size: 0.71rem;
   color: #4E5C54;

@@ -25,7 +25,7 @@ const GUILD_LINKS = [
   { guild: 'silk-rugs', label: 'Silk-on-Silk Carpets' }
 ];
 
-const PAYMENT_RAILS = ['UPI', 'Visa / Mastercard', 'RuPay', 'NetBanking', 'Razorpay'];
+const PAYMENT_RAILS = ['UPI', 'Cards', 'RuPay', 'NetBanking', 'Razorpay'];
 
 export default function Footer() {
   const navigate = useNavigate();
