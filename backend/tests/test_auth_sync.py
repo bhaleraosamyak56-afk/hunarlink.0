@@ -1380,18 +1380,20 @@ def test_15_admin_delete_user_cleans_db_and_deletes_clerk_automatically(
     assert del_b.json()["clerk_deleted"] is True
     assert "https://api.clerk.com/v1/users/user_admin_del_b01" in deleted_urls
 
-    # Delete Artisan via REST DELETE
+    # Delete Artisan via REST DELETE -> clean artisan (zero orders) is physically purged from DB
     del_a = client.delete(f"/api/v1/admin/users/{artisan_uid}")
     assert del_a.status_code == 200
     assert del_a.json()["deleted"] is True
+    assert del_a.json()["purged"] is True
     assert del_a.json()["clerk_deleted"] is True
     assert "https://api.clerk.com/v1/users/user_admin_del_a01" in deleted_urls
 
     # Verify DB cleanup + Admin overview hides both users and seller profile
     assert list(db_session.scalars(select(UserAddress).where(UserAddress.user_id == buyer_uid)).all()) == []
     assert list(db_session.scalars(select(UserLoginLog).where(UserLoginLog.user_id == buyer_uid)).all()) == []
-    sp = db_session.scalar(select(SellerProfile).where(SellerProfile.user_id == artisan_uid))
-    assert sp.profile_status == "TERMINATED"
+    assert db_session.scalar(select(User).where(User.id == buyer_uid)) is None
+    assert db_session.scalar(select(User).where(User.id == artisan_uid)) is None
+    assert db_session.scalar(select(SellerProfile).where(SellerProfile.user_id == artisan_uid)) is None
 
     ov = client.get("/api/v1/admin/overview")
     assert ov.status_code == 200
@@ -1399,7 +1401,7 @@ def test_15_admin_delete_user_cleans_db_and_deletes_clerk_automatically(
     active_ids = {u["id"] for u in ov_data["users"]}
     assert buyer_uid not in active_ids
     assert artisan_uid not in active_ids
-    assert all(s["id"] != sp.id for s in ov_data["sellers"])
+    assert all(s["user_id"] != artisan_uid for s in ov_data["sellers"])
 
     # Original emails are completely free for fresh registration
     chk = client.post("/api/v1/auth/check-account", json={"email": "admin.del.buyer@example.com"})
@@ -1558,7 +1560,24 @@ def test_17_users_table_account_role_and_backfill(
     db_session.refresh(artisan_row)
     assert artisan_row.account_role == "ARTISAN"
 
-    # 4. Self-deleting anonymized user sets account_role='DEACTIVATED'
+    # 4. Self-deleting a user with historical orders anonymizes & sets account_role='DEACTIVATED'
+    from decimal import Decimal
+    from app.models.core_models import RetailOrder
+
+    db_session.add(
+        RetailOrder(
+            order_number="HL-TEST-ANON-17",
+            customer_user_id=artisan_row.id,
+            shipping_address_snapshot_json={"city": "Srinagar"},
+            currency_code="INR",
+            subtotal_amount=Decimal("1500.00"),
+            total_amount=Decimal("1500.00"),
+            payment_status="PAID",
+            fulfilment_status="DELIVERED",
+        )
+    )
+    db_session.commit()
+
     set_authenticated_principal(
         app,
         AuthenticatedPrincipal(
@@ -1574,9 +1593,28 @@ def test_17_users_table_account_role_and_backfill(
         json={"reason": "Done testing"},
     )
     assert del_res.status_code == 200
+    assert del_res.json()["anonymized"] is True
     db_session.refresh(artisan_row)
     assert artisan_row.account_status == "DEACTIVATED"
     assert artisan_row.account_role == "DEACTIVATED"
+
+    # 5. Self-deleting a clean account (zero orders/payouts) physically purges it from `users`
+    buyer_uid = buyer_row.id
+    set_authenticated_principal(
+        app,
+        AuthenticatedPrincipal(
+            user_id=buyer_uid,
+            clerk_user_id=buyer_row.clerk_user_id,
+            email=buyer_row.email,
+            account_status="ACTIVE",
+            roles=frozenset({"CUSTOMER"}),
+        ),
+    )
+    clean_del = client.post("/api/v1/auth/me/delete", json={"reason": "Clean account delete"})
+    assert clean_del.status_code == 200
+    assert clean_del.json()["purged"] is True
+    db_session.expire_all()
+    assert db_session.scalar(select(User).where(User.id == buyer_uid)) is None
 
     _set_clerk_claims(app, None)
     set_authenticated_principal(app, None)
@@ -1676,6 +1714,132 @@ def test_24_admin_deleted_user_immediately_rejected_by_me_orders_and_signin(
 
     app.dependency_overrides.pop(get_token_verifier, None)
     _set_clerk_claims(app, None)
+
+
+def test_25_admin_delete_artisan_with_profile_docs_and_listings_purges_from_db(
+    app_and_client, db_session
+):
+    """Admin deleting a clean artisan physically removes users, seller_profiles, listings & products."""
+    from app.core.auth import AuthenticatedPrincipal
+    from app.models.core_models import (
+        Category,
+        Product,
+        SellerDocument,
+        SellerProductListing,
+        SellerProfile,
+        SellerVerificationApplication,
+    )
+    from app.models.guardrail_models import FileSecurityScan
+    from tests.conftest import create_user_with_roles
+
+    app, client = app_and_client
+    cat = db_session.scalar(select(Category).where(Category.slug == "pashmina"))
+    if cat is None:
+        cat = Category(code="PASHMINA", name="Pashmina Textiles", slug="pashmina", is_gi_eligible_category=True, is_active=True)
+        db_session.add(cat)
+        db_session.flush()
+
+    seller_user, seller_principal = create_user_with_roles(
+        db_session,
+        email="clean.artisan.purge@example.com",
+        full_name="Tariq Artisan",
+        roles=["DIRECT_SELLER"],
+    )
+    seller_profile = SellerProfile(
+        user_id=seller_user.id,
+        store_name="Tariq Test Loom",
+        store_slug="tariq-test-loom",
+        craft_specialty="Pashmina",
+        workshop_district="Srinagar",
+        verification_path="NON_GI",
+        verification_status="APPROVED",
+        profile_status="ACTIVE",
+    )
+    db_session.add(seller_profile)
+    db_session.flush()
+
+    scan = FileSecurityScan(
+        uploader_user_id=seller_user.id,
+        owner_scope="artisan_card",
+        storage_key=f"artisan_card/{seller_user.id}.pdf",
+        original_filename="card.pdf",
+        claimed_content_type="application/pdf",
+        detected_mime_type="application/pdf",
+        file_size_bytes=1024,
+        sha256_hash="a" * 64,
+        scanner_engine="NONE",
+        scan_status="PENDING_SCAN",
+    )
+    db_session.add(scan)
+    db_session.flush()
+    db_session.add(
+        SellerDocument(
+            seller_profile_id=seller_profile.id,
+            uploaded_by_user_id=seller_user.id,
+            document_type="ARTISAN_ID",
+            storage_key=scan.storage_key,
+            original_filename="card.pdf",
+            detected_mime_type="application/pdf",
+            file_size_bytes=1024,
+            sha256_hash=scan.sha256_hash,
+            scan_status="PENDING_SCAN",
+            verification_status="ACCEPTED",
+        )
+    )
+    db_session.add(
+        SellerVerificationApplication(
+            seller_profile_id=seller_profile.id,
+            application_number="APP-PURGE-001",
+            application_status="SUBMITTED",
+            verification_path="NON_GI",
+        )
+    )
+    db_session.commit()
+
+    set_authenticated_principal(app, seller_principal)
+    created = client.post(
+        "/api/v1/seller/studio/listings",
+        json={
+            "title": "Artisan Craft To Purge With Account",
+            "guild": "pashmina",
+            "description": "Unordered handwoven pashmina",
+            "selling_price": "4500",
+            "compare_at_mrp": "5400",
+        },
+    )
+    assert created.status_code == 201
+    listing_id = created.json()["created_resource_id"]
+    listing_row = db_session.scalar(select(SellerProductListing).where(SellerProductListing.id == listing_id))
+    assert listing_row is not None
+    product_id = listing_row.product_id
+
+    scan_id = scan.id
+    seller_uid = seller_user.id
+    seller_pid = seller_profile.id
+
+    _admin_user, admin_principal = create_user_with_roles(
+        db_session,
+        email="purge.admin@example.com",
+        full_name="Ops Admin",
+        roles=["ADMIN"],
+        permissions={"guardrails.decide"},
+    )
+    db_session.commit()
+    set_authenticated_principal(app, admin_principal)
+    resp = client.delete(f"/api/v1/admin/users/{seller_uid}")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["deleted"] is True
+    assert body["purged"] is True
+
+    db_session.expire_all()
+    assert db_session.scalar(select(User).where(User.id == seller_uid)) is None
+    assert db_session.scalar(select(SellerProfile).where(SellerProfile.id == seller_pid)) is None
+    assert db_session.scalar(select(SellerProductListing).where(SellerProductListing.id == listing_id)) is None
+    assert db_session.scalar(select(Product).where(Product.id == product_id)) is None
+    assert db_session.scalar(select(FileSecurityScan).where(FileSecurityScan.id == scan_id)) is None
+    set_authenticated_principal(app, None)
+
 
 
 

@@ -680,12 +680,108 @@ def test_seller_studio_patch_and_archive_enforce_asigs(app_and_client, db_sessio
     assert good_patch.status_code == 200
     assert good_patch.json()["business_status"] == "PENDING_APPROVAL"
 
-    # Archiving soft-deletes from Seller Studio feed
-    archived = client.delete(f"/api/v1/seller/studio/listings/{listing_id}")
-    assert archived.status_code == 200
-    assert archived.json()["listing_status"] == "ARCHIVED"
+    # Deleting an unpurchased craft physically removes listing & orphan product from DB
+    deleted = client.delete(f"/api/v1/seller/studio/listings/{listing_id}")
+    assert deleted.status_code == 200
+    dbody = deleted.json()
+    assert dbody["deleted_from_db"] is True
+    assert dbody["product_deleted"] is True
+    assert dbody["listing_status"] == "DELETED"
     mine_after = client.get("/api/v1/seller/studio/listings").json()
     assert all(row["listing_id"] != listing_id for row in mine_after)
+
+
+def test_admin_delete_listing_removes_unpurchased_and_archives_ordered(app_and_client, db_session):
+    """Admin Delete from DB removes unpurchased crafts permanently and archives ordered items safely."""
+    from decimal import Decimal
+    from sqlalchemy import select
+    from app.models.core_models import (
+        Product,
+        RetailOrder,
+        RetailOrderItem,
+        SellerFulfilmentGroup,
+        SellerProductListing,
+    )
+
+    app, client = app_and_client
+    entities = seed_marketplace_entities(db_session)
+
+    # 1. Create a fresh unpurchased studio craft (e.g. rejected item) -> Admin deletes from DB
+    set_authenticated_principal(app, entities["seller_principal"])
+    created = client.post(
+        "/api/v1/seller/studio/listings",
+        json={
+            "title": "Test Junk Craft To Delete",
+            "guild": "pashmina",
+            "description": "Unwanted draft craft",
+            "selling_price": "2500",
+            "compare_at_mrp": "3000",
+        },
+    )
+    assert created.status_code == 201
+    junk_lid = created.json()["created_resource_id"]
+    junk_row = db_session.scalar(select(SellerProductListing).where(SellerProductListing.id == junk_lid))
+    assert junk_row is not None
+    junk_pid = junk_row.product_id
+
+    set_authenticated_principal(app, entities["admin_principal"])
+    del_junk = client.delete(f"/api/v1/admin/listings/{junk_lid}")
+    assert del_junk.status_code == 200
+    assert del_junk.json()["deleted_from_db"] is True
+    assert del_junk.json()["product_deleted"] is True
+    db_session.expire_all()
+    assert db_session.scalar(select(SellerProductListing).where(SellerProductListing.id == junk_lid)) is None
+    assert db_session.scalar(select(Product).where(Product.id == junk_pid)) is None
+
+    # 2. Listing referenced by an order falls back to ARCHIVED and stays hidden from Admin overview
+    ordered_lid = entities["active_listing"].id
+    order = RetailOrder(
+        order_number="HL-ORD-KEEP-01",
+        customer_user_id=entities["buyer_user"].id,
+        shipping_address_snapshot_json={"city": "Srinagar"},
+        currency_code="INR",
+        subtotal_amount=Decimal("24500.00"),
+        total_amount=Decimal("24500.00"),
+        payment_status="PAID",
+        fulfilment_status="DELIVERED",
+    )
+    db_session.add(order)
+    db_session.flush()
+    fg = SellerFulfilmentGroup(
+        fulfilment_number="FG-ORD-KEEP-01",
+        retail_order_id=order.id,
+        seller_profile_id=entities["seller_profile"].id,
+        fulfilment_status="DELIVERED",
+        subtotal_amount=Decimal("24500.00"),
+        group_total_amount=Decimal("24500.00"),
+    )
+    db_session.add(fg)
+    db_session.flush()
+    db_session.add(
+        RetailOrderItem(
+            retail_order_id=order.id,
+            seller_fulfilment_group_id=fg.id,
+            product_id=entities["product"].id,
+            product_variant_id=entities["variant"].id,
+            seller_listing_id=ordered_lid,
+            product_name_snapshot="Kani Shawl",
+            sku_snapshot=entities["active_listing"].seller_sku,
+            quantity=1,
+            unit_price_snapshot=Decimal("24500.00"),
+            line_total_amount=Decimal("24500.00"),
+            currency_code="INR",
+        )
+    )
+    db_session.commit()
+
+    arch_resp = client.delete(f"/api/v1/admin/listings/{ordered_lid}")
+    assert arch_resp.status_code == 200
+    assert arch_resp.json()["deleted_from_db"] is False
+    assert arch_resp.json()["archived"] is True
+    assert arch_resp.json()["listing_status"] == "ARCHIVED"
+    ov = client.get("/api/v1/admin/overview").json()
+    assert all(item["id"] != ordered_lid for item in ov["listings"])
+
 
 
 

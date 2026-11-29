@@ -7,6 +7,7 @@ import {
   canAttemptBackend,
   decideAdminArtisanApplication,
   decideAdminGuardrailCase,
+  deleteAdminListing,
   deleteAdminUser,
   disableAdminMfa,
   fetchAdminGuardrailCases,
@@ -266,6 +267,26 @@ export default function AdminPage() {
       loadLiveAdminData(adminToken);
     } catch (err) {
       toast(err?.message || 'Could not update listing status.', 'error');
+    }
+  }
+
+  async function handleDeleteListing(listing) {
+    if (!listing) return;
+    const confirmed = window.confirm(
+      `Delete "${listing.title}" (${listing.sku}) from the database?\n\n` +
+        'Unpurchased listings are permanently removed from the database. Listings linked to existing customer orders are archived to preserve order receipts.'
+    );
+    if (!confirmed) return;
+    try {
+      const res = await deleteAdminListing(listing.id, adminToken);
+      if (res?.deleted_from_db) {
+        toast(`Deleted "${listing.title}" from the database.`, 'success');
+      } else {
+        toast(`Archived "${listing.title}" (linked to historical orders).`, 'success');
+      }
+      loadLiveAdminData(adminToken);
+    } catch (err) {
+      toast(err?.message || 'Could not delete craft listing.', 'error');
     }
   }
 
@@ -1316,6 +1337,19 @@ export default function AdminPage() {
                               Reject
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn-orange-outline"
+                            style={{
+                              padding: '0.25rem 0.6rem',
+                              fontSize: '0.75rem',
+                              borderColor: '#b91c1c',
+                              color: '#b91c1c'
+                            }}
+                            onClick={() => handleDeleteListing(l)}
+                          >
+                            Delete from DB
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1638,9 +1672,10 @@ export default function AdminPage() {
               <code>{deleteConfirmUser.email}</code>, role <code>{deleteConfirmUser.role_code}</code>).
             </p>
             <p style={{ fontSize: '0.82rem', opacity: 0.78, marginBottom: '0.9rem' }}>
-              This checks for active orders first, safely anonymizes/cleans MySQL records without
-              breaking order or audit integrity, frees their email for future registration, and{' '}
-              <strong>automatically deletes their account from Clerk</strong>.
+              Accounts without historical orders or payouts are permanently deleted from the
+              database (including unpurchased listings and profile data). Accounts linked to past
+              orders are anonymized to preserve receipts, and all accounts are{' '}
+              <strong>automatically deleted from Clerk</strong>.
             </p>
             <div style={{ marginBottom: '0.95rem' }}>
               <label

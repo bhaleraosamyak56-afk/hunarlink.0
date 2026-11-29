@@ -1092,7 +1092,7 @@ def _execute_self_delete(
         request=request,
         clerk_secret=clerk_secret,
         current_password=payload.current_password,
-        allow_purge_if_clean=False,
+        allow_purge_if_clean=True,
         audit_action="USER_SELF_DELETED",
         self_delete_mode=True,
     )

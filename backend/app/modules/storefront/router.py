@@ -32,6 +32,7 @@ from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.security import SlidingWindowRateLimiter, get_client_ip
 from app.models.base import new_uuid, utcnow
+from app.modules.storefront.listing_cleanup import delete_or_archive_listing
 from app.models.core_models import (
     AdminCredential,
     AuditLog,
@@ -1429,7 +1430,12 @@ def admin_live_overview(
         db.scalars(select(SellerDocument).order_by(SellerDocument.created_at.desc()).limit(1000)).all()
     )
     listings = list(
-        db.scalars(select(SellerProductListing).order_by(SellerProductListing.created_at.desc()).limit(1000)).all()
+        db.scalars(
+            select(SellerProductListing)
+            .where(SellerProductListing.listing_status != "ARCHIVED")
+            .order_by(SellerProductListing.created_at.desc())
+            .limit(1000)
+        ).all()
     )
     orders = list(db.scalars(select(RetailOrder).order_by(RetailOrder.created_at.desc()).limit(100)).all())
     admin_creds = list(
@@ -2369,7 +2375,7 @@ def archive_studio_listing(
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Archive a seller's studio listing (FK-safe soft delete)."""
+    """Delete an unpurchased studio listing from DB, or archive if referenced by orders."""
     seller = db.scalar(select(SellerProfile).where(SellerProfile.user_id == principal.user_id))
     if seller is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Seller profile not found.")
@@ -2378,9 +2384,44 @@ def archive_studio_listing(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found.")
     if listing.seller_profile_id != seller.id and not principal.is_active_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not own this listing.")
-    listing.listing_status = "ARCHIVED"
+    res = delete_or_archive_listing(db, listing)
     db.commit()
-    return {"listing_id": listing.id, "listing_status": listing.listing_status}
+    return res
+
+
+@router.delete("/admin/listings/{listing_id}", status_code=status.HTTP_200_OK)
+def admin_delete_listing(
+    listing_id: str,
+    request: Request,
+    admin: AuthenticatedPrincipal = Depends(require_any_admin_permission("guardrails.decide", "catalog.approve")),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Delete an unpurchased craft listing from DB (or archive if historical orders exist)."""
+    listing = db.scalar(select(SellerProductListing).where(SellerProductListing.id == listing_id))
+    if listing is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Listing not found.")
+
+    prev_snapshot = {
+        "seller_sku": listing.seller_sku,
+        "listing_title": listing.listing_title,
+        "listing_status": listing.listing_status,
+        "product_id": listing.product_id,
+    }
+    res = delete_or_archive_listing(db, listing)
+    record_audit_log(
+        db,
+        actor_user_id=admin.user_id,
+        actor_role="ADMIN",
+        action="ADMIN_LISTING_DELETED" if res["deleted_from_db"] else "ADMIN_LISTING_ARCHIVED",
+        target_type="seller_product_listings",
+        target_id=listing_id,
+        correlation_id=getattr(request.state, "correlation_id", "") or str(uuid.uuid4()),
+        previous_values=prev_snapshot,
+        new_values=res,
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    return res
 
 
 @router.post("/admin/listings/{listing_id}/moderate")

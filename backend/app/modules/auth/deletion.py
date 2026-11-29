@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_log
 from app.models.base import utcnow
+from app.modules.storefront.listing_cleanup import delete_or_archive_listing
 from app.models.core_models import (
     AdminCredential,
     AdminProfile,
@@ -230,15 +231,57 @@ def _has_blocking_references_for_purge(
     seller: SellerProfile | None,
     insp,
 ) -> bool:
-    if seller is not None:
-        return True
     if (db.scalar(select(func.count(RetailOrder.id)).where(RetailOrder.customer_user_id == user_id)) or 0) > 0:
         return True
     if (db.scalar(select(func.count(WholesaleOrder.id)).where(WholesaleOrder.buyer_user_id == user_id)) or 0) > 0:
         return True
-    if (db.scalar(select(func.count(AuditLog.id)).where(AuditLog.actor_user_id == user_id)) or 0) > 0:
-        return True
 
+    if seller is not None:
+        if (
+            db.scalar(
+                select(func.count(SellerFulfilmentGroup.id)).where(
+                    SellerFulfilmentGroup.seller_profile_id == seller.id
+                )
+            )
+            or 0
+        ) > 0:
+            return True
+        if insp.has_table("retail_order_items"):
+            seller_order_items = db.execute(
+                text(
+                    "SELECT COUNT(*) FROM retail_order_items roi "
+                    "INNER JOIN seller_product_listings spl ON spl.id = roi.seller_listing_id "
+                    "WHERE spl.seller_profile_id = :sid"
+                ),
+                {"sid": seller.id},
+            ).scalar()
+            if seller_order_items and int(seller_order_items) > 0:
+                return True
+        for tbl, col in (
+            ("payouts", "seller_profile_id"),
+            ("product_reviews", "seller_profile_id"),
+            ("dealer_wholesale_listings", "product_id"),
+        ):
+            if tbl == "dealer_wholesale_listings" and insp.has_table("warehouse_stock"):
+                cnt = db.execute(
+                    text(
+                        "SELECT COUNT(*) FROM dealer_wholesale_listings dwl "
+                        "INNER JOIN warehouse_stock ws ON ws.id = dwl.warehouse_stock_id "
+                        "WHERE ws.seller_profile_id = :sid"
+                    ),
+                    {"sid": seller.id},
+                ).scalar()
+                if cnt and int(cnt) > 0:
+                    return True
+            elif tbl != "dealer_wholesale_listings" and insp.has_table(tbl):
+                cnt = db.execute(
+                    text(f"SELECT COUNT(*) FROM `{tbl}` WHERE `{col}` = :sid"),
+                    {"sid": seller.id},
+                ).scalar()
+                if cnt and int(cnt) > 0:
+                    return True
+
+    # Financial / commerce / legal / support / partner profiles must be preserved via anonymization
     optional_user_fk_checks = [
         ("payments", "payer_user_id"),
         ("payment_attempts", "payer_user_id"),
@@ -249,11 +292,16 @@ def _has_blocking_references_for_purge(
         ("coupon_usage", "user_id"),
         ("support_tickets", "requester_user_id"),
         ("support_ticket_messages", "sender_user_id"),
-        ("guardrail_checks", "actor_user_id"),
-        ("guardrail_cases", "submitted_by_user_id"),
-        ("file_security_scans", "uploader_user_id"),
+        ("wholesale_rfqs", "buyer_user_id"),
+        ("wholesale_buyer_profiles", "user_id"),
         ("dealer_profiles", "user_id"),
+        ("dealer_quotes", "submitted_by_user_id"),
+        ("stock_reservations", "reserved_by_user_id"),
         ("supplier_profiles", "user_id"),
+        ("supplier_purchase_orders", "created_by_user_id"),
+        ("goods_receipts", "received_by_user_id"),
+        ("quality_inspections", "inspector_user_id"),
+        ("admin_action_requests", "requested_by_user_id"),
     ]
     for table_name, col_name in optional_user_fk_checks:
         if insp.has_table(table_name):
@@ -264,6 +312,88 @@ def _has_blocking_references_for_purge(
             if cnt and int(cnt) > 0:
                 return True
     return False
+
+
+def _cleanup_non_financial_records_before_user_purge(
+    db: Session,
+    user_id: str,
+    seller: SellerProfile | None,
+    insp,
+) -> None:
+    """Remove clean onboarding, listing, and guardrail rows before deleting `users`."""
+    if seller is not None:
+        listings = list(
+            db.scalars(
+                select(SellerProductListing).where(
+                    SellerProductListing.seller_profile_id == seller.id
+                )
+            ).all()
+        )
+        for listing in listings:
+            delete_or_archive_listing(db, listing)
+
+        if insp.has_table("gi_claim_documents") and insp.has_table("product_gi_claims"):
+            db.execute(
+                text(
+                    "DELETE FROM gi_claim_documents WHERE product_gi_claim_id IN "
+                    "(SELECT id FROM product_gi_claims WHERE seller_profile_id = :sid)"
+                ),
+                {"sid": seller.id},
+            )
+        if insp.has_table("product_gi_claims"):
+            db.execute(
+                text("DELETE FROM product_gi_claims WHERE seller_profile_id = :sid"),
+                {"sid": seller.id},
+            )
+        for tbl in (
+            "artisan_capabilities",
+            "demand_artisan_matches",
+            "seller_verification_history",
+            "seller_documents",
+            "seller_verification_applications",
+            "warehouse_stock",
+            "warehouses",
+        ):
+            if insp.has_table(tbl):
+                db.execute(text(f"DELETE FROM `{tbl}` WHERE seller_profile_id = :sid"), {"sid": seller.id})
+        db.delete(seller)
+        db.flush()
+
+    for tbl, col in (
+        ("seller_documents", "uploaded_by_user_id"),
+        ("gi_claim_documents", "uploaded_by_user_id"),
+        ("craft_claim_evidence", "uploaded_by_user_id"),
+        ("guardrail_case_events", "actor_user_id"),
+    ):
+        if insp.has_table(tbl):
+            db.execute(text(f"DELETE FROM `{tbl}` WHERE `{col}` = :uid"), {"uid": user_id})
+
+    if insp.has_table("guardrail_cases"):
+        if insp.has_table("guardrail_case_events"):
+            db.execute(
+                text(
+                    "DELETE FROM guardrail_case_events WHERE guardrail_case_id IN "
+                    "(SELECT id FROM guardrail_cases WHERE submitted_by_user_id = :uid)"
+                ),
+                {"uid": user_id},
+            )
+        db.execute(
+            text("UPDATE guardrail_cases SET decided_by_user_id = NULL WHERE decided_by_user_id = :uid"),
+            {"uid": user_id},
+        )
+        db.execute(
+            text("DELETE FROM guardrail_cases WHERE submitted_by_user_id = :uid"),
+            {"uid": user_id},
+        )
+    if insp.has_table("guardrail_checks"):
+        db.execute(text("DELETE FROM guardrail_checks WHERE actor_user_id = :uid"), {"uid": user_id})
+    if insp.has_table("input_fingerprints"):
+        db.execute(text("DELETE FROM input_fingerprints WHERE actor_user_id = :uid"), {"uid": user_id})
+    if insp.has_table("file_security_scans"):
+        db.execute(
+            text("DELETE FROM file_security_scans WHERE uploader_user_id = :uid"),
+            {"uid": user_id},
+        )
 
 
 def execute_user_deletion(
@@ -425,11 +555,12 @@ def execute_user_deletion(
     if insp.has_table("admin_security_state"):
         db.execute(text("DELETE FROM admin_security_state WHERE user_id = :uid"), {"uid": user.id})
 
-    # 4. Try clean physical purge when explicitly allowed AND no FKs/triggers block it
+    # 4. Try clean physical purge when explicitly allowed AND no commerce/financial FKs block it
     purged = False
     if allow_purge_if_clean and not _has_blocking_references_for_purge(db, user.id, seller, insp):
         try:
             with db.begin_nested():
+                _cleanup_non_financial_records_before_user_purge(db, user.id, seller, insp)
                 if insp.has_table("user_consents"):
                     db.execute(text("DELETE FROM user_consents WHERE user_id = :uid"), {"uid": user.id})
                 db.execute(delete(UserRoleAssignment).where(UserRoleAssignment.user_id == user.id))

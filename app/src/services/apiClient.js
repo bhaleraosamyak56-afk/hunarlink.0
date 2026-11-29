@@ -433,6 +433,13 @@ export function moderateAdminListing(listingId, listingStatus, token) {
   });
 }
 
+export function deleteAdminListing(listingId, token) {
+  return apiRequest(`/api/v1/admin/listings/${encodeURIComponent(listingId)}`, {
+    method: 'DELETE',
+    token
+  });
+}
+
 export function decideAdminArtisanApplication(applicationId, { decision, notes }, token) {
   return apiRequest(
     `/api/v1/admin/artisan-applications/${encodeURIComponent(applicationId)}/decision`,
