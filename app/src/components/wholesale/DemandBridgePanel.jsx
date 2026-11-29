@@ -145,6 +145,7 @@ export default function DemandBridgePanel({ defaultBuyerName = '', defaultBuyerE
 
         <textarea
           rows={3}
+          aria-label="Describe wholesale craft brief"
           value={rawBrief}
           onChange={(e) => setRawBrief(e.target.value)}
           placeholder="Describe quantity, craft, target budget per unit, delivery timeline, and GI verification preference..."
@@ -162,6 +163,7 @@ export default function DemandBridgePanel({ defaultBuyerName = '', defaultBuyerE
         <div className="cp-grid-2" style={{ marginTop: 10 }}>
           <input
             type="text"
+            aria-label="Your Company or Buyer Name"
             value={buyerName}
             onChange={(e) => setBuyerName(e.target.value)}
             placeholder="Your Company / Buyer Name (e.g. Taj Hospitality)"
@@ -169,6 +171,7 @@ export default function DemandBridgePanel({ defaultBuyerName = '', defaultBuyerE
           />
           <input
             type="email"
+            aria-label="Contact Email for Artisan Quotes"
             value={buyerEmail}
             onChange={(e) => setBuyerEmail(e.target.value)}
             placeholder="Contact Email for Artisan Quotes"

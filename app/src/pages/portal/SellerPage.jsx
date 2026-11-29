@@ -1674,6 +1674,7 @@ export default function SellerPage() {
                           <div className="oc-note-row">
                             <input
                               type="text"
+                              aria-label="Dispatch note for the buyer"
                               className="field-input"
                               placeholder="Add a dispatch note for the buyer (courier, AWB, timing)..."
                               value={notes[o.id] ?? o.sellerNote ?? ''}

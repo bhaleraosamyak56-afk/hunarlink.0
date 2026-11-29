@@ -135,6 +135,7 @@ export default function AdminCraftProofTab({ adminToken, toast }) {
               <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8, marginTop: 10 }}>
                 <input
                   type="text"
+                  aria-label="Human review notes"
                   placeholder="Mandatory human review notes (recorded on public timeline)..."
                   value={notesByClaim[cl.claim_id] ?? cl.decision_notes ?? ''}
                   onChange={(e) => setNotesByClaim({ ...notesByClaim, [cl.claim_id]: e.target.value })}
@@ -142,6 +143,7 @@ export default function AdminCraftProofTab({ adminToken, toast }) {
                 />
                 <input
                   type="text"
+                  aria-label="Verification authority"
                   placeholder="Authority (e.g. CDI / HunarLink Desk)"
                   value={authorityByClaim[cl.claim_id] ?? cl.verified_by_authority ?? 'HunarLink Human Verification Desk'}
                   onChange={(e) => setAuthorityByClaim({ ...authorityByClaim, [cl.claim_id]: e.target.value })}

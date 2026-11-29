@@ -10,8 +10,6 @@ from alembic import context, op
 import sqlalchemy as sa
 from sqlalchemy.dialects import mysql
 
-from app.modules.auth.role_views import SQL_VIEWS_PATH, _split_statements
-
 revision = "0005_add_user_login_logs_and_role_views"
 down_revision = "0004_add_craftproof_and_demand_bridge"
 branch_labels = None
@@ -63,12 +61,6 @@ def upgrade() -> None:
             ["role_code", "auth_event_type", "created_at"],
         )
 
-    if bind.dialect.name == "mysql" and SQL_VIEWS_PATH.exists():
-        sql_text = SQL_VIEWS_PATH.read_text(encoding="utf-8")
-        for stmt in _split_statements(sql_text):
-            if stmt.strip().upper().startswith("CREATE OR REPLACE VIEW"):
-                op.execute(sa.text(stmt))
-
 
 def downgrade() -> None:
     bind = op.get_bind()
@@ -76,6 +68,10 @@ def downgrade() -> None:
     insp = None if offline else sa.inspect(bind)
     if bind.dialect.name == "mysql":
         for view_name in (
+            "vw_masked_wholesale_accounts",
+            "vw_masked_admins",
+            "vw_masked_artisans",
+            "vw_masked_buyers",
             "vw_user_role_activity_summary",
             "vw_logged_in_wholesale_accounts",
             "vw_registered_wholesale_accounts",

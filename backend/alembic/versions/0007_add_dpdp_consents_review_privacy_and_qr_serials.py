@@ -9,6 +9,8 @@ from __future__ import annotations
 from alembic import context, op
 import sqlalchemy as sa
 
+from app.models.base import UTCDateTime, UUIDChar
+
 revision = "0007_add_dpdp_consents_review_privacy_and_qr_serials"
 down_revision = "0006_add_users_account_role"
 branch_labels = None
@@ -23,21 +25,24 @@ def upgrade() -> None:
     if insp is None or not insp.has_table("user_consents"):
         op.create_table(
             "user_consents",
-            sa.Column("id", sa.CHAR(length=36), nullable=False),
-            sa.Column("user_id", sa.CHAR(length=36), nullable=False),
+            sa.Column("id", UUIDChar(), nullable=False),
+            sa.Column("user_id", UUIDChar(), nullable=False),
             sa.Column("consent_scope", sa.String(length=64), nullable=False),
             sa.Column("policy_version", sa.String(length=32), nullable=False, server_default="2026-11-v1"),
             sa.Column("granted", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("source_surface", sa.String(length=64), nullable=True),
             sa.Column("ip_hash", sa.String(length=64), nullable=True),
             sa.Column("user_agent", sa.String(length=255), nullable=True),
-            sa.Column("granted_at", sa.DateTime(), nullable=True),
-            sa.Column("withdrawn_at", sa.DateTime(), nullable=True),
-            sa.Column("created_at", sa.DateTime(), nullable=False),
-            sa.Column("updated_at", sa.DateTime(), nullable=False),
+            sa.Column("granted_at", UTCDateTime(), nullable=True),
+            sa.Column("withdrawn_at", UTCDateTime(), nullable=True),
+            sa.Column("created_at", UTCDateTime(), nullable=False),
+            sa.Column("updated_at", UTCDateTime(), nullable=False),
             sa.PrimaryKeyConstraint("id"),
             sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
             sa.UniqueConstraint("user_id", "consent_scope", name="uq_uc_user_scope"),
+            mysql_engine="InnoDB",
+            mysql_charset="utf8mb4",
+            mysql_collate="utf8mb4_0900_ai_ci",
         )
 
     if insp is None or insp.has_table("product_reviews"):

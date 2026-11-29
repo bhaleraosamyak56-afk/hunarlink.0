@@ -1994,6 +1994,7 @@ function AdminSecurityTab({ adminToken, toast, onSignedOutAll }) {
               </div>
               <input
                 type="password"
+                aria-label="Admin password to disable 2FA"
                 placeholder="Admin password"
                 value={disableForm.password}
                 onChange={(e) => setDisableForm((p) => ({ ...p, password: e.target.value }))}
@@ -2002,6 +2003,7 @@ function AdminSecurityTab({ adminToken, toast, onSignedOutAll }) {
               />
               <input
                 type="text"
+                aria-label="6-digit authenticator code to disable 2FA"
                 inputMode="numeric"
                 maxLength={8}
                 placeholder="6-digit authenticator code"

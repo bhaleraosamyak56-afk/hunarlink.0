@@ -480,6 +480,7 @@ function OrderCard({ order: o, user, draft, onDraft, onAdvance, onReview }) {
             </select>
             <input
               type="text"
+              aria-label="Write your craft review"
               className="up-input"
               style={{ flex: '1 1 200px', padding: '8px 12px', fontSize: '0.8rem' }}
               placeholder="Rate & review this Kashmiri craft for the artisan..."

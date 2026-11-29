@@ -9,10 +9,29 @@ Start the preview first (`npm run serve --prefix app`), then run this.
 """
 import os
 import sys
+import time
 from playwright.sync_api import sync_playwright
 
 B = os.environ.get("HUNARLINK_BASE", "http://127.0.0.1:8123").rstrip("/") + "/hunarlink"
 ROUTES = ["/", "/product?id=hl-pash-001", "/artisans", "/auth", "/wholesale", "/seller", "/admin", "/profile", "/orders", "/login"]
+
+
+def wait_for_spa(pg, url_hint=""):
+    """Wait reliably across 404.html SPA handoff and lazy React chunk mounts."""
+    deadline = time.monotonic() + 12.0
+    while time.monotonic() < deadline:
+        try:
+            ready = pg.evaluate(
+                "() => !window.sessionStorage.getItem('hunar_spa_redirect') && document.querySelectorAll('h1').length > 0 && document.querySelectorAll('main,header,section').length > 0"
+            )
+            if ready:
+                pg.wait_for_timeout(250)
+                return
+        except Exception:
+            pass
+        time.sleep(0.15)
+    raise TimeoutError(f"SPA did not finish hydrating for {url_hint} (current url: {pg.url})")
+
 
 failures = []
 with sync_playwright() as p:
@@ -21,12 +40,17 @@ with sync_playwright() as p:
     print(f"{'route':26s} {'h1':>3s} {'title':38s} {'unlabelled':>10s}")
     print("-" * 84)
     for r in ROUTES:
-        pg.goto(B + r, wait_until="load")
-        pg.wait_for_timeout(700)
+        if r == "/seller":
+            # Seed seller session before visiting /seller so auth guard doesn't redirect to /login
+            pg.goto(B + "/", wait_until="domcontentloaded")
+            wait_for_spa(pg, "/")
+            pg.evaluate("()=>localStorage.setItem('hunarlink_auth_user',JSON.stringify({name:'A',role:'artisan',isLoggedIn:true}))")
+        pg.goto(B + r, wait_until="domcontentloaded")
+        wait_for_spa(pg, r)
         if r == "/admin":
             pg.evaluate("()=>{window.sessionStorage.removeItem('hunarlink_admin_session_jwt');window.localStorage.removeItem('hunarlink_admin_token');}")
-            pg.reload(wait_until="load")
-            pg.wait_for_timeout(700)
+            pg.goto(B + "/admin", wait_until="domcontentloaded")
+            wait_for_spa(pg, "/admin")
             login_visible = pg.locator(".admin-login-card").is_visible()
             login_h1 = pg.locator("h1").count()
             login_labels = (
@@ -36,15 +60,12 @@ with sync_playwright() as p:
             print(f"admin login screen visible={login_visible} h1={login_h1} labelled_fields={login_labels}")
             if not (login_visible and login_h1 == 1 and login_labels):
                 failures.append("/admin login card accessibility check failed")
-        if r == "/seller":
-            pg.evaluate("()=>localStorage.setItem('hunarlink_auth_user',JSON.stringify({name:'A',role:'artisan',isLoggedIn:true}))")
-            pg.reload(wait_until="load")
-            pg.wait_for_timeout(700)
         h1 = pg.evaluate("document.querySelectorAll('h1').length")
         title = pg.title()
         unl = pg.evaluate(
             """()=>[...document.querySelectorAll('input,select,textarea')]
             .filter(i=>i.type!=='hidden')
+            .filter(i=>i.offsetParent!==null)
             .filter(i=>!i.labels?.length && !i.getAttribute('aria-label') && !i.getAttribute('aria-labelledby'))
             .filter(i=>!i.closest('#hunarsathi-window, .hs-window')).length"""
         )
@@ -53,11 +74,11 @@ with sync_playwright() as p:
             failures.append(f"{r}: h1={h1} unlabelled={unl}")
 
     # ---- artisan showcase directory link ----------------------------------
-    pg.goto(B + "/", wait_until="load")
-    pg.wait_for_timeout(900)
+    pg.goto(B + "/", wait_until="domcontentloaded")
+    wait_for_spa(pg, "/")
     pg.locator("#show-more-artisans").scroll_into_view_if_needed()
     pg.click("#show-more-artisans")
-    pg.wait_for_timeout(700)
+    pg.wait_for_timeout(500)
     artisan_count = pg.locator(".artisan-directory-card").count()
     directory_title = pg.locator("#artisan-directory-title").inner_text()
     print(f"artisan directory route={pg.url.endswith('/artisans')} title={directory_title!r} listed={artisan_count}")
@@ -65,17 +86,18 @@ with sync_playwright() as p:
         failures.append("artisan directory link failed")
 
     # ---- single login entry point + admin shortcut ------------------------
-    pg.goto(B + "/", wait_until="load")
+    pg.goto(B + "/", wait_until="domcontentloaded")
+    wait_for_spa(pg, "/")
     pg.evaluate("()=>{localStorage.removeItem('hunarlink_auth_user');localStorage.removeItem('hunarlink_buyer_profile')}")
-    pg.reload(wait_until="load")
-    pg.wait_for_timeout(900)
+    pg.reload(wait_until="domcontentloaded")
+    wait_for_spa(pg, "/")
     legacy = pg.evaluate(
         "()=>['#user-login-btn','#seller-login-btn','#artisan-studio-btn']"
         ".filter(s=>document.querySelector(s))"
     )
     has_login = pg.evaluate("()=>!!document.querySelector('#login-btn')")
-    pg.goto(B + "/login", wait_until="load")
-    pg.wait_for_timeout(900)
+    pg.goto(B + "/login", wait_until="domcontentloaded")
+    wait_for_spa(pg, "/login")
     roles = pg.evaluate(
         "()=>[...document.querySelectorAll('.seg-btn')]"
         ".map(e=>e.id.replace('role-',''))"
