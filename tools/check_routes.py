@@ -55,23 +55,29 @@ def wait_for_spa(pg, url_hint=""):
 
 
 failures = []
-with sync_playwright() as p:
-    b = p.chromium.launch()
-    pg = b.new_page(viewport={"width": 1440, "height": 950})
-    active_errs = []
-    pg.on("pageerror", lambda e: active_errs.append(str(e)))
-    for r in ROUTES:
-        active_errs.clear()
-        resp = pg.goto(BASE + r, wait_until="domcontentloaded")
-        wait_for_spa(pg, r)
-        root = pg.evaluate("document.querySelectorAll('main,header,section').length")
-        txt = pg.evaluate("document.body.innerText.replace(/\\s+/g,' ').slice(0,52)")
-        status_code = resp.status if resp else 0
-        print(f"{r:48} http={status_code} blocks={root:3} err={len(active_errs)} | {txt}")
-        if active_errs or root == 0 or status_code >= 500:
-            failures.append(f"{r} (http={status_code}, blocks={root}, errs={list(active_errs)})")
-    b.close()
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 1440, "height": 950})
+        active_errs = []
+        pg.on("pageerror", lambda e: active_errs.append(str(e)))
+        for r in ROUTES:
+            active_errs.clear()
+            resp = pg.goto(BASE + r, wait_until="domcontentloaded")
+            wait_for_spa(pg, r)
+            root = pg.evaluate("document.querySelectorAll('main,header,section').length")
+            txt = pg.evaluate("document.body.innerText.replace(/\\s+/g,' ').slice(0,52)")
+            status_code = resp.status if resp else 0
+            print(f"{r:48} http={status_code} blocks={root:3} err={len(active_errs)} | {txt}")
+            if active_errs or root == 0 or status_code >= 500:
+                failures.append(f"{r} (http={status_code}, blocks={root}, errs={list(active_errs)})")
+        b.close()
+except Exception as exc:
+    print(f"::error file=tools/check_routes.py::{type(exc).__name__}: {exc}")
+    sys.exit(1)
 
 if failures:
+    for item in failures:
+        print(f"::error file=tools/check_routes.py::{item}")
     print("\nROUTE CHECK FAILED:", failures)
     sys.exit(1)

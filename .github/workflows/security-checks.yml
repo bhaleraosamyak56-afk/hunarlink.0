@@ -117,7 +117,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r tools/requirements.txt
           playwright install chromium --with-deps
-      - name: Run route & accessibility smoke checks
+      - name: Run route smoke checks
         run: |
           python tools/serve_pages.py 8123 &
           SERVER_PID=$!
@@ -129,4 +129,15 @@ jobs:
             sleep 0.5
           done
           python tools/check_routes.py
+      - name: Run accessibility smoke checks
+        run: |
+          python tools/serve_pages.py 8123 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8123/hunarlink/ >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
           python tools/check_a11y.py

@@ -34,93 +34,99 @@ def wait_for_spa(pg, url_hint=""):
 
 
 failures = []
-with sync_playwright() as p:
-    br = p.chromium.launch()
-    pg = br.new_page(viewport={"width": 1440, "height": 950})
-    print(f"{'route':26s} {'h1':>3s} {'title':38s} {'unlabelled':>10s}")
-    print("-" * 84)
-    for r in ROUTES:
-        if r == "/seller":
-            # Seed verified Clerk-backed artisan session so SellerPage mounts without redirecting
-            pg.goto(B + "/", wait_until="domcontentloaded")
-            wait_for_spa(pg, "/")
-            pg.evaluate(
-                "()=>localStorage.setItem('hunarlink_auth_user',JSON.stringify({name:'A',role:'artisan',isLoggedIn:true,authProvider:'clerk',artisanVerified:true}))"
+try:
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        pg = br.new_page(viewport={"width": 1440, "height": 950})
+        print(f"{'route':26s} {'h1':>3s} {'title':38s} {'unlabelled':>10s}")
+        print("-" * 84)
+        for r in ROUTES:
+            if r == "/seller":
+                # Seed verified Clerk-backed artisan session so SellerPage mounts without redirecting
+                pg.goto(B + "/", wait_until="domcontentloaded")
+                wait_for_spa(pg, "/")
+                pg.evaluate(
+                    "()=>localStorage.setItem('hunarlink_auth_user',JSON.stringify({name:'A',role:'artisan',isLoggedIn:true,authProvider:'clerk',artisanVerified:true}))"
+                )
+            pg.goto(B + r, wait_until="domcontentloaded")
+            wait_for_spa(pg, r)
+            if r == "/admin":
+                pg.evaluate("()=>{window.sessionStorage.removeItem('hunarlink_admin_session_jwt');window.localStorage.removeItem('hunarlink_admin_token');}")
+                pg.goto(B + "/admin", wait_until="domcontentloaded")
+                wait_for_spa(pg, "/admin")
+                login_visible = pg.locator(".admin-login-card").is_visible()
+                login_h1 = pg.locator("h1").count()
+                login_labels = (
+                    pg.locator("label[for=admin-email]").count() == 1
+                    and pg.locator("label[for=admin-password]").count() == 1
+                )
+                print(f"admin login screen visible={login_visible} h1={login_h1} labelled_fields={login_labels}")
+                if not (login_visible and login_h1 == 1 and login_labels):
+                    failures.append("/admin login card accessibility check failed")
+            h1 = pg.evaluate("document.querySelectorAll('h1').length")
+            title = pg.title()
+            unl = pg.evaluate(
+                """()=>[...document.querySelectorAll('input,select,textarea')]
+                .filter(i=>i.type!=='hidden')
+                .filter(i=>i.offsetParent!==null)
+                .filter(i=>!i.labels?.length && !i.getAttribute('aria-label') && !i.getAttribute('aria-labelledby'))
+                .filter(i=>!i.closest('#hunarsathi-window, .hs-window')).length"""
             )
-        pg.goto(B + r, wait_until="domcontentloaded")
-        wait_for_spa(pg, r)
-        if r == "/admin":
-            pg.evaluate("()=>{window.sessionStorage.removeItem('hunarlink_admin_session_jwt');window.localStorage.removeItem('hunarlink_admin_token');}")
-            pg.goto(B + "/admin", wait_until="domcontentloaded")
-            wait_for_spa(pg, "/admin")
-            login_visible = pg.locator(".admin-login-card").is_visible()
-            login_h1 = pg.locator("h1").count()
-            login_labels = (
-                pg.locator("label[for=admin-email]").count() == 1
-                and pg.locator("label[for=admin-password]").count() == 1
-            )
-            print(f"admin login screen visible={login_visible} h1={login_h1} labelled_fields={login_labels}")
-            if not (login_visible and login_h1 == 1 and login_labels):
-                failures.append("/admin login card accessibility check failed")
-        h1 = pg.evaluate("document.querySelectorAll('h1').length")
-        title = pg.title()
-        unl = pg.evaluate(
-            """()=>[...document.querySelectorAll('input,select,textarea')]
-            .filter(i=>i.type!=='hidden')
-            .filter(i=>i.offsetParent!==null)
-            .filter(i=>!i.labels?.length && !i.getAttribute('aria-label') && !i.getAttribute('aria-labelledby'))
-            .filter(i=>!i.closest('#hunarsathi-window, .hs-window')).length"""
+            print(f"{r:26s} {h1:3d} {title[:36]:38s} {unl:10d}")
+            if h1 != 1 or unl != 0:
+                failures.append(f"{r}: h1={h1} unlabelled={unl}")
+
+        # ---- artisan directory route ------------------------------------------
+        pg.goto(B + "/", wait_until="domcontentloaded")
+        wait_for_spa(pg, "/")
+        show_more = pg.locator("#show-more-artisans")
+        if show_more.count() > 0 and show_more.is_visible():
+            show_more.scroll_into_view_if_needed()
+            show_more.click()
+            wait_for_spa(pg, "/artisans")
+        else:
+            pg.goto(B + "/artisans", wait_until="domcontentloaded")
+            wait_for_spa(pg, "/artisans")
+        artisan_count = pg.locator(".artisan-directory-card").count()
+        directory_title = pg.locator("#artisan-directory-title").inner_text()
+        print(f"artisan directory route={pg.url.endswith('/artisans')} title={directory_title!r} listed={artisan_count}")
+        if not pg.url.endswith("/artisans") or directory_title.strip() != "Our Artisans":
+            failures.append(f"artisan directory route check failed (url={pg.url}, title={directory_title!r})")
+
+        # ---- single login entry point + admin shortcut ------------------------
+        pg.goto(B + "/", wait_until="domcontentloaded")
+        wait_for_spa(pg, "/")
+        pg.evaluate("()=>{localStorage.removeItem('hunarlink_auth_user');localStorage.removeItem('hunarlink_buyer_profile')}")
+        pg.reload(wait_until="domcontentloaded")
+        wait_for_spa(pg, "/")
+        legacy = pg.evaluate(
+            "()=>['#user-login-btn','#seller-login-btn','#artisan-studio-btn']"
+            ".filter(s=>document.querySelector(s))"
         )
-        print(f"{r:26s} {h1:3d} {title[:36]:38s} {unl:10d}")
-        if h1 != 1 or unl != 0:
-            failures.append(f"{r}: h1={h1} unlabelled={unl}")
-
-    # ---- artisan directory route ------------------------------------------
-    pg.goto(B + "/", wait_until="domcontentloaded")
-    wait_for_spa(pg, "/")
-    show_more = pg.locator("#show-more-artisans")
-    if show_more.count() > 0 and show_more.is_visible():
-        show_more.scroll_into_view_if_needed()
-        show_more.click()
-        wait_for_spa(pg, "/artisans")
-    else:
-        pg.goto(B + "/artisans", wait_until="domcontentloaded")
-        wait_for_spa(pg, "/artisans")
-    artisan_count = pg.locator(".artisan-directory-card").count()
-    directory_title = pg.locator("#artisan-directory-title").inner_text()
-    print(f"artisan directory route={pg.url.endswith('/artisans')} title={directory_title!r} listed={artisan_count}")
-    if not pg.url.endswith("/artisans") or directory_title.strip() != "Our Artisans":
-        failures.append(f"artisan directory route check failed (url={pg.url}, title={directory_title!r})")
-
-    # ---- single login entry point + admin shortcut ------------------------
-    pg.goto(B + "/", wait_until="domcontentloaded")
-    wait_for_spa(pg, "/")
-    pg.evaluate("()=>{localStorage.removeItem('hunarlink_auth_user');localStorage.removeItem('hunarlink_buyer_profile')}")
-    pg.reload(wait_until="domcontentloaded")
-    wait_for_spa(pg, "/")
-    legacy = pg.evaluate(
-        "()=>['#user-login-btn','#seller-login-btn','#artisan-studio-btn']"
-        ".filter(s=>document.querySelector(s))"
-    )
-    has_login = pg.evaluate("()=>!!document.querySelector('#login-btn')")
-    pg.goto(B + "/login", wait_until="domcontentloaded")
-    wait_for_spa(pg, "/login")
-    roles = pg.evaluate(
-        "()=>[...document.querySelectorAll('.seg-btn')]"
-        ".map(e=>e.id.replace('role-',''))"
-    )
-    admin_link = pg.locator(".login-admin-link")
-    admin_shortcut = (
-        admin_link.is_visible()
-        and admin_link.inner_text().strip() == "Admin Login"
-        and admin_link.get_attribute("href").endswith("/admin")
-    )
-    print()
-    print(f"login entry single button={has_login} legacy controls left={legacy or 'none'} roles={roles} admin shortcut={admin_shortcut}")
-    if legacy or not has_login or not admin_shortcut:
-        failures.append("single login entry point / admin shortcut check failed")
-    br.close()
+        has_login = pg.evaluate("()=>!!document.querySelector('#login-btn')")
+        pg.goto(B + "/login", wait_until="domcontentloaded")
+        wait_for_spa(pg, "/login")
+        roles = pg.evaluate(
+            "()=>[...document.querySelectorAll('.seg-btn')]"
+            ".map(e=>e.id.replace('role-',''))"
+        )
+        admin_link = pg.locator(".login-admin-link")
+        admin_shortcut = (
+            admin_link.is_visible()
+            and admin_link.inner_text().strip() == "Admin Login"
+            and admin_link.get_attribute("href").endswith("/admin")
+        )
+        print()
+        print(f"login entry single button={has_login} legacy controls left={legacy or 'none'} roles={roles} admin shortcut={admin_shortcut}")
+        if legacy or not has_login or not admin_shortcut:
+            failures.append(f"single login entry check failed (has_login={has_login}, legacy={legacy}, admin_shortcut={admin_shortcut})")
+        br.close()
+except Exception as exc:
+    print(f"::error file=tools/check_a11y.py::{type(exc).__name__}: {exc}")
+    sys.exit(1)
 
 if failures:
+    for item in failures:
+        print(f"::error file=tools/check_a11y.py::{item}")
     print("\nA11Y CHECK FAILED:", failures)
     sys.exit(1)
