@@ -68,7 +68,7 @@ def get_existing_order_payment(
         Payment.payment_status.in_(
             [
                 "ORDER_CREATED",
-                "PENDING_VERIFICATION",
+                "CHECKOUT_OPENED",
                 "AUTHORIZED",
                 "CAPTURED",
                 "PARTIALLY_REFUNDED",
@@ -132,7 +132,7 @@ def sum_active_and_processed_refunds(db: Session, payment_id: str) -> Decimal:
     total = db.scalar(
         select(func.coalesce(func.sum(Refund.amount), Decimal("0.00"))).where(
             Refund.payment_id == payment_id,
-            Refund.refund_status.in_(["REQUESTED", "INITIATED", "PROCESSING", "PROCESSED"]),
+            Refund.refund_status.in_(["REQUESTED", "PENDING_PROVIDER", "PROCESSED"]),
         )
     )
     return Decimal(total or Decimal("0.00")).quantize(Decimal("0.01"))

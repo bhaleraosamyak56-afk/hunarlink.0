@@ -364,7 +364,7 @@ def create_razorpay_order(
         amount=authoritative_total,
         captured_amount=Decimal("0.00"),
         currency_code="INR",
-        payment_status="INITIATED",
+        payment_status="CREATED",
         idempotency_key=payload.idempotency_key,
         provider_receipt=order_obj.order_number[:40],
     )
@@ -384,8 +384,8 @@ def create_razorpay_order(
         db,
         payment=payment,
         from_status=None,
-        to_status="INITIATED",
-        event_source="API",
+        to_status="CREATED",
+        event_source="CREATE_ORDER",
         actor_user_id=principal.user_id,
         notes="Server-side Razorpay order intent recorded",
     )
@@ -414,9 +414,9 @@ def create_razorpay_order(
         repository.append_payment_status_history(
             db,
             payment=payment,
-            from_status="INITIATED",
+            from_status="CREATED",
             to_status="RECONCILIATION_REQUIRED",
-            event_source="API",
+            event_source="CREATE_ORDER",
             actor_user_id=principal.user_id,
             notes="Razorpay create_order timed out; reconciliation required",
         )
@@ -436,9 +436,9 @@ def create_razorpay_order(
         repository.append_payment_status_history(
             db,
             payment=payment,
-            from_status="INITIATED",
+            from_status="CREATED",
             to_status="FAILED",
-            event_source="API",
+            event_source="CREATE_ORDER",
             actor_user_id=principal.user_id,
             notes="Razorpay explicitly rejected create_order",
         )
@@ -457,9 +457,9 @@ def create_razorpay_order(
     repository.append_payment_status_history(
         db,
         payment=payment,
-        from_status="INITIATED",
+        from_status="CREATED",
         to_status="ORDER_CREATED",
-        event_source="API",
+        event_source="CREATE_ORDER",
         actor_user_id=principal.user_id,
         provider_event_ref=rzp_order.id,
         notes=f"Razorpay order created: {rzp_order.id}",
@@ -788,7 +788,7 @@ def verify_razorpay_checkout_payment(
                 notes=rzp_payment.error_description or "Payment failed at gateway.",
             )
     else:
-        payment.payment_status = "PENDING_VERIFICATION"
+        payment.payment_status = "CHECKOUT_OPENED"
 
     db.commit()
     return VerifyRazorpayPaymentResponse(
@@ -980,7 +980,7 @@ def handle_razorpay_webhook(
                 select(Refund).where(Refund.provider_refund_id == str(provider_refund_id))
             )
         if existing_refund is not None:
-            existing_refund.refund_status = "PROCESSED" if event_type == "refund.processed" else "PROCESSING"
+            existing_refund.refund_status = "PROCESSED" if event_type == "refund.processed" else "PENDING_PROVIDER"
             if event_type == "refund.processed":
                 existing_refund.processed_at = utcnow()
         elif provider_refund_id and refund_amount_paise:
@@ -994,7 +994,7 @@ def handle_razorpay_webhook(
                     refund_type="FULL" if amt >= payment.captured_amount else "PARTIAL",
                     amount=amt,
                     currency_code=payment.currency_code,
-                    refund_status="PROCESSED" if event_type == "refund.processed" else "PROCESSING",
+                    refund_status="PROCESSED" if event_type == "refund.processed" else "PENDING_PROVIDER",
                     reason="Synced from Razorpay refund webhook",
                     initiated_by_user_id=payment.payer_user_id,
                     idempotency_key=f"webhook:{event_id}",
@@ -1095,7 +1095,7 @@ def initiate_refund(
             ),
         )
 
-    # SHORT TRANSACTION #1: record INITIATED refund BEFORE external API call
+    # SHORT TRANSACTION #1: record REQUESTED refund BEFORE external API call
     refund_row = Refund(
         id=new_uuid(),
         refund_reference=f"RFD-{uuid.uuid4().hex[:10].upper()}",
@@ -1103,7 +1103,7 @@ def initiate_refund(
         refund_type=payload.refund_type,
         amount=refund_amount,
         currency_code=payment.currency_code,
-        refund_status="INITIATED",
+        refund_status="REQUESTED",
         reason=payload.reason,
         initiated_by_user_id=admin.user_id,
         approved_by_user_id=admin.user_id,
@@ -1136,7 +1136,7 @@ def initiate_refund(
     assert payment is not None
     prev_payment_status = payment.payment_status
     refund_row.provider_refund_id = rzp_refund.id
-    refund_row.refund_status = "PROCESSED" if rzp_refund.status.lower() == "processed" else "PROCESSING"
+    refund_row.refund_status = "PROCESSED" if rzp_refund.status.lower() == "processed" else "PENDING_PROVIDER"
     if refund_row.refund_status == "PROCESSED":
         refund_row.processed_at = utcnow()
     db.flush()
@@ -1156,7 +1156,7 @@ def initiate_refund(
         payment=payment,
         from_status=prev_payment_status,
         to_status=payment.payment_status,
-        event_source="ADMIN_REFUND",
+        event_source="REFUND",
         actor_user_id=admin.user_id,
         provider_event_ref=rzp_refund.id,
         notes=payload.reason,

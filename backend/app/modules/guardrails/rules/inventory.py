@@ -77,7 +77,11 @@ def reserve_stock_atomic(
             detail="Insufficient available stock; overselling prevented.",
         )
 
-    stock = db.scalar(select(WarehouseStock).where(WarehouseStock.id == warehouse_stock_id))
+    stock = db.scalar(
+        select(WarehouseStock)
+        .where(WarehouseStock.id == warehouse_stock_id)
+        .execution_options(populate_existing=True)
+    )
     assert stock is not None
 
     reservation = StockReservation(
@@ -157,7 +161,9 @@ def release_stock_reservation_atomic(
         )
 
     stock = db.scalar(
-        select(WarehouseStock).where(WarehouseStock.id == reservation.warehouse_stock_id)
+        select(WarehouseStock)
+        .where(WarehouseStock.id == reservation.warehouse_stock_id)
+        .execution_options(populate_existing=True)
     )
     assert stock is not None
     db.add(
@@ -308,7 +314,11 @@ def consume_order_stock_reservations(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Warehouse reserved balance mismatch while consuming reservation.",
             )
-        stock = db.scalar(select(WarehouseStock).where(WarehouseStock.id == row.warehouse_stock_id))
+        stock = db.scalar(
+            select(WarehouseStock)
+            .where(WarehouseStock.id == row.warehouse_stock_id)
+            .execution_options(populate_existing=True)
+        )
         assert stock is not None
         db.add(
             InventoryTransaction(

@@ -213,14 +213,15 @@ def test_06_inactive_listing_blocked_during_retail_order_creation(app_and_client
     assert resp.status_code == 409
 
 
-def test_07_readyz_reports_truthful_database_connectivity(app_and_client):
+def test_07_readyz_reports_truthful_database_connectivity(app_and_client, db_session):
     _app, client = app_and_client
     resp = client.get("/readyz")
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ready"
     assert body["database"] == "connected"
-    assert body["database_dialect"] == "sqlite"
+    expected_dialect = "mysql" if db_session.get_bind().dialect.name == "mysql" else "sqlite"
+    assert body["database_dialect"] == expected_dialect
 
 
 def test_08_uuid_product_and_artisan_lookup_endpoints(app_and_client, db_session):

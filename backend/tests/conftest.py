@@ -602,7 +602,7 @@ def create_wholesale_order(
     dealer_profile_id: str,
     ws_listing_id: str | None,
     product_variant_id: str,
-    order_source: str = "DIRECT_WHOLESALE_LISTING",
+    order_source: str = "DIRECT_BULK",
     unit_price: Decimal = Decimal("11000.00"),
     quantity: Decimal = Decimal("5.000"),
     quote_valid_until_offset_hours: int = 48,
@@ -623,7 +623,7 @@ def create_wholesale_order(
             wholesale_buyer_profile_id=ws_buyer.id,
             buyer_user_id=buyer_user_id,
             title="Festive Kani Pashmina Bulk Order",
-            rfq_status="ACCEPTED",
+            rfq_status="QUOTE_ACCEPTED",
         )
         db.add(rfq)
         db.flush()

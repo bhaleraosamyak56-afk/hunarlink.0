@@ -1097,14 +1097,14 @@ def test_retention_purge_script_dry_run_and_execute(app_and_client, db_session, 
         SellerDocument(
             id=new_uuid(),
             seller_profile_id=env["seller_profile"].id,
-            document_type="GI_CERT",
+            document_type="GI_AUTHORIZED_USER_CERT",
             storage_key="kept.pdf",
             original_filename="kept.pdf",
             detected_mime_type="application/pdf",
             file_size_bytes=5,
             sha256_hash="b" * 64,
             uploaded_by_user_id=env["seller_user"].id,
-            verification_status="APPROVED",
+            verification_status="ACCEPTED",
         )
     )
     db_session.commit()

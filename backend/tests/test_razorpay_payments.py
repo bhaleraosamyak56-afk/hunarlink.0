@@ -223,7 +223,7 @@ def test_10_wholesale_direct_listing_create_order_succeeds(app_and_client, db_se
         dealer_profile_id=entities["dealer_profile"].id,
         ws_listing_id=entities["ws_listing"].id,
         product_variant_id=entities["variant"].id,
-        order_source="DIRECT_WHOLESALE_LISTING",
+        order_source="DIRECT_BULK",
         unit_price=Decimal("11000.00"),
         quantity=Decimal("5.000"),
     )

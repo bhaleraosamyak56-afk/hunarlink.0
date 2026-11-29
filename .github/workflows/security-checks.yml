@@ -63,7 +63,7 @@ jobs:
             SELECT COUNT(*) FROM vw_masked_admins;
             SELECT COUNT(*) FROM vw_masked_wholesale_accounts;
           "
-      - name: Verify Alembic 0001..0010 clean upgrade on MySQL 8.4
+      - name: Verify Alembic 0001..0011 clean upgrade on MySQL 8.4
         env:
           DATABASE_URL: mysql+pymysql://root:root_test_password@127.0.0.1:3306/hunarlink_alembic?charset=utf8mb4
         run: |
@@ -75,7 +75,7 @@ jobs:
         env:
           TEST_MYSQL_DATABASE_URL: mysql+pymysql://root:root_test_password@127.0.0.1:3306/hunarlink_alembic?charset=utf8mb4
         run: |
-          pytest backend/tests/test_db_production_hardening.py backend/tests/test_razorpay_payments.py backend/tests/test_storefront_integration.py backend/tests/test_craftproof_and_demand_bridge.py -v
+          pytest backend/tests/test_db_production_hardening.py backend/tests/test_razorpay_payments.py backend/tests/test_storefront_integration.py backend/tests/test_craftproof_and_demand_bridge.py backend/tests/test_security_privacy.py -v --tb=short
 
   frontend-build-and-static-audit:
     runs-on: ubuntu-latest
