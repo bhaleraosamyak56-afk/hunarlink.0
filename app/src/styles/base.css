@@ -2850,6 +2850,64 @@ button {
   z-index: 10;
 }
 
+.modal-header .drawer-title {
+  color: #FFFFFF;
+}
+
+.modal-header .drawer-close-btn {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+#gi-verify-modal .drawer-title {
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#gi-verify-modal .verify-quick-input {
+  border: 1.5px solid #CBD5E1;
+  background-color: #FFFFFF;
+  color: var(--forest-950);
+}
+
+#gi-verify-modal .verify-quick-input:focus {
+  border-color: var(--terracotta, #B4471F);
+  box-shadow: 0 0 0 3px rgba(180, 71, 31, 0.16);
+}
+
+#gi-verify-modal .verify-sample-label {
+  color: var(--forest-900);
+}
+
+#gi-verify-modal .verify-sample-chip {
+  background: #F1F5F2;
+  color: var(--forest-900);
+  border: 1px solid #CBD5E1;
+}
+
+#gi-verify-modal .verify-sample-chip:hover {
+  background: var(--terracotta, #B4471F);
+  color: #FFFFFF;
+  border-color: var(--terracotta, #B4471F);
+}
+
+@keyframes giVerifyReveal {
+  from {
+    opacity: 0.45;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.gi-verify-status-card {
+  animation: giVerifyReveal 0.22s ease-out;
+}
+
 .modal-body {
   padding: 24px;
 }
