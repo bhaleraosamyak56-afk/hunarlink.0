@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import '../../styles/portal.css';
 import PortalScope from '../../components/PortalScope.jsx';
 import { useStore } from '../../state/StoreContext.jsx';
@@ -936,6 +936,16 @@ export default function SellerPage() {
 
           <div className="sidebar-footer">
             <a href={appHref('/')} className="btn-outline sidebar-storefront-link">Live Storefront ↗</a>
+            <Link to="/profile" className="btn-outline sidebar-storefront-link">
+              Account &amp; Privacy
+            </Link>
+            <Link
+              to="/profile?action=delete"
+              className="btn-outline sidebar-storefront-link"
+              style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
+            >
+              Delete Artisan Account
+            </Link>
             <button type="button" className="btn-outline" onClick={logout}>Sign Out</button>
           </div>
         </aside>

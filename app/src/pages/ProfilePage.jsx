@@ -168,7 +168,7 @@ export default function ProfilePage() {
   });
   const [payDirty, setPayDirty] = useState(false);
 
-  const [deletePanelOpen, setDeletePanelOpen] = useState(false);
+  const [deletePanelOpen, setDeletePanelOpen] = useState(() => params.get('action') === 'delete');
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteEmailCode, setDeleteEmailCode] = useState('');
   const [deleteCodeSent, setDeleteCodeSent] = useState(false);
@@ -190,7 +190,20 @@ export default function ProfilePage() {
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
+  const isArtisanUser = user?.role === 'artisan' || user?.role === 'seller';
   const clerkUser = clerk?.clerkUser || null;
+
+  useEffect(() => {
+    if (params.get('action') === 'delete') {
+      setTab('personal');
+      setDeletePanelOpen(true);
+      const t = setTimeout(() => {
+        deleteSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [params]);
   const passwordEnabled = clerkUser ? Boolean(clerkUser.passwordEnabled) : true;
   const isEditingAny = editing.personal || editing.email || editing.phone;
 
@@ -544,6 +557,11 @@ export default function ProfilePage() {
             <Link to="/" className="up-nav-pill">
               <IconHome size={15} /> Storefront
             </Link>
+            {isArtisanUser && (
+              <Link to="/seller" className="up-nav-pill">
+                Seller Studio
+              </Link>
+            )}
             <Link to="/profile" className="up-nav-pill active">
               <IconUser size={15} /> My Profile
             </Link>
@@ -609,7 +627,9 @@ export default function ProfilePage() {
             <div className="up-prof-hero-copy">
               <div className="up-prof-hero-kicker">
                 <IconBadgeCheck size={14} />
-                <span>GI Patron Account &bull; DPDP Protected</span>
+                <span>
+                  {isArtisanUser ? 'Artisan Studio Account' : 'GI Patron Account'} &bull; DPDP Protected
+                </span>
               </div>
               <h1 className="up-prof-hero-title" id="sidebar-fullname">
                 Namaskar, {greetingName}
@@ -1234,9 +1254,11 @@ export default function ProfilePage() {
                   </button>
                 </div>
                 <p className="up-danger-copy">
-                  Permanently delete your HunarLink account, saved addresses, and wishlist. Active
-                  orders in progress must be delivered or cancelled first. Once deleted, you cannot
-                  log back into this account and must register again to return.
+                  Permanently delete your HunarLink account
+                  {isArtisanUser ? ', artisan workshop profile, unpurchased craft listings,' : ','}{' '}
+                  saved addresses, and wishlist. Active orders or fulfilments in progress must be
+                  delivered or cancelled first. Once deleted, you cannot log back into this account
+                  and must register again to return.
                 </p>
 
                 {deletePanelOpen && (
