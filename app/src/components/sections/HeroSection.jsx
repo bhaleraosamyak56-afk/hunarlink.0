@@ -117,7 +117,7 @@ export default function HeroSection() {
             </div>
 
             <div className="hero-overline">
-              GI-CERTIFIED VALLEY CRAFT MARKETPLACE &bull; TEAM 16
+              GI-CERTIFIED VALLEY CRAFT MARKETPLACE
             </div>
 
             <div className="hero-location-pill">

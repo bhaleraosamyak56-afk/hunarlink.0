@@ -168,7 +168,7 @@ export default function Footer() {
         </div>
 
         <div className="footer-bottom-bar">
-          <div>&copy; 2026 HunarLink Valley Craft Guild (Team 16). All Rights Reserved.</div>
+          <div>&copy; 2026 HunarLink Valley Craft Guild. All Rights Reserved.</div>
           <div className="footer-policy-links">
             <button
               type="button"
