@@ -10,7 +10,6 @@ import {
   probeBackendHealth,
   publishSellerStudioListing,
   updateSellerStudioListing,
-  uploadGuardrailDocument,
   validateSellerStudioListing
 } from '../../services/apiClient.js';
 import { formatINR, asset } from '../../utils/legacy.js';
@@ -233,7 +232,6 @@ export default function SellerPage() {
   const [dbListings, setDbListings] = useState([]);
   const [asigsResult, setAsigsResult] = useState(null);
   const [asigsBusy, setAsigsBusy] = useState(false);
-  const [docScanResult, setDocScanResult] = useState(null);
   const [passportModalListing, setPassportModalListing] = useState(null);
   const [tab, setTab] = useState(() => {
     const req = searchParams.get('tab');
@@ -291,65 +289,6 @@ export default function SellerPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seller]);
-
-  async function runAsigsValidationCheck() {
-    if (!backendStatus.online) {
-      setAsigsResult({
-        info: 'FastAPI backend is offline (Static Preview mode). Start uvicorn on :8000 or set VITE_API_BASE_URL to run live server ASIGS guardrails.'
-      });
-      return;
-    }
-    setAsigsBusy(true);
-    setAsigsResult(null);
-    try {
-      const token = clerk?.getToken ? await clerk.getToken() : null;
-      const sku = `HL-${(newForm.guild || 'CRAFT').toUpperCase().slice(0, 6)}-${Date.now().toString().slice(-4)}`;
-      const res = await validateSellerStudioListing(
-        {
-          title: newForm.title || 'Untitled Craft',
-          guild: newForm.guild || 'pashmina',
-          technique: (newForm.technique || '').trim() || null,
-          description: newForm.description || '',
-          selling_price: String(Math.max(1, Number(newForm.price) || 1)),
-          compare_at_mrp: newForm.mrp ? String(Number(newForm.mrp)) : null,
-          currency_code: 'INR',
-          stock_quantity: Math.max(0, parseInt(newForm.stock, 10) || 1),
-          min_order_qty: 1,
-          seller_sku: sku,
-          dimensions: (newForm.dimensions || '').trim() || null,
-          origin_district: (newForm.district || seller?.district || 'Srinagar').trim(),
-          purity_metric: (newForm.purity || '').trim() || null
-        },
-        token
-      );
-      setAsigsResult({ response: res });
-    } catch (err) {
-      setAsigsResult({
-        error: err?.message || 'ASIGS check could not complete.',
-        status: err?.status,
-        detail: err?.payload?.detail
-      });
-    } finally {
-      setAsigsBusy(false);
-    }
-  }
-
-  async function handlePrivateDocUpload(file) {
-    if (!file) return;
-    if (!backendStatus.online) {
-      setDocScanResult({
-        error: 'FastAPI backend is offline (Static Preview mode). Connect backend to scan & store private documents.'
-      });
-      return;
-    }
-    try {
-      const token = clerk?.getToken ? await clerk.getToken() : null;
-      const res = await uploadGuardrailDocument(file, 'gi_certificate', token);
-      setDocScanResult({ uploaded: res });
-    } catch (err) {
-      setDocScanResult({ error: err?.message || 'Private document upload rejected.' });
-    }
-  }
 
   /* Overrides and inquiries are maps/arrays owned by the store. These thin
      wrappers keep the call sites below readable while every write still goes
@@ -600,24 +539,24 @@ export default function SellerPage() {
         setNewPhotoName('');
         setTab('products');
         toast(
-          `Saved to database (${res.business_status || 'PENDING_APPROVAL'}, ASIGS: ${res.outcome}). Approve in Admin Console to go live!`,
+          'Craft submitted! It is now Pending Admin Approval before going live.',
           'success'
         );
         return;
       } catch (err) {
         setAsigsResult({
-          error: err?.message || 'ASIGS blocked this listing.',
+          error: err?.message || 'Please check your craft details before publishing.',
           status: err?.status,
           detail: err?.payload?.detail
         });
-        toast(err?.message || 'ASIGS blocked listing submission — see guardrail details.', 'error');
+        toast(err?.message || 'Could not submit craft — please review the highlighted error.', 'error');
         return;
       } finally {
         setAsigsBusy(false);
       }
     }
 
-    toast('Start the FastAPI backend on :8000 to publish crafts into the live database.', 'error');
+    toast('Unable to connect to HunarLink marketplace service right now. Please try again shortly.', 'error');
   }
 
   function openEdit(product) {
@@ -1378,112 +1317,52 @@ export default function SellerPage() {
                     ></textarea>
                   </div>
 
-                  <div
-                    style={{
-                      marginTop: '18px',
-                      padding: '14px',
-                      borderRadius: '10px',
-                      background: 'var(--bg-ivory, #f8f5ef)',
-                      border: '1px solid var(--border-light, #e2dbcc)'
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <div>
-                        <strong style={{ fontSize: '0.86rem' }}>ASIGS Automated Safety &amp; Authenticity Check</strong>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-500)' }}>
-                          {backendStatus.online
-                            ? '● Guardrails active — automatically screens craft titles, pricing fairness, and GI/KYC files before moderation.'
-                            : '○ Preview Mode — start the backend service to run full server-side ASIGS checks.'}
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn-outline"
-                          disabled={asigsBusy}
-                          onClick={runAsigsValidationCheck}
-                        >
-                          {asigsBusy ? 'Checking ASIGS…' : 'Run ASIGS Server Check'}
-                        </button>
-                        <label className="btn-outline" style={{ cursor: 'pointer' }}>
-                          Scan Private GI/KYC Doc
-                          <input
-                            type="file"
-                            accept=".pdf,.jpg,.jpeg,.png,.webp"
-                            style={{ display: 'none' }}
-                            onChange={(e) => {
-                              const f = e.target.files && e.target.files[0];
-                              handlePrivateDocUpload(f);
-                              e.target.value = '';
-                            }}
-                          />
-                        </label>
-                      </div>
+                  {asigsResult?.error && (
+                    <div
+                      role="alert"
+                      style={{
+                        marginTop: '16px',
+                        padding: '12px 14px',
+                        borderRadius: '10px',
+                        background: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        fontSize: '0.82rem',
+                        color: '#991b1b'
+                      }}
+                    >
+                      <strong>Please check your listing details:</strong>{' '}
+                      {asigsResult.error}
+                      {asigsResult.status === 401 && ' Please sign in again to continue.'}
+                      {Array.isArray(asigsResult.detail?.field_errors) && asigsResult.detail.field_errors.length > 1 && (
+                        <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                          {asigsResult.detail.field_errors.map((fe, idx) => (
+                            <li key={`${fe.rule_code}-${idx}`}>{fe.message}</li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
+                  )}
 
-                    {asigsResult?.info && (
-                      <p style={{ marginTop: '10px', fontSize: '0.78rem', color: '#5f5646' }}>{asigsResult.info}</p>
-                    )}
-                    {asigsResult?.error && (
-                      <div style={{ marginTop: '10px', fontSize: '0.78rem', color: '#8f2424' }}>
-                        <strong>Server Response (HTTP {asigsResult.status || '—'}):</strong> {asigsResult.error}
-                        {asigsResult.status === 401 && ' — Sign in with Clerk to send a verified Bearer JWT.'}
-                        {Array.isArray(asigsResult.detail?.field_errors) && asigsResult.detail.field_errors.length > 0 && (
-                          <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
-                            {asigsResult.detail.field_errors.map((fe, idx) => (
-                              <li key={`${fe.rule_code}-${idx}`}>
-                                <code>{fe.rule_code}</code>: {fe.message}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    )}
-                    {asigsResult?.response && (
-                      <div
-                        style={{
-                          marginTop: '10px',
-                          fontSize: '0.78rem',
-                          color: asigsResult.response.outcome === 'BLOCK' ? '#8f2424' : 'inherit'
-                        }}
-                      >
-                        <strong>Outcome:</strong> <code>{asigsResult.response.outcome}</code>
-                        {' · '}
-                        <strong>Correlation ID:</strong> <code>{asigsResult.response.correlation_id}</code>
-                        {asigsResult.response.triggered_rule_codes?.length > 0 && (
-                          <div style={{ marginTop: '4px' }}>
-                            <strong>Rules:</strong> {asigsResult.response.triggered_rule_codes.join(', ')}
-                          </div>
-                        )}
-                        {Array.isArray(asigsResult.response.field_errors) && asigsResult.response.field_errors.length > 0 && (
-                          <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
-                            {asigsResult.response.field_errors.map((fe, idx) => (
-                              <li key={`${fe.rule_code}-${idx}`}>
-                                <strong>{fe.field}:</strong> {fe.message}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        {Array.isArray(asigsResult.response.warnings) && asigsResult.response.warnings.length > 0 && (
-                          <ul style={{ margin: '6px 0 0 18px', padding: 0, color: '#7a5200' }}>
-                            {asigsResult.response.warnings.map((w, idx) => (
-                              <li key={`${w.rule_code}-${idx}`}>
-                                <strong>{w.field}:</strong> {w.message}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    )}
-                    {docScanResult?.error && (
-                      <div style={{ marginTop: '8px', fontSize: '0.78rem', color: '#8f2424' }}>{docScanResult.error}</div>
-                    )}
-                    {docScanResult?.uploaded && (
-                      <div style={{ marginTop: '8px', fontSize: '0.78rem', color: '#124e33' }}>
-                        Private upload stored (<code>{docScanResult.uploaded.scan_status}</code> · {docScanResult.uploaded.detected_mime_type} · SHA-256 <code>{docScanResult.uploaded.sha256_hash.slice(0, 12)}…</code>)
-                      </div>
-                    )}
-                  </div>
+                  {Array.isArray(asigsResult?.response?.warnings) && asigsResult.response.warnings.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: '16px',
+                        padding: '12px 14px',
+                        borderRadius: '10px',
+                        background: '#fffbeb',
+                        border: '1px solid #fde68a',
+                        fontSize: '0.82rem',
+                        color: '#92400e'
+                      }}
+                    >
+                      <strong>Listing submitted for review:</strong>
+                      <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                        {asigsResult.response.warnings.map((w, idx) => (
+                          <li key={`${w.rule_code}-${idx}`}>{w.message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
                     <button
@@ -1493,6 +1372,7 @@ export default function SellerPage() {
                         setNewForm(BLANK_NEW);
                         setNewImage(GUILD_META[BLANK_NEW.guild].defaultImg);
                         setNewPhotoName('');
+                        setAsigsResult(null);
                       }}
                     >
                       Clear Form
