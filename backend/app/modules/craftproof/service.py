@@ -11,16 +11,22 @@ import ipaddress
 import re
 from typing import Any
 from urllib.parse import urlparse
+import uuid
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_log
+from app.core.auth import AuthenticatedPrincipal
+from app.core.config import Settings
 from app.models.base import utcnow
 from app.models.core_models import (
     Category,
+    Payout,
     Product,
     ProductImage,
+    RetailOrder,
     SellerProductListing,
     SellerProfile,
 )
@@ -29,15 +35,17 @@ from app.models.craftproof_models import (
     CraftClaimEvidence,
     CraftPassport,
     CraftProductClaim,
+    CraftUnboxingVerification,
     CraftVerificationEvent,
 )
 from app.models.guardrail_models import FileSecurityScan
-from app.modules.craftproof.qr import make_passport_serial
+from app.modules.craftproof.qr import make_passport_serial, verify_passport_qr_signature
 from app.modules.craftproof.schemas import (
     AdminClaimDecisionIn,
     AttachEvidenceIn,
     CreateClaimIn,
     CreatePassportIn,
+    UnboxingVerifyIn,
 )
 
 # Deterministic craft labor & physical authenticity guide by category keyword
@@ -739,6 +747,20 @@ def serialize_passport_public(
         craft_days=passport.craft_days_estimated,
         origin_location=passport.origin_location,
     )
+    unboxing_rows = list(
+        db.scalars(
+            select(CraftUnboxingVerification)
+            .where(CraftUnboxingVerification.passport_id == passport.id)
+            .order_by(CraftUnboxingVerification.verified_at.desc())
+            .limit(10)
+        ).all()
+    )
+    unboxing_verified_count = sum(
+        1 for u in unboxing_rows if u.unboxing_status == "VERIFIED_AUTHENTIC"
+    )
+    unboxing_flagged_count = sum(
+        1 for u in unboxing_rows if u.unboxing_status != "VERIFIED_AUTHENTIC"
+    )
 
     payload_out = {
         "passport_id": passport.id,
@@ -807,6 +829,22 @@ def serialize_passport_public(
         "unverified_claims": unverified_claims,
         "all_claims": serialized_claims,
         "fair_craft_breakdown": fair_craft,
+        "unboxing_summary": {
+            "total_checks": len(unboxing_rows),
+            "verified_count": unboxing_verified_count,
+            "flagged_count": unboxing_flagged_count,
+            "latest_status": unboxing_rows[0].unboxing_status if unboxing_rows else None,
+            "recent_checks": [
+                {
+                    "verification_id": u.id,
+                    "unboxing_status": u.unboxing_status,
+                    "seal_intact": bool(u.seal_intact),
+                    "qr_signature_valid": u.qr_signature_valid,
+                    "verified_at": u.verified_at.isoformat() if u.verified_at else None,
+                }
+                for u in unboxing_rows[:5]
+            ],
+        },
         "verification_timeline": [
             {
                 "event_id": ev.id,
@@ -875,3 +913,189 @@ def resolve_or_create_passport_by_product(db: Session, product_ref: str) -> Craf
     )
     db.commit()
     return passport
+
+
+def submit_unboxing_verification(
+    db: Session,
+    *,
+    passport: CraftPassport,
+    payload: UnboxingVerifyIn,
+    settings: Settings,
+    principal: AuthenticatedPrincipal | None = None,
+    correlation_id: str = "",
+) -> dict[str, Any]:
+    """Verify physical tag serial, tamper-evident seal, and optional QR signature on delivery."""
+    expected_serial = passport.serial_number or make_passport_serial(
+        passport.passport_code, passport.listing_id
+    )
+    entered_serial = payload.serial_number.strip().upper()
+    serial_match = entered_serial == expected_serial.strip().upper()
+
+    if payload.retail_order_id:
+        if principal is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication is required to link unboxing verification to an order.",
+            )
+        order = db.scalar(select(RetailOrder).where(RetailOrder.id == payload.retail_order_id))
+        if order is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Retail order not found.")
+        if order.customer_user_id != principal.user_id and not principal.is_active_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only submit order-linked unboxing checks for your own orders.",
+            )
+
+    if payload.photo_scan_id:
+        scan = db.scalar(select(FileSecurityScan).where(FileSecurityScan.id == payload.photo_scan_id))
+        if scan is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uploaded photo scan not found.")
+        if scan.scan_status == "INFECTED":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Uploaded unboxing photo failed malware screening.",
+            )
+        if (
+            principal is not None
+            and scan.uploader_user_id != principal.user_id
+            and not principal.is_active_admin
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Uploaded photo belongs to another user.",
+            )
+
+    qr_sig_valid: bool | None = None
+    if payload.qr_sig:
+        qr_sig_valid = verify_passport_qr_signature(
+            passport_code=passport.passport_code,
+            serial_number=expected_serial,
+            sig=payload.qr_sig,
+            secret=settings,
+        )
+
+    if not payload.seal_intact:
+        unboxing_status = "SEAL_TAMPERED"
+    elif not serial_match:
+        unboxing_status = "SERIAL_MISMATCH"
+    elif qr_sig_valid is False:
+        unboxing_status = "DISPUTED"
+    else:
+        unboxing_status = "VERIFIED_AUTHENTIC"
+
+    now = utcnow()
+    record = CraftUnboxingVerification(
+        passport_id=passport.id,
+        retail_order_id=payload.retail_order_id,
+        verifier_user_id=principal.user_id if principal else None,
+        entered_serial=entered_serial[:64],
+        qr_signature_valid=qr_sig_valid,
+        seal_intact=bool(payload.seal_intact),
+        unboxing_status=unboxing_status,
+        photo_scan_id=payload.photo_scan_id,
+        buyer_notes=payload.buyer_notes.strip()[:1000] if payload.buyer_notes else None,
+        verified_at=now,
+    )
+    db.add(record)
+
+    escrow_payout_held = False
+    if payload.retail_order_id and unboxing_status != "VERIFIED_AUTHENTIC":
+        payouts = list(
+            db.scalars(
+                select(Payout).where(Payout.retail_order_id == payload.retail_order_id)
+            ).all()
+        )
+        for p in payouts:
+            if p.payout_status not in ("SETTLED", "CANCELLED"):
+                p.payout_status = "ON_HOLD"
+                escrow_payout_held = True
+
+    db.add(
+        CraftVerificationEvent(
+            passport_id=passport.id,
+            claim_id=None,
+            event_type="STATUS_CHANGED",
+            from_status=None,
+            to_status=unboxing_status,
+            actor_type="SYSTEM",
+            actor_user_id=principal.user_id if principal else None,
+            summary=f"Physical unboxing check recorded: {unboxing_status} (serial_match={serial_match}, seal_intact={payload.seal_intact}).",
+            metadata_json={
+                "unboxing_status": unboxing_status,
+                "serial_match": serial_match,
+                "seal_intact": bool(payload.seal_intact),
+                "qr_signature_valid": qr_sig_valid,
+                "retail_order_id": payload.retail_order_id,
+                "escrow_payout_held": escrow_payout_held,
+            },
+            is_legal_proof=False,
+        )
+    )
+
+    if principal is not None:
+        record_audit_log(
+            db,
+            actor_user_id=principal.user_id,
+            actor_role="ADMIN" if principal.is_active_admin else "CUSTOMER",
+            action=f"craftproof.unboxing.{unboxing_status.lower()}",
+            target_type="craft_unboxing_verifications",
+            target_id=record.id,
+            correlation_id=correlation_id or str(uuid.uuid4()),
+            new_values={
+                "passport_code": passport.passport_code,
+                "retail_order_id": payload.retail_order_id,
+                "unboxing_status": unboxing_status,
+                "serial_match": serial_match,
+                "seal_intact": bool(payload.seal_intact),
+                "escrow_payout_held": escrow_payout_held,
+            },
+        )
+
+    db.commit()
+    db.refresh(record)
+
+    return {
+        "verification_id": record.id,
+        "passport_id": passport.id,
+        "passport_code": passport.passport_code,
+        "retail_order_id": record.retail_order_id,
+        "unboxing_status": record.unboxing_status,
+        "serial_matched": serial_match,
+        "seal_intact": bool(record.seal_intact),
+        "qr_signature_valid": record.qr_signature_valid,
+        "escrow_payout_held": escrow_payout_held,
+        "verified_at": record.verified_at.isoformat() if record.verified_at else None,
+        "message": (
+            "Physical CraftProof tag and tamper-evident seal verified authentic."
+            if unboxing_status == "VERIFIED_AUTHENTIC"
+            else "Unboxing discrepancy flagged. Artisan payout remains held in escrow pending review."
+        ),
+    }
+
+
+def list_unboxing_verifications(
+    db: Session,
+    *,
+    passport: CraftPassport,
+) -> list[dict[str, Any]]:
+    rows = list(
+        db.scalars(
+            select(CraftUnboxingVerification)
+            .where(CraftUnboxingVerification.passport_id == passport.id)
+            .order_by(CraftUnboxingVerification.verified_at.desc())
+            .limit(25)
+        ).all()
+    )
+    return [
+        {
+            "verification_id": r.id,
+            "retail_order_id": r.retail_order_id,
+            "unboxing_status": r.unboxing_status,
+            "seal_intact": bool(r.seal_intact),
+            "qr_signature_valid": r.qr_signature_valid,
+            "buyer_notes": r.buyer_notes,
+            "verified_at": r.verified_at.isoformat() if r.verified_at else None,
+        }
+        for r in rows
+    ]
+

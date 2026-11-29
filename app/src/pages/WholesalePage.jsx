@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PortalScope from '../components/PortalScope.jsx';
 import DemandBridgePanel from '../components/wholesale/DemandBridgePanel.jsx';
+import B2BQuotesPanel from '../components/wholesale/B2BQuotesPanel.jsx';
 import { useStore } from '../state/StoreContext';
 import { formatINR, loadStorage, saveStorage } from '../utils/legacy';
 import { appHref } from '../utils/href.js';
@@ -636,6 +637,8 @@ export default function WholesalePage() {
           </div>
         </div>
       </div>
+
+      <B2BQuotesPanel toast={toast} isDealerOrAdmin={true} />
     </section>
 
     {/* ====================================================================

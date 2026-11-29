@@ -80,3 +80,15 @@ class AdminClaimDecisionIn(BaseModel):
     decision_notes: str = Field(min_length=5, max_length=1000)
     verified_by_authority: str | None = Field(default=None, max_length=180)
     metadata: dict[str, Any] | None = None
+
+
+class UnboxingVerifyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    serial_number: str = Field(min_length=3, max_length=64)
+    qr_sig: str | None = Field(default=None, max_length=64)
+    seal_intact: bool = True
+    retail_order_id: str | None = Field(default=None, max_length=64)
+    photo_scan_id: str | None = Field(default=None, max_length=64)
+    buyer_notes: str | None = Field(default=None, max_length=1000)
+

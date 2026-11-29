@@ -16,6 +16,7 @@ import { appHref } from '../../utils/href.js';
 import { IconGrid, IconPlus, IconPalette, IconPackage, IconChat, IconHeart, IconX } from '../../components/LineIcons.jsx';
 import ListingPassportModal from '../../components/seller/ListingPassportModal.jsx';
 import ClusterOffersPanel from '../../components/seller/ClusterOffersPanel.jsx';
+import SellerTrustPanel from '../../components/seller/SellerTrustPanel.jsx';
 
 /* ==========================================================================
    SellerPage — artisan workspace (dashboard.html)
@@ -1692,6 +1693,8 @@ export default function SellerPage() {
                   )}
                 </div>
               </div>
+
+              <SellerTrustPanel toast={toast} />
             </section>
 
             {/* TAB 5: RESPONSES */}

@@ -1,13 +1,14 @@
 """FastAPI Router for CraftProof Digital Craft Passports, Claims, Evidence & QR Codes."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import (
     AuthenticatedPrincipal,
     get_current_principal,
+    get_optional_principal,
     require_platform_role,
 )
 from app.core.config import Settings, get_settings
@@ -30,15 +31,18 @@ from app.modules.craftproof.schemas import (
     AttachEvidenceIn,
     CreateClaimIn,
     CreatePassportIn,
+    UnboxingVerifyIn,
 )
 from app.modules.craftproof.service import (
     add_seller_claim,
     apply_human_admin_decision,
     attach_claim_evidence,
     ensure_passport_for_listing,
+    list_unboxing_verifications,
     resolve_or_create_passport_by_product,
     resolve_passport_by_code_or_slug,
     serialize_passport_public,
+    submit_unboxing_verification,
 )
 
 router = APIRouter(tags=["CraftProof Passports"])
@@ -187,6 +191,42 @@ def get_passport_public(
         api_prefix=settings.api_v1_prefix,
         signature_valid=signature_valid,
     )
+
+
+@router.post("/passports/{code_or_slug}/unboxing-verify", status_code=status.HTTP_201_CREATED)
+def verify_passport_unboxing(
+    code_or_slug: str,
+    payload: UnboxingVerifyIn,
+    request: Request,
+    principal: AuthenticatedPrincipal | None = Depends(get_optional_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Verify physical CraftProof serial number, tamper-evident seal, and optional QR signature."""
+    passport = resolve_passport_by_code_or_slug(db, code_or_slug)
+    if passport is None or not passport.is_public:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Craft Passport not found.")
+    return submit_unboxing_verification(
+        db,
+        passport=passport,
+        payload=payload,
+        settings=settings,
+        principal=principal,
+        correlation_id=getattr(request.state, "correlation_id", ""),
+    )
+
+
+@router.get("/passports/{code_or_slug}/unboxing-verifications")
+def get_passport_unboxing_verifications(
+    code_or_slug: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """List recent sanitized physical unboxing verification checks for a Craft Passport."""
+    passport = resolve_passport_by_code_or_slug(db, code_or_slug)
+    if passport is None or not passport.is_public:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Craft Passport not found.")
+    items = list_unboxing_verifications(db, passport=passport)
+    return {"passport_code": passport.passport_code, "count": len(items), "items": items}
 
 
 # ---------------------------------------------------------------------------

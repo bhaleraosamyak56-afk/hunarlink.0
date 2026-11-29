@@ -648,8 +648,31 @@ class WholesaleRFQ(Base):
     rfq_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     wholesale_buyer_profile_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("wholesale_buyer_profiles.id"), nullable=False)
     buyer_user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=False)
+    delivery_address_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("user_addresses.id"), nullable=True)
     title: Mapped[str] = mapped_column(String(220), nullable=False)
+    requirements_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_delivery_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    currency_code: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
     rfq_status: Mapped[str] = mapped_column(String(32), default="OPEN", nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class WholesaleRfqItem(Base):
+    __tablename__ = "wholesale_rfq_items"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    wholesale_rfq_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("wholesale_rfqs.id"), nullable=False)
+    category_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("categories.id"), nullable=False)
+    product_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("products.id"), nullable=True)
+    product_variant_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("product_variants.id"), nullable=True)
+    item_description: Mapped[str] = mapped_column(String(300), nullable=False)
+    requested_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    unit_of_measure: Mapped[str] = mapped_column(String(32), default="PCS", nullable=False)
+    target_unit_price: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    requires_gi_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
 
 class DealerQuote(Base):
@@ -662,9 +685,17 @@ class DealerQuote(Base):
     submitted_by_user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=False)
     currency_code: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
     subtotal_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    discount_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    tax_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    shipping_fee: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
     total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    lead_time_days: Mapped[int] = mapped_column(SmallInteger, default=14, nullable=False)
     valid_until: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     quote_status: Mapped[str] = mapped_column(String(32), default="SUBMITTED", nullable=False)
+    terms_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
 
 
 class DealerQuoteItem(Base):
@@ -672,12 +703,16 @@ class DealerQuoteItem(Base):
 
     id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
     dealer_quote_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("dealer_quotes.id"), nullable=False)
+    wholesale_rfq_item_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("wholesale_rfq_items.id"), nullable=True)
     dealer_wholesale_listing_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("dealer_wholesale_listings.id"), nullable=True)
     product_variant_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("product_variants.id"), nullable=False)
     item_title_snapshot: Mapped[str] = mapped_column(String(220), nullable=False)
     quoted_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
     unit_price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    tax_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
     line_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
 
 
 class WholesaleOrder(Base):
@@ -886,6 +921,85 @@ class ProductReview(Base):
     seller_replied_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class Payout(Base):
+    """Artisan / dealer / supplier escrow payouts matching `sql/07_payments_shipping_returns_reviews.sql`."""
+
+    __tablename__ = "payouts"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    payout_reference: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    recipient_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    recipient_user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=False)
+    seller_profile_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("seller_profiles.id"), nullable=True)
+    dealer_profile_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("dealer_profiles.id"), nullable=True)
+    supplier_profile_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("supplier_profiles.id"), nullable=True)
+    retail_order_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("retail_orders.id"), nullable=True)
+    wholesale_order_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("wholesale_orders.id"), nullable=True)
+    supplier_purchase_order_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("supplier_purchase_orders.id"), nullable=True)
+    gross_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    platform_fee_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    tax_withheld_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), nullable=False)
+    net_payout_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    currency_code: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    payout_status: Mapped[str] = mapped_column(String(32), default="OBLIGATION_RECORDED", nullable=False)
+    settlement_reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    settled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ReturnRequest(Base):
+    """Customer/B2B return & dispute requests matching `sql/07_payments_shipping_returns_reviews.sql`."""
+
+    __tablename__ = "return_requests"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    return_number: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    order_scope: Mapped[str] = mapped_column(String(32), default="RETAIL_ORDER", nullable=False)
+    retail_order_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("retail_orders.id"), nullable=True)
+    seller_fulfilment_group_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("seller_fulfilment_groups.id"), nullable=True)
+    wholesale_order_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("wholesale_orders.id"), nullable=True)
+    payment_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("payments.id"), nullable=True)
+    requested_by_user_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=False)
+    reason_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    reason_details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    return_status: Mapped[str] = mapped_column(String(32), default="REQUESTED", nullable=False)
+    requested_refund_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
+    currency_code: Mapped[str] = mapped_column(String(3), default="INR", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class ReturnStatusHistory(Base):
+    """Append-only return lifecycle history matching `sql/07_payments_shipping_returns_reviews.sql`."""
+
+    __tablename__ = "return_status_history"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    return_request_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("return_requests.id"), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(40), nullable=False)
+    actor_user_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("users.id"), nullable=True)
+    notes: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+class ReturnItem(Base):
+    """Line items included in a return request matching `sql/07_payments_shipping_returns_reviews.sql`."""
+
+    __tablename__ = "return_items"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    return_request_id: Mapped[str] = mapped_column(UUIDChar(), ForeignKey("return_requests.id"), nullable=False)
+    retail_order_item_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("retail_order_items.id"), nullable=True)
+    wholesale_order_item_id: Mapped[str | None] = mapped_column(UUIDChar(), ForeignKey("wholesale_order_items.id"), nullable=True)
+    return_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3), nullable=False)
+    item_condition: Mapped[str] = mapped_column(String(32), default="OPENED_GOOD", nullable=False)
+    restock_approved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
 
 
 class UserConsent(Base):

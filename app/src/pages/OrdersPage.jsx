@@ -1,5 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useClerkBridge } from '../data/clerkConfig.js';
+import {
+  canAttemptBackend,
+  decideReturnRequest,
+  fetchMyReturns,
+  submitReturnRequest
+} from '../services/apiClient.js';
 import { useStore } from '../state/StoreContext.jsx';
 import { formatINR, asset } from '../utils/legacy.js';
 import '../styles/portal.css';
@@ -37,11 +44,86 @@ const resolveImg = (src) => {
 
 export default function OrdersPage() {
   const { user, orders, addReview, advanceOrder, toast } = useStore();
+  const { getToken, isSignedIn } = useClerkBridge();
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [drafts, setDrafts] = useState({});
+  const [myReturns, setMyReturns] = useState([]);
+  const [returnOpenOrderId, setReturnOpenOrderId] = useState('');
+  const [returnReasonCode, setReturnReasonCode] = useState('DAMAGED_ON_ARRIVAL');
+  const [returnDetails, setReturnDetails] = useState('');
+  const [returnBusy, setReturnBusy] = useState(false);
 
   const signedIn = Boolean(user && user.isLoggedIn !== false);
+
+  const loadReturns = useCallback(async () => {
+    if (!canAttemptBackend() || !isSignedIn || !getToken) return;
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await fetchMyReturns(token);
+      setMyReturns(res.items || []);
+    } catch {
+      // static preview or guest session
+    }
+  }, [getToken, isSignedIn]);
+
+  useEffect(() => {
+    loadReturns();
+  }, [loadReturns]);
+
+  async function handleFileReturn(e, order) {
+    e.preventDefault();
+    if (!returnDetails.trim() || returnDetails.trim().length < 10) {
+      toast('Please describe the return or unboxing issue (min 10 characters).', 'error');
+      return;
+    }
+    if (!canAttemptBackend() || !getToken) {
+      toast('Live FastAPI backend required to persist return requests in escrow.', 'info');
+      return;
+    }
+    setReturnBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Please sign in first.');
+      const targetOrderId = order.backendOrderId || order.id;
+      await submitReturnRequest(
+        {
+          retail_order_id: targetOrderId,
+          reason_code: returnReasonCode,
+          reason_details: returnDetails.trim()
+        },
+        token
+      );
+      setReturnOpenOrderId('');
+      setReturnDetails('');
+      toast('Return request submitted & artisan payout placed ON_HOLD in escrow.', 'success');
+      await loadReturns();
+    } catch (err) {
+      toast(err?.message || 'Could not submit return request.', 'error');
+    } finally {
+      setReturnBusy(false);
+    }
+  }
+
+  async function handleCancelReturn(returnId) {
+    if (!getToken) return;
+    setReturnBusy(true);
+    try {
+      const token = await getToken();
+      await decideReturnRequest(
+        returnId,
+        { target_status: 'CANCELLED', notes: 'Cancelled by buyer before pickup.' },
+        token
+      );
+      toast('Return request cancelled.', 'success');
+      await loadReturns();
+    } catch (err) {
+      toast(err?.message || 'Could not cancel return request.', 'error');
+    } finally {
+      setReturnBusy(false);
+    }
+  }
 
   const visible = useMemo(() => {
     let list = orders;
@@ -298,10 +380,62 @@ export default function OrdersPage() {
                     }
                     onAdvance={() => advanceOrder(o.id)}
                     onReview={(e) => submitReview(e, o)}
+                    returnOpen={returnOpenOrderId === o.id}
+                    onToggleReturn={() =>
+                      setReturnOpenOrderId((prev) => (prev === o.id ? '' : o.id))
+                    }
+                    returnReasonCode={returnReasonCode}
+                    onReturnReasonCode={setReturnReasonCode}
+                    returnDetails={returnDetails}
+                    onReturnDetails={setReturnDetails}
+                    returnBusy={returnBusy}
+                    onSubmitReturn={(e) => handleFileReturn(e, o)}
                   />
                 ))
               )}
             </div>
+
+            {signedIn && myReturns.length > 0 && (
+              <div className="fk-panel-card" style={{ marginTop: 18, padding: '18px 20px' }}>
+                <h3 style={{ margin: '0 0 10px' }}>
+                  My Return &amp; Escrow Dispute Requests ({myReturns.length})
+                </h3>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  {myReturns.map((r) => (
+                    <div
+                      key={r.return_id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 10,
+                        background: '#faf7f2',
+                        border: '1px solid rgba(0,0,0,0.08)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                        <strong>
+                          {r.return_number} &middot; Order {r.order_number || r.retail_order_id}
+                        </strong>
+                        <span style={{ fontWeight: 700, fontSize: '0.82rem' }}>{r.return_status}</span>
+                      </div>
+                      <div style={{ fontSize: '0.82rem', marginTop: 4 }}>
+                        {r.reason_code}: {r.reason_details}
+                      </div>
+                      {r.return_status === 'REQUESTED' && (
+                        <button
+                          type="button"
+                          className="btn-orange-outline"
+                          style={{ marginTop: 8, padding: '5px 12px', fontSize: '0.76rem' }}
+                          disabled={returnBusy}
+                          onClick={() => handleCancelReturn(r.return_id)}
+                        >
+                          Cancel Return Request
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         </div>
       </main>
@@ -311,7 +445,22 @@ export default function OrdersPage() {
   );
 }
 
-function OrderCard({ order: o, user, draft, onDraft, onAdvance, onReview }) {
+function OrderCard({
+  order: o,
+  user,
+  draft,
+  onDraft,
+  onAdvance,
+  onReview,
+  returnOpen,
+  onToggleReturn,
+  returnReasonCode,
+  onReturnReasonCode,
+  returnDetails,
+  onReturnDetails,
+  returnBusy,
+  onSubmitReturn
+}) {
   const stage = Math.max(1, Math.min(5, o.stage || 1));
   const stageInfo = ORDER_STAGES[stage - 1];
   const b = o.buyer || {};
@@ -356,6 +505,14 @@ function OrderCard({ order: o, user, draft, onDraft, onAdvance, onReview }) {
             onClick={() => window.print()}
           >
             <IconReceipt size={15} /> GI Invoice
+          </button>
+          <button
+            type="button"
+            className="btn-orange-outline"
+            style={{ padding: '6px 12px', fontSize: '0.74rem' }}
+            onClick={onToggleReturn}
+          >
+            {returnOpen ? 'Close Return Form' : 'Request Return / Dispute'}
           </button>
         </div>
       </div>
@@ -496,6 +653,51 @@ function OrderCard({ order: o, user, draft, onDraft, onAdvance, onReview }) {
               Submit Review
             </button>
           </form>
+
+          {returnOpen && (
+            <form
+              onSubmit={onSubmitReturn}
+              style={{
+                marginTop: 12,
+                padding: '12px 14px',
+                borderRadius: 10,
+                background: '#fff7ed',
+                border: '1px solid #fed7aa',
+                display: 'grid',
+                gap: 8
+              }}
+            >
+              <strong style={{ fontSize: '0.84rem' }}>
+                Buyer Protection: Open Return / Escrow Dispute for Order #{o.id}
+              </strong>
+              <select
+                className="up-select"
+                aria-label="Return reason category"
+                value={returnReasonCode}
+                onChange={(e) => onReturnReasonCode(e.target.value)}
+              >
+                <option value="DAMAGED_ON_ARRIVAL">Damaged on Arrival</option>
+                <option value="SEAL_TAMPERED">Tamper-Evident Seal Broken</option>
+                <option value="COUNTERFEIT_CONCERN">CraftProof / Serial Discrepancy</option>
+                <option value="QUALITY_DEFECT">Craft Defect</option>
+                <option value="WRONG_ITEM">Wrong Item Delivered</option>
+              </select>
+              <input
+                type="text"
+                aria-label="Return issue details"
+                className="up-input"
+                placeholder="Describe damage, missing CraftProof tag, or quality issue (min 10 chars)..."
+                required
+                value={returnDetails}
+                onChange={(e) => onReturnDetails(e.target.value)}
+              />
+              <div>
+                <button type="submit" className="btn-orange" disabled={returnBusy} style={{ fontSize: '0.78rem', padding: '7px 14px' }}>
+                  {returnBusy ? 'Submitting…' : 'Submit Return & Hold Payout'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
 
         <div className="fk-info-sidebar">

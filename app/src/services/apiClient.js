@@ -549,3 +549,102 @@ export function initiateAdminRefund(paymentId, payload, token) {
     token
   });
 }
+
+/* --- Buyer Trust: Escrow Payouts, Returns, B2B Quotes & BI Analytics --- */
+export function fetchSellerPayouts(token) {
+  return apiRequest('/api/v1/seller/payouts', { token });
+}
+
+export function fetchAdminPayouts(token, payoutStatus = '') {
+  const qs = payoutStatus ? `?payout_status=${encodeURIComponent(payoutStatus)}` : '';
+  return apiRequest(`/api/v1/admin/payouts${qs}`, { token });
+}
+
+export function holdAdminPayout(payoutId, reason, token) {
+  return apiRequest(`/api/v1/admin/payouts/${encodeURIComponent(payoutId)}/hold`, {
+    method: 'POST',
+    body: { reason },
+    token
+  });
+}
+
+export function releaseAdminPayout(payoutId, payload, token) {
+  return apiRequest(`/api/v1/admin/payouts/${encodeURIComponent(payoutId)}/release`, {
+    method: 'POST',
+    body: payload,
+    token
+  });
+}
+
+export function submitReturnRequest(payload, token) {
+  return apiRequest('/api/v1/returns', {
+    method: 'POST',
+    body: payload,
+    token
+  });
+}
+
+export function fetchMyReturns(token) {
+  return apiRequest('/api/v1/returns/my', { token });
+}
+
+export function fetchSellerReturns(token) {
+  return apiRequest('/api/v1/seller/returns', { token });
+}
+
+export function fetchAdminReturns(token) {
+  return apiRequest('/api/v1/admin/returns', { token });
+}
+
+export function decideReturnRequest(returnId, payload, token) {
+  return apiRequest(`/api/v1/returns/${encodeURIComponent(returnId)}/decision`, {
+    method: 'POST',
+    body: payload,
+    token
+  });
+}
+
+export function createB2BRfq(payload, token) {
+  return apiRequest('/api/v1/b2b/rfqs', {
+    method: 'POST',
+    body: payload,
+    token
+  });
+}
+
+export function fetchB2BRfqs(token) {
+  return apiRequest('/api/v1/b2b/rfqs', { token });
+}
+
+export function submitB2BQuote(rfqId, payload, token) {
+  return apiRequest(`/api/v1/b2b/rfqs/${encodeURIComponent(rfqId)}/quotes`, {
+    method: 'POST',
+    body: payload,
+    token
+  });
+}
+
+export function acceptB2BQuote(quoteId, payload, token) {
+  return apiRequest(`/api/v1/b2b/quotes/${encodeURIComponent(quoteId)}/accept`, {
+    method: 'POST',
+    body: payload,
+    token
+  });
+}
+
+export function fetchB2BOrders(token) {
+  return apiRequest('/api/v1/b2b/orders', { token });
+}
+
+export function fetchAdminAnalyticsSummary(token) {
+  return apiRequest('/api/v1/admin/analytics/summary', { token });
+}
+
+export function runAdminRetentionPurge(payload, token) {
+  return apiRequest('/api/v1/admin/retention/run', {
+    method: 'POST',
+    body: payload,
+    token
+  });
+}
+

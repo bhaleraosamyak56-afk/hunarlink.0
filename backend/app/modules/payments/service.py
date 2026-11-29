@@ -44,6 +44,7 @@ from app.models.core_models import (
     Payment,
     PaymentAttempt,
     PaymentWebhookEvent,
+    Payout,
     Refund,
     RetailOrder,
     RetailOrderItem,
@@ -473,6 +474,96 @@ def create_razorpay_order(
     )
 
 
+def _ensure_escrow_payouts_for_order(
+    db: Session,
+    order_obj: RetailOrder | WholesaleOrder,
+) -> None:
+    """Record ON_HOLD escrow payout obligations upon verified Razorpay payment capture."""
+    if isinstance(order_obj, RetailOrder):
+        groups = list(
+            db.scalars(
+                select(SellerFulfilmentGroup).where(
+                    SellerFulfilmentGroup.retail_order_id == order_obj.id
+                )
+            ).all()
+        )
+        for group in groups:
+            existing = db.scalar(
+                select(Payout.id).where(
+                    Payout.retail_order_id == order_obj.id,
+                    Payout.seller_profile_id == group.seller_profile_id,
+                )
+            )
+            if existing is not None:
+                continue
+            seller = db.scalar(
+                select(SellerProfile).where(SellerProfile.id == group.seller_profile_id)
+            )
+            if seller is None:
+                continue
+            gross = Decimal(group.group_total_amount or order_obj.total_amount).quantize(
+                Decimal("0.01")
+            )
+            if gross <= Decimal("0.00"):
+                continue
+            fee = (gross * Decimal("0.05")).quantize(Decimal("0.01"))
+            net = (gross - fee).quantize(Decimal("0.01"))
+            db.add(
+                Payout(
+                    id=new_uuid(),
+                    payout_reference=f"PAYOUT-{uuid.uuid4().hex[:10].upper()}",
+                    recipient_type="DIRECT_SELLER",
+                    recipient_user_id=seller.user_id,
+                    seller_profile_id=seller.id,
+                    retail_order_id=order_obj.id,
+                    gross_amount=gross,
+                    platform_fee_amount=fee,
+                    tax_withheld_amount=Decimal("0.00"),
+                    net_payout_amount=net,
+                    currency_code=order_obj.currency_code or "INR",
+                    payout_status="ON_HOLD",
+                )
+            )
+    elif isinstance(order_obj, WholesaleOrder):
+        if order_obj.dealer_quote_id:
+            quote = db.scalar(
+                select(DealerQuote).where(DealerQuote.id == order_obj.dealer_quote_id)
+            )
+            if quote is not None and quote.quote_status == "ACCEPTED":
+                quote.quote_status = "CONVERTED_TO_ORDER"
+
+        existing = db.scalar(
+            select(Payout.id).where(
+                Payout.wholesale_order_id == order_obj.id,
+                Payout.dealer_profile_id == order_obj.dealer_profile_id,
+            )
+        )
+        if existing is None:
+            dealer = db.scalar(
+                select(DealerProfile).where(DealerProfile.id == order_obj.dealer_profile_id)
+            )
+            gross = Decimal(order_obj.total_amount).quantize(Decimal("0.01"))
+            if dealer is not None and gross > Decimal("0.00"):
+                fee = (gross * Decimal("0.05")).quantize(Decimal("0.01"))
+                net = (gross - fee).quantize(Decimal("0.01"))
+                db.add(
+                    Payout(
+                        id=new_uuid(),
+                        payout_reference=f"PAYOUT-{uuid.uuid4().hex[:10].upper()}",
+                        recipient_type="DEALER",
+                        recipient_user_id=dealer.user_id,
+                        dealer_profile_id=dealer.id,
+                        wholesale_order_id=order_obj.id,
+                        gross_amount=gross,
+                        platform_fee_amount=fee,
+                        tax_withheld_amount=Decimal("0.00"),
+                        net_payout_amount=net,
+                        currency_code=order_obj.currency_code or "INR",
+                        payout_status="ON_HOLD",
+                    )
+                )
+
+
 def _apply_verified_capture(
     db: Session,
     *,
@@ -493,6 +584,8 @@ def _apply_verified_capture(
     if order_obj.fulfilment_status == "PENDING_PAYMENT":
         order_obj.fulfilment_status = "CONFIRMED"
         order_obj.confirmed_at = utcnow()
+
+    _ensure_escrow_payouts_for_order(db, order_obj)
 
     latest_attempt = repository.get_latest_attempt(db, payment.id)
     if latest_attempt is not None:

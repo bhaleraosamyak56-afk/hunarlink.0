@@ -90,10 +90,11 @@ EXTENSION_DDL_FILES = [
 ]
 
 EXPECTED_EXTENSION_TABLES = [
-    # 14. CraftProof & Demand Bridge (7)
+    # 14. CraftProof & Demand Bridge (8)
     "craft_passports", "craft_product_claims", "craft_claim_evidence",
     "craft_verification_events", "artisan_capabilities",
     "buyer_demand_requests", "demand_artisan_matches",
+    "craft_unboxing_verifications",
     # 15. Login audit logs (1)
     "user_login_logs",
     # 16. DPDP consents (1)

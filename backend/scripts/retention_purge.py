@@ -36,7 +36,7 @@ from app.models.core_models import (
     SellerVerificationApplication,
     UserLoginLog,
 )
-from app.models.craftproof_models import CraftClaimEvidence
+from app.models.craftproof_models import CraftClaimEvidence, CraftUnboxingVerification
 from app.models.guardrail_models import FileSecurityScan
 
 
@@ -86,6 +86,10 @@ def run_retention_purge(
             )
             referenced_keys.update(
                 x for x in db.scalars(select(CraftClaimEvidence.storage_key)).all() if x
+            )
+        if insp.has_table("craft_unboxing_verifications"):
+            referenced_ids.update(
+                x for x in db.scalars(select(CraftUnboxingVerification.photo_scan_id)).all() if x
             )
         if insp.has_table("seller_verification_applications"):
             for meta in db.scalars(select(SellerVerificationApplication.submitted_metadata)).all():

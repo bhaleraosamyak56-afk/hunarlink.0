@@ -230,3 +230,29 @@ CREATE TABLE IF NOT EXISTS `demand_artisan_matches` (
     CONSTRAINT `fk_dam_request` FOREIGN KEY (`demand_request_id`) REFERENCES `buyer_demand_requests` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_dam_seller` FOREIGN KEY (`seller_profile_id`) REFERENCES `seller_profiles` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 8. CraftProof Physical Unboxing Verifications
+CREATE TABLE IF NOT EXISTS `craft_unboxing_verifications` (
+    `id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `passport_id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `retail_order_id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `verifier_user_id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `entered_serial` VARCHAR(64) NOT NULL,
+    `qr_signature_valid` TINYINT(1) NULL,
+    `seal_intact` TINYINT(1) NOT NULL DEFAULT 1,
+    `unboxing_status` ENUM('VERIFIED_AUTHENTIC', 'SEAL_TAMPERED', 'SERIAL_MISMATCH', 'DISPUTED') NOT NULL DEFAULT 'VERIFIED_AUTHENTIC',
+    `photo_scan_id` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    `buyer_notes` VARCHAR(1000) NULL,
+    `verified_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (`id`),
+    KEY `idx_cuv_passport` (`passport_id`),
+    KEY `idx_cuv_order` (`retail_order_id`),
+    KEY `idx_cuv_user` (`verifier_user_id`),
+    KEY `idx_cuv_status` (`unboxing_status`),
+    CONSTRAINT `fk_cuv_passport` FOREIGN KEY (`passport_id`) REFERENCES `craft_passports` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_cuv_order` FOREIGN KEY (`retail_order_id`) REFERENCES `retail_orders` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_cuv_user` FOREIGN KEY (`verifier_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `chk_cuv_seal` CHECK (`seal_intact` IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+

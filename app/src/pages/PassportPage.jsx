@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useClerkBridge } from '../data/clerkConfig.js';
 import {
   fetchPassportByCode,
-  passportQrSvgUrl
+  passportQrSvgUrl,
+  verifyPassportUnboxing
 } from '../services/craftproofApi.js';
 
 const formatStatus = (s) => String(s || 'SELLER_DECLARED').replace(/_/g, ' ');
@@ -10,15 +12,25 @@ const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
 export default function PassportPage() {
   const { code } = useParams();
+  const [searchParams] = useSearchParams();
+  const sigParam = searchParams.get('sig') || '';
+  const { getToken } = useClerkBridge();
+
   const [passport, setPassport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [serialInput, setSerialInput] = useState('');
+  const [sealIntact, setSealIntact] = useState(true);
+  const [unboxingNotes, setUnboxingNotes] = useState('');
+  const [unboxingBusy, setUnboxingBusy] = useState(false);
+  const [unboxingResult, setUnboxingResult] = useState(null);
+  const [unboxingError, setUnboxingError] = useState('');
 
   async function loadPassport() {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchPassportByCode(code);
+      const data = await fetchPassportByCode(code, sigParam);
       setPassport(data);
     } catch (err) {
       setError(err?.message || 'Craft Passport could not be loaded.');
@@ -30,13 +42,42 @@ export default function PassportPage() {
   useEffect(() => {
     loadPassport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
+  }, [code, sigParam]);
+
+  async function handleUnboxingSubmit(e) {
+    e.preventDefault();
+    if (!serialInput.trim() || unboxingBusy) return;
+    setUnboxingBusy(true);
+    setUnboxingError('');
+    try {
+      const token = getToken ? await getToken().catch(() => null) : null;
+      const res = await verifyPassportUnboxing(
+        code,
+        {
+          serial_number: serialInput.trim(),
+          qr_sig: sigParam || undefined,
+          seal_intact: sealIntact,
+          buyer_notes: unboxingNotes.trim() || undefined
+        },
+        token
+      );
+      setUnboxingResult(res);
+      await loadPassport();
+    } catch (err) {
+      setUnboxingError(err?.message || 'Could not record unboxing verification.');
+    } finally {
+      setUnboxingBusy(false);
+    }
+  }
 
   if (loading) {
     return (
       <main id="main-content" className="cp-shell">
         <div className="cp-card" style={{ textAlign: 'center', padding: 48 }}>
           <div className="cp-kicker">CraftProof Trust Network</div>
+          <h1 style={{ fontFamily: 'var(--font-serif, Georgia, serif)', marginTop: 4 }}>
+            Verifying Craft Passport
+          </h1>
           <p style={{ margin: 0 }}>Loading Digital Craft Passport <strong>{code}</strong>…</p>
         </div>
       </main>
@@ -256,6 +297,106 @@ export default function PassportPage() {
           </div>
         </section>
       )}
+
+      {/* Physical Unboxing & Tamper-Seal Verification */}
+      <section className="cp-card" style={{ marginBottom: 18 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
+          <div>
+            <div className="cp-kicker">Delivered Box Check &bull; Anti-Counterfeit Tag</div>
+            <h2 style={{ margin: 0, fontSize: '1.15rem', fontFamily: 'var(--font-serif, Georgia, serif)' }}>
+              Physical Unboxing &amp; Tamper-Seal Verification
+            </h2>
+          </div>
+          {passport.unboxing_summary && (
+            <div style={{ fontSize: '0.8rem', color: '#374151' }}>
+              Verified checks: <strong>{passport.unboxing_summary.verified_count}</strong> &middot;{' '}
+              Flagged: <strong>{passport.unboxing_summary.flagged_count}</strong>
+            </div>
+          )}
+        </div>
+        <p style={{ fontSize: '0.85rem', color: '#4b5563', marginTop: 0 }}>
+          Enter the physical security tag serial printed on the CraftProof seal inside your parcel
+          (format <code>HL-TAG-…</code>) and confirm whether the tamper-evident seal arrived intact.
+        </p>
+
+        <form onSubmit={handleUnboxingSubmit} style={{ display: 'grid', gap: 12, maxWidth: 680 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+            <div style={{ flex: '1 1 240px' }}>
+              <label htmlFor="cp-unbox-serial" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: 4 }}>
+                Physical Tag Serial Number *
+              </label>
+              <input
+                id="cp-unbox-serial"
+                type="text"
+                className="up-input"
+                required
+                placeholder={passport.serial_number ? `e.g. ${passport.serial_number}` : 'e.g. HL-TAG-8A4C2F91B0'}
+                value={serialInput}
+                onChange={(e) => setSerialInput(e.target.value)}
+                style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #d1d5db' }}
+              />
+            </div>
+
+            <label htmlFor="cp-unbox-seal" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, paddingBottom: 8, fontSize: '0.85rem', fontWeight: 600 }}>
+              <input
+                id="cp-unbox-seal"
+                type="checkbox"
+                checked={sealIntact}
+                onChange={(e) => setSealIntact(e.target.checked)}
+              />
+              Tamper-evident seal arrived intact
+            </label>
+          </div>
+
+          <div>
+            <label htmlFor="cp-unbox-notes" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: 4 }}>
+              Unboxing Inspection Notes (optional)
+            </label>
+            <input
+              id="cp-unbox-notes"
+              type="text"
+              className="up-input"
+              placeholder="Note parcel condition, weave inspection observations, or seal discrepancy..."
+              value={unboxingNotes}
+              onChange={(e) => setUnboxingNotes(e.target.value)}
+              style={{ width: '100%', padding: '9px 12px', borderRadius: 8, border: '1px solid #d1d5db' }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+            <button type="submit" className="cp-btn cp-btn-primary" disabled={unboxingBusy}>
+              {unboxingBusy ? 'Verifying Tag…' : 'Verify Physical Craft Tag'}
+            </button>
+            {passport.qr_verification?.signature_checked && (
+              <span style={{ fontSize: '0.78rem', color: passport.qr_verification.signature_valid ? '#15803d' : '#b91c1c', fontWeight: 700 }}>
+                QR HMAC Signature: {passport.qr_verification.signature_valid ? 'Valid' : 'Invalid'}
+              </span>
+            )}
+          </div>
+        </form>
+
+        {unboxingError && (
+          <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 8, background: '#fef2f2', color: '#991b1b', fontSize: '0.84rem' }}>
+            {unboxingError}
+          </div>
+        )}
+
+        {unboxingResult && (
+          <div
+            style={{
+              marginTop: 12,
+              padding: '12px 14px',
+              borderRadius: 10,
+              background: unboxingResult.unboxing_status === 'VERIFIED_AUTHENTIC' ? '#ecfdf5' : '#fef2f2',
+              border: `1px solid ${unboxingResult.unboxing_status === 'VERIFIED_AUTHENTIC' ? '#a7f3d0' : '#fecaca'}`,
+              color: unboxingResult.unboxing_status === 'VERIFIED_AUTHENTIC' ? '#065f46' : '#991b1b',
+              fontSize: '0.86rem'
+            }}
+          >
+            <strong>Status: {formatStatus(unboxingResult.unboxing_status)}</strong> — {unboxingResult.message}
+          </div>
+        )}
+      </section>
 
       {/* Immutable Verification Audit Timeline */}
       <section className="cp-card" style={{ marginTop: 18 }}>

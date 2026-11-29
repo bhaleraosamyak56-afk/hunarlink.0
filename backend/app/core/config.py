@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # CraftProof HMAC-SHA256 QR signing secret (configure in prod; ephemeral fallback in dev)
     qr_signing_secret: SecretStr = Field(default=SecretStr(""))
 
+    # Automated DPDP retention purge scheduler (opt-in background loop)
+    retention_scheduler_enabled: bool = Field(default=False)
+    retention_purge_interval_hours: int = Field(default=24, ge=1, le=720)
+
     # Razorpay Standard Checkout (India / INR initial release)
     razorpay_mode: str = Field(default="test")
     razorpay_key_id: str = Field(default="")

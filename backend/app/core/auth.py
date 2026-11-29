@@ -255,6 +255,28 @@ def get_current_principal(
     return principal
 
 
+def get_optional_principal(
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+    verifier: ClerkTokenVerifier = Depends(get_token_verifier),
+    settings: Settings = Depends(get_settings),
+) -> AuthenticatedPrincipal | None:
+    """Return authenticated principal when provided (or test-overridden), else None."""
+    override = request.app.dependency_overrides.get(get_current_principal)
+    if override is not None:
+        return override()
+    if creds is None or creds.scheme.lower() != "bearer":
+        return None
+    return get_current_principal(
+        request=request,
+        creds=creds,
+        db=db,
+        verifier=verifier,
+        settings=settings,
+    )
+
+
 def require_platform_role(*required_roles: str) -> Callable:
     def _dep(
         principal: AuthenticatedPrincipal = Depends(get_current_principal),

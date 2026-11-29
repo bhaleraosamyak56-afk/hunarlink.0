@@ -177,7 +177,7 @@ def install_mysql_schema(mysql_url: str) -> None:
         c.execute(text("DELETE FROM alembic_version"))
         c.execute(
             text("INSERT INTO alembic_version (version_num) VALUES (:ver)"),
-            {"ver": "0009_widen_totp_secret_for_encryption"},
+            {"ver": "0010_add_craft_unboxing_verifications"},
         )
     inspector = inspect(engine)
     tables = inspector.get_table_names()

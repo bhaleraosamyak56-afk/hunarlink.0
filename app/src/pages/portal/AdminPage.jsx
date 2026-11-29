@@ -30,6 +30,7 @@ import {
 import { generateIdempotencyKey } from '../../services/razorpayCheckout.js';
 import AdminLoginPage from './AdminLoginPage.jsx';
 import AdminCraftProofTab from '../../components/craftproof/AdminCraftProofTab.jsx';
+import AdminTrustOpsTab from '../../components/craftproof/AdminTrustOpsTab.jsx';
 import {
   IconGrid,
   IconUsers,
@@ -61,6 +62,7 @@ const TABS = [
   { id: 'payments', label: 'Payments & Refunds', icon: <IconReceipt size={15} /> },
   { id: 'guardrails', label: 'ASIGS Guardrails', icon: <IconShield size={15} /> },
   { id: 'craftproof', label: 'CraftProof Claims', icon: <IconShield size={15} /> },
+  { id: 'trust', label: 'Escrow, Returns & BI', icon: <IconShield size={15} /> },
   { id: 'security', label: 'Security & 2FA', icon: <IconShield size={15} /> }
 ];
 
@@ -1580,6 +1582,10 @@ export default function AdminPage() {
 
         {tab === 'craftproof' && (
           <AdminCraftProofTab adminToken={adminToken} toast={toast} />
+        )}
+
+        {tab === 'trust' && (
+          <AdminTrustOpsTab adminToken={adminToken} toast={toast} />
         )}
 
         {tab === 'security' && (

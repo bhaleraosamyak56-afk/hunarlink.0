@@ -228,3 +228,29 @@ class DemandArtisanMatch(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+class CraftUnboxingVerification(Base):
+    __tablename__ = "craft_unboxing_verifications"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    passport_id: Mapped[str] = mapped_column(
+        UUIDChar(), ForeignKey("craft_passports.id"), nullable=False
+    )
+    retail_order_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("retail_orders.id"), nullable=True
+    )
+    verifier_user_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("users.id"), nullable=True
+    )
+    entered_serial: Mapped[str] = mapped_column(String(64), nullable=False)
+    qr_signature_valid: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    seal_intact: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    unboxing_status: Mapped[str] = mapped_column(
+        String(32), default="VERIFIED_AUTHENTIC", nullable=False
+    )
+    photo_scan_id: Mapped[str | None] = mapped_column(UUIDChar(), nullable=True)
+    buyer_notes: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    verified_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
