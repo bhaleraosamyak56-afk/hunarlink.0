@@ -63,6 +63,22 @@ on GitHub Pages). To enable real Google / Apple OAuth locally with Clerk:
 > at `/` will 404 on assets — use the dev server, or serve the repo's **parent**
 > directory so the `/hunarlink/` prefix resolves.
 
+### Cloudinary product image uploads
+
+Live Seller Studio product-photo uploads use a **backend-signed direct upload** to
+Cloudinary. The API secret remains server-side; the browser receives only a short-lived
+signature scoped to the authenticated artisan's generated product-image folder. Images
+are resized/re-encoded before upload and delivered through Cloudinary's automatic format
+and quality optimization. Private seller identity documents continue to use the existing
+ASIGS private-storage flow and are not sent to Cloudinary.
+
+To enable it, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
+`CLOUDINARY_API_SECRET` in `backend/.env` (copy `backend/.env.example`). **Never put the
+API secret in `app/.env.local` or a `VITE_*` variable.** The frontend must reach the
+FastAPI backend and `https://api.cloudinary.com`; if Cloudinary is not configured, the
+signing endpoint responds with a clear service-unavailable error. Static demo mode keeps
+its local preview behavior and does not persist uploaded files to Cloudinary.
+
 ---
 
 ## Build

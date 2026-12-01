@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     razorpay_currency: str = Field(default="INR")
     razorpay_timeout_seconds: int = Field(default=15, ge=2, le=60)
 
+    # Cloudinary public product-image delivery (API secret is backend-only)
+    cloudinary_cloud_name: str = Field(default="")
+    cloudinary_api_key: str = Field(default="")
+    cloudinary_api_secret: SecretStr = Field(default=SecretStr(""))
+
     # Private document storage & ASIGS file security
     private_storage_dir: str = Field(default="./var/private_uploads")
     max_upload_size_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)

@@ -29,6 +29,7 @@ from app.modules.auth.webhook_router import clerk_webhook_router
 from app.modules.craftproof.router import router as craftproof_router
 from app.modules.demand_bridge.router import router as demand_bridge_router
 from app.modules.guardrails.router import router as guardrails_router
+from app.modules.media.cloudinary import router as cloudinary_media_router
 from app.modules.payments.router import router as payments_router
 from app.modules.payments.webhook_router import webhook_router as razorpay_webhook_router
 from app.modules.storefront.router import router as storefront_router
@@ -210,6 +211,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(clerk_webhook_router, prefix=settings.api_v1_prefix)
     application.include_router(storefront_router, prefix=settings.api_v1_prefix)
     application.include_router(guardrails_router, prefix=settings.api_v1_prefix)
+    application.include_router(cloudinary_media_router, prefix=settings.api_v1_prefix)
     application.include_router(payments_router, prefix=settings.api_v1_prefix)
     application.include_router(razorpay_webhook_router, prefix=settings.api_v1_prefix)
     application.include_router(craftproof_router, prefix=settings.api_v1_prefix)

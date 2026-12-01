@@ -4,6 +4,7 @@ import '../../styles/portal.css';
 import PortalScope from '../../components/PortalScope.jsx';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useClerkBridge } from '../../data/clerkConfig.js';
+import { uploadCloudinaryProductImage } from '../../services/cloudinary.js';
 import {
   deleteSellerStudioListing,
   fetchSellerStudioListings,
@@ -204,6 +205,25 @@ const resolveImg = (src) => {
   return asset(String(src).replace(/^\/+/, ''));
 };
 
+async function optimizeProductPhoto(file) {
+  if (!file?.type || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Choose a JPG, PNG, or WebP image.');
+  }
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This browser could not prepare the image.');
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Image optimization failed.')), 'image/jpeg', 0.84);
+  });
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'craft-photo'}.jpg`, { type: 'image/jpeg' });
+}
+
 const load = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
@@ -305,6 +325,7 @@ export default function SellerPage() {
   const [newForm, setNewForm] = useState(BLANK_NEW);
   const [newImage, setNewImage] = useState('assets/products/pashmina_01.jpg');
   const [newPhotoName, setNewPhotoName] = useState('');
+  const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [prodQuery, setProdQuery] = useState('');
   const [orderFilter, setOrderFilter] = useState('all');
 
@@ -459,25 +480,33 @@ export default function SellerPage() {
     navigate('/auth?mode=login&role=artisan');
   }
 
-  /* handleProductImageUpload — downscale to 720px and keep it as a data URL so
-     localStorage does not blow up. */
-  function readPhoto(file, onDone) {
+  /* Compress before upload; live Seller Studio sends the optimized file to
+     Cloudinary, while static preview keeps a local-only data URL. */
+  async function readPhoto(file, onDone) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 720 / img.width);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        onDone(canvas.toDataURL('image/jpeg', 0.82));
-        toast('Product photograph ready!', 'success');
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    setPhotoUploadBusy(true);
+    try {
+      const optimized = await optimizeProductPhoto(file);
+      let imageUrl;
+      if (backendStatus.online) {
+        const token = clerk?.getToken ? await clerk.getToken() : null;
+        if (!token) throw new Error('Sign in again before uploading a product photo.');
+        imageUrl = await uploadCloudinaryProductImage(optimized, token);
+      } else {
+        imageUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Could not read the selected image.'));
+          reader.readAsDataURL(optimized);
+        });
+      }
+      onDone(imageUrl);
+      toast(backendStatus.online ? 'Product photo uploaded to Cloudinary.' : 'Product photo ready for preview.', 'success');
+    } catch (err) {
+      toast(err?.message || 'Could not upload the product photo.', 'error');
+    } finally {
+      setPhotoUploadBusy(false);
+    }
   }
 
   function pickPreset(path, label) {
@@ -614,6 +643,7 @@ export default function SellerPage() {
           stock_quantity: stock,
           min_order_qty: 1,
           seller_sku: `HL-EDIT-${Date.now().toString().slice(-5)}`,
+          image_url: editImage && !editImage.startsWith('data:') ? editImage : null,
           dimensions: dimensions || null,
           origin_district: seller?.district || 'Srinagar',
           purity_metric: purity || null,
@@ -1292,12 +1322,13 @@ export default function SellerPage() {
                     <div className="custom-photo-upload-row">
                       <label className="btn-outline" style={{ cursor: 'pointer' }}>Upload Product Image
                         <input
-                          type="file" id="np-photo-file" accept="image/*" style={{ display: 'none' }}
+                          type="file" id="np-photo-file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
                           ref={fileRef}
+                          disabled={photoUploadBusy}
                           onChange={(e) => {
                             const file = e.target.files && e.target.files[0];
-                            readPhoto(file, (dataUrl) => {
-                              setNewImage(dataUrl);
+                            void readPhoto(file, (imageUrl) => {
+                              setNewImage(imageUrl);
                               setNewPhotoName(file.name);
                             });
                             e.target.value = '';
@@ -1308,11 +1339,15 @@ export default function SellerPage() {
                         id="np-custom-preview"
                         className="upload-preview-thumb"
                         style={{ display: newPhotoName ? 'block' : 'none' }}
-                        src={newImage.startsWith('data:') ? newImage : undefined}
+                        src={newPhotoName ? resolveImg(newImage) : undefined}
                         alt="Uploaded craft preview"
                       />
-                      <span className="field-hint" id="np-photo-status">
-                        {newPhotoName ? `Uploaded custom craft photo: ${newPhotoName}` : 'Selected: Heritage craft gallery photo'}
+                      <span className="field-hint" id="np-photo-status" aria-live="polite">
+                        {photoUploadBusy
+                          ? 'Optimizing and uploading photo…'
+                          : newPhotoName
+                          ? `Uploaded custom craft photo: ${newPhotoName}`
+                          : 'Selected: Heritage craft gallery photo'}
                       </span>
                     </div>
                   </div>
@@ -1387,7 +1422,9 @@ export default function SellerPage() {
                     >
                       Clear Form
                     </button>
-                    <button type="submit" className="btn-forest">Publish Product Live on HunarLink →</button>
+                    <button type="submit" className="btn-forest" disabled={asigsBusy || photoUploadBusy}>
+                      {photoUploadBusy ? 'Uploading Photo…' : asigsBusy ? 'Submitting…' : 'Publish Product Live on HunarLink →'}
+                    </button>
                   </div>
                 </form>
               </div>
@@ -1890,11 +1927,12 @@ export default function SellerPage() {
                     <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" />
                     <label className="btn-outline" style={{ cursor: 'pointer' }}>Change Photo
                       <input
-                        type="file" id="edit-photo-file" accept="image/*" style={{ display: 'none' }}
+                        type="file" id="edit-photo-file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
                         ref={editFileRef}
+                        disabled={photoUploadBusy}
                         onChange={(e) => {
                           const file = e.target.files && e.target.files[0];
-                          readPhoto(file, (dataUrl) => setEditImage(dataUrl));
+                          void readPhoto(file, (imageUrl) => setEditImage(imageUrl));
                           e.target.value = '';
                         }}
                       />
@@ -1913,7 +1951,9 @@ export default function SellerPage() {
 
                 <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                   <button type="button" className="btn-outline" onClick={closeEdit}>Cancel</button>
-                  <button type="submit" className="btn-forest">Save Customized Details →</button>
+                  <button type="submit" className="btn-forest" disabled={asigsBusy || photoUploadBusy}>
+                    {photoUploadBusy ? 'Uploading Photo…' : asigsBusy ? 'Saving…' : 'Save Customized Details →'}
+                  </button>
                 </div>
               </form>
             )}

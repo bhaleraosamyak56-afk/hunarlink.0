@@ -4,8 +4,9 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ArtisanReviewItem(BaseModel):
@@ -176,6 +177,27 @@ class SellerStudioListingInput(BaseModel):
     purity_metric: str | None = Field(default=None, max_length=255)
     requested_gi_status: str | None = Field(default=None, max_length=40)
     requested_listing_status: str | None = Field(default=None, max_length=40)
+
+    @field_validator("image_url")
+    @classmethod
+    def validate_public_image_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if value.startswith("assets/") and ".." not in value.split("/"):
+            return value
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and parsed.hostname == "res.cloudinary.com"
+            and len(parsed.path.strip("/").split("/")) >= 4
+            and parsed.path.strip("/").split("/")[1:3] == ["image", "upload"]
+            and not parsed.username
+            and not parsed.password
+        ):
+            return value
+        raise ValueError("Image must be a HunarLink asset path or an HTTPS Cloudinary image URL.")
 
 
 class RetailOrderItemSummary(BaseModel):

@@ -2147,6 +2147,17 @@ def _resolve_or_stage_studio_product(
         description=(payload.description or payload.title).strip(),
         gi_status="PENDING_REVIEW",
         approval_status="APPROVED",
+        attributes_json={
+            key: value
+            for key, value in {
+                "guild": guild_key,
+                "image": payload.image_url,
+                "loom_hours": payload.loom_hours,
+                "dimensions": payload.dimensions,
+                "purity_metric": payload.purity_metric,
+            }.items()
+            if value is not None
+        },
         is_active=True,
         created_by_user_id=principal.user_id,
     )
@@ -2201,6 +2212,7 @@ def list_my_studio_listings(
             "seller_sku": l.seller_sku,
             "title": l.listing_title,
             "description": p.description or p.short_description or "",
+            "image_url": (p.attributes_json or {}).get("image") if isinstance(p.attributes_json, dict) else None,
             "guild": c.slug,
             "guild_label": c.name,
             "selling_price": str(l.selling_price),
@@ -2373,6 +2385,10 @@ def update_studio_listing(
         product.name = new_title
         product.short_description = new_desc[:450]
         product.description = new_desc
+        if payload.image_url is not None:
+            attributes = dict(product.attributes_json) if isinstance(product.attributes_json, dict) else {}
+            attributes["image"] = payload.image_url
+            product.attributes_json = attributes
 
     req_status = (payload.requested_listing_status or "").strip().upper()
     if req_status == "PAUSED" and listing.listing_status in {"ACTIVE", "PAUSED"}:
