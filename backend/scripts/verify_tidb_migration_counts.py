@@ -9,11 +9,16 @@ alter either database.
 """
 from __future__ import annotations
 
+import sys
 from getpass import getpass
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection, Engine, URL
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.core.config import Settings
 
