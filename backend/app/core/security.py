@@ -81,9 +81,24 @@ class CorrelationAndHeadersMiddleware(BaseHTTPMiddleware):
         if not self.allow_dev_iframe:
             response.headers["X-Frame-Options"] = "DENY"
         frame_ancestors = "'self'" if self.allow_dev_iframe else "'none'"
-        response.headers["Content-Security-Policy"] = (
-            f"default-src 'none'; frame-ancestors {frame_ancestors}; base-uri 'none'; form-action 'none'"
+        is_development_docs = (
+            not self.is_production and request.url.path in {"/docs", "/redoc"}
         )
+        if is_development_docs:
+            # FastAPI's interactive docs load Swagger/Redoc from jsDelivr and
+            # fetch the same-origin OpenAPI document. Keep the allowance scoped
+            # to the non-production documentation pages only.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data:; connect-src 'self'; "
+                f"frame-ancestors {frame_ancestors}; base-uri 'none'; form-action 'none'"
+            )
+        else:
+            response.headers["Content-Security-Policy"] = (
+                f"default-src 'none'; frame-ancestors {frame_ancestors}; base-uri 'none'; form-action 'none'"
+            )
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["X-Permitted-Cross-Domain-Policies"] = "none"

@@ -60,6 +60,19 @@ def test_security_headers_present_on_api_responses(app_and_client):
     assert "default-src 'none'" in (res.headers.get("Content-Security-Policy") or "")
 
 
+def test_nonproduction_api_docs_allow_swagger_assets_but_api_csp_stays_strict(app_and_client):
+    _, client = app_and_client
+    response = client.get("/docs")
+    csp = response.headers.get("Content-Security-Policy") or ""
+
+    assert response.status_code == 200
+    assert "https://cdn.jsdelivr.net" in csp
+    assert "connect-src 'self'" in csp
+    health_csp = client.get("/healthz").headers.get("Content-Security-Policy") or ""
+    assert "https://cdn.jsdelivr.net" not in health_csp
+    assert "default-src 'none'" in health_csp
+
+
 def test_admin_jwt_excludes_email_and_overview_redacts_password_hash(app_and_client, db_session):
     app, client = app_and_client
     env = seed_marketplace_entities(db_session)
