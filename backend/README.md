@@ -101,10 +101,13 @@ Cloud cluster, use the connection values from its **Connect → PyMySQL** panel 
 path; keep `MYSQL_SSL_VERIFY_CERT=true` and `MYSQL_SSL_VERIFY_IDENTITY=true`. The
 application will establish a CA- and hostname-verified TLS connection. Never put these
 credentials or certificates in frontend `VITE_*` variables or commit `backend/.env`.
+Development-mode schema bootstrap helpers run only against local MySQL or SQLite; they are
+skipped for remote MySQL-compatible endpoints such as TiDB Cloud to avoid implicit DDL on a
+shared cloud database. Apply schema changes deliberately before cutover.
 
 **Do not point the app at the new cluster until a backup, schema compatibility review,
 and data migration are complete.** This repository's MySQL installer contains triggers,
-stored procedures, and a FULLTEXT index in `hunarlink-database/sql/09_mysql_indexes_triggers_views_procedures.sql`; TiDB does not support triggers or stored procedures, and FULLTEXT support depends on the TiDB Cloud offering/region. These objects need an explicit replacement/omission plan before import. The existing Alembic baseline is not a turnkey MySQL-to-TiDB schema converter. Test migration on a separate TiDB database, validate row counts and application workflows, then perform the cutover. TiDB's compatibility catalog also marks MySQL 8.4 as experimental for the DM migration source path on supported versions; verify the target/version and chosen migration tool before relying on it.
+stored procedures, and a FULLTEXT index in `hunarlink-database/sql/09_mysql_indexes_triggers_views_procedures.sql`; TiDB does not support triggers or stored procedures, and FULLTEXT support depends on the TiDB Cloud offering/region. These objects need an explicit replacement/omission plan before import. The existing Alembic baseline is not a turnkey MySQL-to-TiDB schema converter. Test migration on a separate TiDB database, validate row counts and application workflows, then perform the cutover. The read-only `python scripts/verify_tidb_migration_counts.py` helper prompts for both databases' credentials (passwords are hidden) and compares exact row counts for every base table plus view counts; resolve any differences before cutover. TiDB's compatibility catalog also marks MySQL 8.4 as experimental for the DM migration source path on supported versions; verify the target/version and chosen migration tool before relying on it.
 
 ---
 

@@ -21,6 +21,20 @@ def mysql_tls_connect_args(settings: Settings) -> dict:
     }
 
 
+def _should_bootstrap_development_schema(settings: Settings, engine: Engine) -> bool:
+    """Allow automatic dev schema helpers only on local or in-memory databases.
+
+    A development-configured app may still point at a shared TiDB Cloud database.
+    Avoid running implicit ALTER/CREATE statements against any remote MySQL endpoint.
+    """
+    if settings.is_production:
+        return False
+    if engine.dialect.name == "sqlite":
+        return True
+    host = (engine.url.host or "").strip().lower()
+    return host in {"localhost", "127.0.0.1", "::1"}
+
+
 def create_db_engine(settings: Settings | None = None) -> Engine:
     cfg = settings or get_settings()
     url = cfg.database_url or cfg.build_mysql_url()
@@ -60,7 +74,7 @@ def get_engine() -> Engine:
     if _engine is None:
         settings = get_settings()
         _engine = create_db_engine(settings)
-        if not settings.is_production:
+        if _should_bootstrap_development_schema(settings, _engine):
             try:
                 from app.modules.auth.role_views import ensure_login_tracking_and_views
 
