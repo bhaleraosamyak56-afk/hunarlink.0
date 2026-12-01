@@ -9,6 +9,18 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings, get_settings
 
 
+def mysql_tls_connect_args(settings: Settings) -> dict:
+    """Return PyMySQL TLS verification options when a CA certificate is configured."""
+    ca_path = settings.mysql_ssl_ca.strip()
+    if not ca_path:
+        return {}
+    return {
+        "ssl_ca": ca_path,
+        "ssl_verify_cert": settings.mysql_ssl_verify_cert,
+        "ssl_verify_identity": settings.mysql_ssl_verify_identity,
+    }
+
+
 def create_db_engine(settings: Settings | None = None) -> Engine:
     cfg = settings or get_settings()
     url = cfg.database_url or cfg.build_mysql_url()
@@ -25,6 +37,9 @@ def create_db_engine(settings: Settings | None = None) -> Engine:
         engine_kwargs["max_overflow"] = cfg.db_max_overflow
         engine_kwargs["pool_recycle"] = cfg.db_pool_recycle_seconds
         engine_kwargs["pool_timeout"] = cfg.db_pool_timeout_seconds
+        ssl_connect_args = mysql_tls_connect_args(cfg)
+        if ssl_connect_args:
+            engine_kwargs["connect_args"] = ssl_connect_args
 
     engine = create_engine(url, **engine_kwargs)
     if engine.dialect.name == "sqlite":

@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     mysql_user: str = Field(default="hunarlink_app")
     mysql_password: SecretStr = Field(default=SecretStr(""))
     mysql_charset: str = Field(default="utf8mb4")
+    # Optional CA-verified TLS settings for TiDB Cloud / remote MySQL-compatible DBs.
+    mysql_ssl_ca: str = Field(default="")
+    mysql_ssl_verify_cert: bool = Field(default=True)
+    mysql_ssl_verify_identity: bool = Field(default=True)
     database_url: str = Field(default="")
     db_pool_size: int = Field(default=10, ge=1, le=100)
     db_max_overflow: int = Field(default=20, ge=0, le=200)

@@ -92,6 +92,20 @@ cd backend
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+### TiDB Cloud Connection (Local App, Remote Database)
+
+The SQLAlchemy URL already uses the MySQL wire protocol through PyMySQL. For a TiDB
+Cloud cluster, use the connection values from its **Connect → PyMySQL** panel in
+`backend/.env`: `MYSQL_HOST`, `MYSQL_PORT=4000`, `MYSQL_USER`, `MYSQL_PASSWORD`, and
+`MYSQL_DATABASE`. Download the cluster CA certificate and set `MYSQL_SSL_CA` to its local
+path; keep `MYSQL_SSL_VERIFY_CERT=true` and `MYSQL_SSL_VERIFY_IDENTITY=true`. The
+application will establish a CA- and hostname-verified TLS connection. Never put these
+credentials or certificates in frontend `VITE_*` variables or commit `backend/.env`.
+
+**Do not point the app at the new cluster until a backup, schema compatibility review,
+and data migration are complete.** This repository's MySQL installer contains triggers,
+stored procedures, and a FULLTEXT index in `hunarlink-database/sql/09_mysql_indexes_triggers_views_procedures.sql`; TiDB does not support triggers or stored procedures, and FULLTEXT support depends on the TiDB Cloud offering/region. These objects need an explicit replacement/omission plan before import. The existing Alembic baseline is not a turnkey MySQL-to-TiDB schema converter. Test migration on a separate TiDB database, validate row counts and application workflows, then perform the cutover. TiDB's compatibility catalog also marks MySQL 8.4 as experimental for the DM migration source path on supported versions; verify the target/version and chosen migration tool before relying on it.
+
 ---
 
 ## 3. Core API Surface (`/api/v1`)
