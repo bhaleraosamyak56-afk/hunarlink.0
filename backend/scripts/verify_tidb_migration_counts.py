@@ -1,10 +1,11 @@
 """Read-only exact row-count comparison for a local MySQL -> TiDB migration.
 
-Run from the backend virtual environment with:
+Run from the backend directory and active virtual environment:
     python scripts/verify_tidb_migration_counts.py
 
-Passwords are read through getpass and never placed on the command line or printed.
-The script only issues SELECT statements; it does not alter either database.
+Local MySQL connection details and password are read from backend/.env. TiDB
+password input is hidden. The script only issues SELECT statements and does not
+alter either database.
 """
 from __future__ import annotations
 
@@ -13,6 +14,8 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection, Engine, URL
+
+from app.core.config import Settings
 
 
 def _prompt(label: str, default: str | None = None) -> str:
@@ -79,16 +82,27 @@ def _view_count(connection: Connection, schema: str) -> int:
 
 def main() -> int:
     print("Read-only migration count check. No database data will be changed.\n")
-    source_host = _prompt("Local MySQL host", "127.0.0.1")
-    source_port = int(_prompt("Local MySQL port", "3306"))
-    source_user = _prompt("Local MySQL username", "root")
-    source_schema = _prompt("Local source schema", "hunarlink")
-    source_password = getpass("Local MySQL password (input hidden): ")
+    source = Settings()
+    if source.database_url.strip():
+        print("Set DATABASE_URL blank in backend/.env before running this checker.")
+        return 2
+    if source.mysql_host.strip().lower() not in {"localhost", "127.0.0.1", "::1"}:
+        print("backend/.env must point to local MySQL for the source comparison.")
+        return 2
+    if source.mysql_database.strip() != "hunarlink":
+        print("backend/.env MYSQL_DATABASE must be the local source schema 'hunarlink'.")
+        return 2
 
+    source_password = source.mysql_password.get_secret_value()
+    if not source_password:
+        source_password = getpass("Local MySQL password (input hidden): ")
+
+    print(
+        f"Local source: {source.mysql_host}:{source.mysql_port}/{source.mysql_database} "
+        "(settings read from backend/.env)."
+    )
     tidb_host = _prompt("TiDB Cloud public endpoint host")
-    tidb_port = int(_prompt("TiDB Cloud port", "4000"))
     tidb_user = _prompt("TiDB Cloud username")
-    tidb_schema = _prompt("TiDB target schema", "hunarlink")
     tidb_password = getpass("TiDB Cloud password (input hidden): ")
     default_ca = str(Path.home() / "Downloads" / "tidb-ca.pem")
     ca_path = _prompt("TiDB CA certificate path", default_ca)
@@ -97,14 +111,14 @@ def main() -> int:
         return 2
 
     source_engine = _mysql_engine(
-        host=source_host,
-        port=source_port,
-        user=source_user,
+        host=source.mysql_host,
+        port=source.mysql_port,
+        user=source.mysql_user,
         password=source_password,
     )
     tidb_engine = _mysql_engine(
         host=tidb_host,
-        port=tidb_port,
+        port=4000,
         user=tidb_user,
         password=tidb_password,
         ca_path=ca_path,
@@ -114,10 +128,10 @@ def main() -> int:
             source_transaction = source_connection.begin()
             tidb_transaction = tidb_connection.begin()
             try:
-                source_counts = _row_counts(source_connection, source_schema)
-                tidb_counts = _row_counts(tidb_connection, tidb_schema)
-                source_views = _view_count(source_connection, source_schema)
-                tidb_views = _view_count(tidb_connection, tidb_schema)
+                source_counts = _row_counts(source_connection, source.mysql_database)
+                tidb_counts = _row_counts(tidb_connection, "hunarlink")
+                source_views = _view_count(source_connection, source.mysql_database)
+                tidb_views = _view_count(tidb_connection, "hunarlink")
             finally:
                 source_transaction.rollback()
                 tidb_transaction.rollback()
