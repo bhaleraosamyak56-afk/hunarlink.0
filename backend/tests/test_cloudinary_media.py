@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
 
 import pytest
 from fastapi import FastAPI
@@ -26,7 +25,7 @@ def test_cloudinary_signature_uses_sorted_params_and_backend_secret() -> None:
         "folder=hunarlink/products/seller-1&overwrite=false&public_id=image-123&timestamp=1712345678"
         + secret
     )
-    expected = hmac.new(secret.encode(), expected_payload.encode(), hashlib.sha1).hexdigest()
+    expected = hashlib.sha1(expected_payload.encode()).hexdigest()
 
     assert cloudinary_signature(params, secret) == expected
     assert cloudinary_signature(dict(reversed(list(params.items()))), secret) == expected

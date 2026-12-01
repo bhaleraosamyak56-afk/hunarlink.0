@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
 import time
 import uuid
 from typing import Any
@@ -36,11 +35,9 @@ def cloudinary_signature(params: dict[str, Any], api_secret: str) -> str:
         for key, value in sorted(params.items())
         if value is not None and value != ""
     )
-    return hmac.new(
-        api_secret.encode("utf-8"),
-        f"{canonical}{api_secret}".encode("utf-8"),
-        hashlib.sha1,
-    ).hexdigest()
+    # Cloudinary's upload API uses SHA-1 over the canonical params plus the
+    # API secret (not HMAC-SHA1).
+    return hashlib.sha1(f"{canonical}{api_secret}".encode("utf-8")).hexdigest()
 
 
 @router.post("/signature", response_model=CloudinaryUploadSignature)
