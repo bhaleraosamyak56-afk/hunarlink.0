@@ -167,7 +167,7 @@ export default function ArtisansSection() {
                     alt={artisan.name}
                     width="420"
                     height="525"
-                  />
+                  loading="lazy" decoding="async" />
                 </picture>
                 <div className="artisan-portrait-tag">
                   <span className="artisan-since">

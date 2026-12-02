@@ -607,7 +607,7 @@ export default function ProfilePage() {
                     alt={greetingName}
                     width="74"
                     height="74"
-                  />
+                  loading="lazy" decoding="async" />
                 ) : (
                   displayInitials
                 )}
@@ -925,7 +925,7 @@ export default function ProfilePage() {
                             alt=""
                             width="48"
                             height="48"
-                          />
+                          loading="lazy" decoding="async" />
                         ) : (
                           displayInitials
                         )}
@@ -1720,7 +1720,7 @@ export default function ProfilePage() {
                           width="96"
                           height="112"
                           className="up-wish-thumb"
-                        />
+                        loading="lazy" decoding="async" />
                       </Link>
                       <div className="up-wish-body">
                         <span className="up-wish-guild">

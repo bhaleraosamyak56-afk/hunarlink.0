@@ -443,7 +443,7 @@ export default function WholesalePage() {
                   className={`wp-prod-option${p.id === selected.id ? ' selected' : ''}`}
                   onClick={() => setSelectedId(p.id)}
                 >
-                  <img src={asset(p.image)} alt={p.title} className="wp-prod-thumb" width="52" height="52" />
+                  <img src={asset(p.image)} alt={p.title} className="wp-prod-thumb" width="52" height="52" loading="lazy" decoding="async" />
                   <div className="wp-prod-meta">
                     <div className="wp-prod-title">{p.title}</div>
                     <div className="wp-prod-artisan">Artisan: {p.artisan} ({p.district})</div>
@@ -462,7 +462,7 @@ export default function WholesalePage() {
               <>
                 <div className="wp-target-badge">Direct Routing → Specified HunarLink Seller (Artisan)</div>
                 <div className="wp-target-header">
-                  <img src={asset(selected.image)} alt={selected.title} className="wp-target-img" width="68" height="68" />
+                  <img src={asset(selected.image)} alt={selected.title} className="wp-target-img" width="68" height="68" loading="lazy" decoding="async" />
                   <div>
                     <div className="wp-target-name">{selected.title}</div>
                     <div className="wp-target-artisan-row">

@@ -384,7 +384,7 @@ export default function ArtisanProfilePage() {
                     className="ap-avatar"
                     width="112"
                     height="112"
-                  />
+                  loading="eager" decoding="async" />
                 </picture>
                 <span className="ap-verified-dot" title="GI-Verified HunarLink Artisan">
                   <ShieldCheck size={14} />
@@ -778,7 +778,7 @@ export default function ArtisanProfilePage() {
                   className="ap-mini-avatar"
                   width="48"
                   height="48"
-                />
+                loading="lazy" decoding="async" />
                 <div>
                   <strong>{artisan.name}</strong>
                   <span className="ap-status-line">

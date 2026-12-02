@@ -284,6 +284,11 @@ export default function ProductGallery({ product, thumbs, wished, onToggleWish }
             className="pdp-hero-img"
             width="840"
             height="1120"
+            /* The PDP hero is the largest paint on the page, so it is eager
+               and high priority rather than left to the browser default. */
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
           />
         </picture>
 

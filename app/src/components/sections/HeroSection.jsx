@@ -174,7 +174,7 @@ export default function HeroSection() {
                   className="proof-thumb"
                   width="54"
                   height="34"
-                />
+                loading="eager" decoding="async" />
               </picture>
               <div>
                 <div className="proof-title">2,400+ Registered Artisans</div>

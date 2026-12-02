@@ -723,7 +723,7 @@ export default function AuthPage() {
               width="1774"
               height="887"
               alt=""
-            />
+            loading="lazy" decoding="async" />
           </picture>
         </div>
 
