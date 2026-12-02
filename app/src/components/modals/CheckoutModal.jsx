@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useClerkBridge } from '../../data/clerkConfig.js';
-import { formatINR } from '../../utils/legacy.js';
+import { asset, formatINR } from '../../utils/legacy.js';
 import {
   createMyAddress,
   createRetailOrder,
@@ -1117,7 +1117,11 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
 
   if (asPage) {
     return (
-      <main id="main-content" className="hl-checkout-page">
+      <main
+        id="main-content"
+        className="hl-checkout-page"
+        style={{ '--checkout-bg-image': `url("${asset('img/artisan-loom-light-1774.webp')}")` }}
+      >
         <section className="hl-checkout-page-card" aria-labelledby="checkout-page-title">
           <header className="hl-checkout-page-header">
             <div>

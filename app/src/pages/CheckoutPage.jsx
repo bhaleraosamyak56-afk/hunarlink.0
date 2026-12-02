@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import CheckoutModal from '../components/modals/CheckoutModal.jsx';
 import { useStore } from '../state/StoreContext.jsx';
+import { asset } from '../utils/legacy.js';
 import '../styles/checkout-page.css';
 
 export default function CheckoutPage() {
@@ -15,7 +16,11 @@ export default function CheckoutPage() {
 
   if (!cartItems.length) {
     return (
-      <main id="main-content" className="hl-checkout-page">
+      <main
+        id="main-content"
+        className="hl-checkout-page"
+        style={{ '--checkout-bg-image': `url("${asset('img/artisan-loom-light-1774.webp')}")` }}
+      >
         <section className="hl-checkout-page-card hl-checkout-empty" aria-labelledby="checkout-empty-title">
           <p className="hl-checkout-page-kicker">Your acquisition bag</p>
           <h1 id="checkout-empty-title">Nothing reserved yet</h1>
