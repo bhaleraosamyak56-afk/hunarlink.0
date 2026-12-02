@@ -673,8 +673,10 @@ RESET_TABLES = [
     "seller_documents",
     "seller_profiles",
     "products",
-    "user_role_assignments",
 ]
+# user_role_assignments is absent for the same reason as users: it carries the
+# ADMIN grant the console checks on sign-in. Clearing it locks you out of
+# /admin with "Administrator privileges have been revoked".
 # artisan_accounts is deliberately absent. It is the login row behind an
 # artisan, it hangs off users (which survive), and seed_real_artisans.py does
 # not recreate it -- so deleting it would leave every rebuilt artisan unable

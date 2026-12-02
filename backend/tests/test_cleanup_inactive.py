@@ -427,16 +427,18 @@ def test_passport_evidence_no_longer_blocks_when_purging(tmp_path):
     assert left == 0, "every retired product should be gone after a purge"
 
 
-def test_artisan_logins_are_never_reset():
-    """artisan_accounts is the login behind an artisan.
+def test_reset_never_removes_access():
+    """A reset must not take away the ability to sign in.
 
-    seed_real_artisans.py does not recreate it, so emptying it during a reset
-    would leave every rebuilt artisan unable to sign in.
+    artisan_accounts is the login behind an artisan and the seeder does not
+    recreate it. user_role_assignments carries the ADMIN grant, and the admin
+    console refuses sign-in with "privileges have been revoked" when the ADMIN
+    assignment is missing. users holds both accounts.
     """
     from scripts.cleanup_inactive_catalogue import RESET_TABLES
 
-    assert "artisan_accounts" not in RESET_TABLES
-    assert "users" not in RESET_TABLES
+    for table in ("artisan_accounts", "user_role_assignments", "users"):
+        assert table not in RESET_TABLES, f"--reset must never empty {table}"
 
 
 def test_reset_empties_the_catalogue_and_can_be_re_seeded(tmp_path):
