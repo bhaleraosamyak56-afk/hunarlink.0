@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SUPPORT_EMAIL, supportMailto } from '../utils/contact.js';
 import { useStore } from '../state/StoreContext.jsx';
 import {
   IconBadgeCheck,
@@ -119,15 +120,27 @@ export default function Footer() {
               </span>
             </div>
             <div className="footer-contact-block">
-              <a className="footer-contact-link" href="mailto:support@hunarlink.in">
-                support@hunarlink.in
-              </a>
+              {supportMailto ? (
+                <a className="footer-contact-link" href={supportMailto}>
+                  {SUPPORT_EMAIL}
+                </a>
+              ) : (
+                /* No verified mailbox yet: show the address for reference but do
+                   not offer a mailto: that would bounce. */
+                <span className="footer-contact-link" title="Mailbox pending activation">
+                  {SUPPORT_EMAIL}
+                </span>
+              )}
               <span className="footer-contact-sep" aria-hidden="true">
                 &middot;
               </span>
-              <a className="footer-contact-link" href="mailto:privacy@hunarlink.in">
-                privacy@hunarlink.in
-              </a>
+              <button
+                type="button"
+                className="footer-contact-link"
+                onClick={() => navigate('/contact')}
+              >
+                Contact &amp; Support
+              </button>
             </div>
           </div>
 
@@ -250,6 +263,15 @@ export default function Footer() {
                   onClick={() => navigate('/terms')}
                 >
                   Terms of Service
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="footer-link-btn"
+                  onClick={() => navigate('/contact')}
+                >
+                  Contact &amp; Support
                 </button>
               </li>
             </ul>

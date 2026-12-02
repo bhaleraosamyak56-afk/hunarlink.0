@@ -1,7 +1,7 @@
 """Buyer-Trust Services: Payout Escrow, Returns/Disputes, B2B Gifting Quotes & BI Ops."""
 from __future__ import annotations
 
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 import sys
@@ -59,6 +59,21 @@ OPEN_RETURN_STATUSES = {
     "INSPECTED",
     "REFUND_INITIATED",
 }
+
+# Returns, Cancellations & Refunds Policy, clause 2: collectors may raise a
+# return within 7 calendar days of delivery. This constant is the single place
+# that number lives; the policy page wording is derived from the same rule, so
+# changing it here without changing the page would make the published promise
+# untrue.
+RETURN_WINDOW_DAYS = 7
+
+# There is deliberately no "must be delivered" gate. Nothing in this codebase
+# ever writes a DELIVERED fulfilment status (the only assignments are
+# PENDING_PAYMENT and CONFIRMED, both in payments/service.py), so demanding one
+# before accepting a return would make returns impossible on every real order.
+# The window is therefore enforced only when `_delivery_evidence_at` can point
+# at genuine post-delivery evidence, and skipped when it cannot -- too generous
+# to the buyer is recoverable; wrongly refusing their claim is not.
 
 VALID_RETURN_TRANSITIONS: dict[str, set[str]] = {
     "REQUESTED": {"APPROVED", "REJECTED", "CANCELLED"},
@@ -341,6 +356,50 @@ def _serialize_return_request(db: Session, req: ReturnRequest) -> dict[str, Any]
     }
 
 
+def _delivery_evidence_at(db: Session, *, order: RetailOrder) -> datetime | None:
+    """When did this order demonstrably reach the buyer, if that is knowable?
+
+    Returns None when there is no trustworthy delivery signal, and callers must
+    read that as "do not enforce the window" rather than "delivered now". The
+    distinction matters: this marketplace has no carrier integration, so most
+    orders have no delivery event at all, and guessing one would close the
+    window on orders that are still being woven.
+
+    There is no `retail_orders.delivered_at` and no shipment model. The SQL
+    schema sketch carries a `shipments` table with `delivered_at`, but no
+    migration ever created it, so a migrated database does not have one and
+    nothing writes to it. That leaves two real signals:
+
+    1. A CraftProof unboxing scan against this order. Unboxing is post-delivery
+       by definition -- the parcel is physically in the buyer's hands -- and it
+       is the one buyer-driven event already migrated (0010).
+    2. A `DELIVERED` fulfilment status on the order or one of its seller
+       fulfilment groups. Nothing in this codebase writes that value today, but
+       an admin panel or importer may, and if so it is better evidence than
+       nothing. Such a row carries no per-status timestamp, so `confirmed_at`
+       is used as the bound, which still under-states how recent the delivery
+       was and therefore errs toward the buyer.
+    """
+    unboxed_at = db.scalar(
+        select(func.max(CraftUnboxingVerification.verified_at)).where(
+            CraftUnboxingVerification.retail_order_id == order.id
+        )
+    )
+    if unboxed_at is not None:
+        return _as_utc(unboxed_at)
+
+    delivered_group = db.scalar(
+        select(SellerFulfilmentGroup.id).where(
+            SellerFulfilmentGroup.retail_order_id == order.id,
+            SellerFulfilmentGroup.fulfilment_status == "DELIVERED",
+        )
+    )
+    if order.fulfilment_status == "DELIVERED" or delivered_group is not None:
+        return _as_utc(order.confirmed_at or order.created_at)
+
+    return None
+
+
 def create_return_request(
     db: Session,
     *,
@@ -361,6 +420,25 @@ def create_return_request(
             status_code=status.HTTP_409_CONFLICT,
             detail="Cancelled orders cannot be returned.",
         )
+
+    # Policy clause 2: 7 calendar days from delivery. Admins are exempt because
+    # they adjudicate claims that arrive late through support channels.
+    if not principal.is_active_admin:
+        delivered_at = _delivery_evidence_at(db, order=order)
+        if delivered_at is not None:
+            # Both sides go through the module's existing `_as_utc`, so the
+            # comparison is aware-vs-aware and cannot raise on a naive
+            # `utcnow()` against an aware DB timestamp.
+            deadline = delivered_at + timedelta(days=RETURN_WINDOW_DAYS)
+            if _as_utc(utcnow()) > deadline:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"The {RETURN_WINDOW_DAYS}-day return window for this order "
+                        f"closed on {deadline.date().isoformat()}. Please contact "
+                        "support if you believe this needs review."
+                    ),
+                )
 
     existing_open = db.scalar(
         select(ReturnRequest.id).where(

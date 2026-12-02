@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { IconCheck, IconShield } from '../components/LineIcons.jsx';
+import { PRIVACY_EMAIL, SUPPORT_EMAIL } from '../utils/contact.js';
 import './LegalPoliciesPage.inline.css';
 
 const POLICIES = {
@@ -25,7 +26,7 @@ const POLICIES = {
       },
       {
         heading: '4. Governing Law & Grievance Redressal',
-        body: 'Disputes are governed by the laws of India with jurisdiction in Srinagar, Jammu & Kashmir. Statutory notices and Data Principal requests may be addressed to privacy@hunarlink.in (acknowledgment within 24 hours, resolution within 7 business days).'
+        body: `Disputes are governed by the laws of India with jurisdiction in Srinagar, Jammu & Kashmir. Statutory notices and Data Principal requests may be addressed to ${PRIVACY_EMAIL} (acknowledgment within 24 hours, resolution within 7 business days).`
       }
     ]
   },
@@ -116,6 +117,9 @@ export default function LegalPoliciesPage({ kind = 'terms' }) {
         </Link>
         <Link to="/privacy" className="btn-orange-outline pages-legalpoliciespage-static-008" >
           Privacy &amp; DPDP Promise
+        </Link>
+        <Link to="/contact" className="btn-orange-outline pages-legalpoliciespage-static-008" >
+          Contact &amp; Support
         </Link>
       </div>
 

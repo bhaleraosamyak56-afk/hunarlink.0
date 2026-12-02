@@ -80,7 +80,32 @@ export default function OrdersPage() {
       return;
     }
     if (!canAttemptBackend() || !getToken) {
-      toast('Live FastAPI backend required to persist return requests in escrow.', 'info');
+      /* This build runs without the FastAPI backend (see resolveApiBase in
+         services/apiClient.js), so the request cannot be persisted. Saying only
+         that is a dead end for the person looking at it, because the policy page
+         promises a 7-day window and their clock is running. Record the claim
+         locally so it is not lost, and hand them the channel that does reach a
+         human. */
+      setMyReturns((prev) => [
+        {
+          return_id: `LOCAL-${Date.now().toString(36).toUpperCase()}`,
+          return_number: `LOCAL-${Date.now().toString(36).toUpperCase()}`,
+          return_status: 'NOT_SUBMITTED',
+          reason_code: returnReasonCode,
+          reason_details: returnDetails.trim(),
+          order_number: order.orderNumber || order.id,
+          requested_refund_amount: null,
+          currency_code: 'INR',
+          created_at: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+      setReturnOpenOrderId('');
+      setReturnDetails('');
+      toast(
+        'Saved on this device only — no server is connected in this preview. Use Contact & Support to send it, quoting your order number.',
+        'info'
+      );
       return;
     }
     setReturnBusy(true);
