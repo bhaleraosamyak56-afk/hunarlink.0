@@ -94,10 +94,9 @@
          at build time, so this holds at /, /hunarlink/ and /hunarlink/react/. -->
     <script>
       (function () {
-        var base = '%BASE_URL%';
-        var path = location.pathname.replace(/index\.html$/, '');
-        if (path !== base && path !== base + '/' && path !== '') return;
-        var prefix = base.replace(/\/$/, '');
+        var prefix = '%BASE_URL%'.replace(/\/$/, '');
+        var path = location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
+        if (path !== prefix) return;
         var link = document.createElement('link');
         link.rel = 'preload';
         link.as = 'image';
