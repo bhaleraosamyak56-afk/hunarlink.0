@@ -1,0 +1,168 @@
+/* ==========================================================================
+   Layout cost on long grids
+   --------------------------------------------------------------------------
+   The storefront mounts all 96 product cards at once, which puts ~4,200
+   elements in the document and made Style & Layout the single largest block
+   on the main thread (2.95 s in the audit). `content-visibility: auto` tells
+   the browser it may skip layout and paint for a card that is off screen, and
+   `contain-intrinsic-size` gives it a placeholder size so the scrollbar does
+   not jump while that happens. Cards become fully laid out as they approach
+   the viewport.
+
+   This is a painting hint, not a load hint — `loading="lazy"` on the image
+   already handles the network. The two together are what make a 96-card grid
+   behave like a paginated one without changing any behaviour.
+   ========================================================================== */
+.product-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 396px;
+}
+
+/* The artisan and guild strips are long too, but their slides are absolutely
+   positioned inside a fixed-height track, so containment must not be applied
+   there — it would collapse the track. Only the card grid qualifies. */
+
+@supports not (content-visibility: auto) {
+  .product-card {
+    contain-intrinsic-size: unset;
+  }
+}
+
+/* The compare pill grew by 21px of padding in the target-size fix above. The
+   card image box is taller than the pill's old footprint, so nothing clips —
+   but the pill now sits flush to the bottom edge and needs to stay inside it. */
+.product-img-wrap {
+  padding-bottom: 0;
+}
+
+/* <picture> replaced <img> in several places. It is an inline element that
+   wraps the image, so without this the wrapper adds a baseline gap and the
+   image no longer fills its flex/grid parent the way it did before. */
+picture {
+  display: contents;
+}
+
+/* The compare input measured 17x17 after the padding fix — padding the label
+   grew the clickable area but Lighthouse measures the input node itself. 24px
+   is the WCAG 2.2 minimum for a target. The label keeps its visual size; only
+   the checkbox grows, and it is aligned to stay inside the pill. */
+.product-compare-bar input {
+  width: 24px;
+  height: 24px;
+}
+
+/* The pill sits 8px off the card's bottom-left. On a 4:3 image at 311px wide
+   that leaves room, but the taller checkbox needs the pill to grow with it. */
+.product-compare-bar {
+  padding: 5px 10px 5px 6px;
+  min-height: 34px;
+}
+
+/* ==========================================================================
+   Technique sub-filter
+   --------------------------------------------------------------------------
+   Sits under the guild pills and appears only inside a guild that has
+   techniques. Deliberately quieter than the guild row above it — it refines
+   that choice rather than competing with it — but the same 44px touch height
+   and the same focus ring, because it is a real control.
+   ========================================================================== */
+.technique-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 18px;
+}
+
+.technique-row-label {
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--forest-700);
+  margin-right: 4px;
+}
+
+.technique-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid #E2DCD0;
+  background: #FBF9F4;
+  color: #2C4A3C;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.technique-pill:hover {
+  border-color: var(--forest-700);
+  background: #F1EEE4;
+}
+
+.technique-pill.active {
+  background: var(--forest-900);
+  border-color: var(--forest-900);
+  color: #F7F5EE;
+}
+
+.technique-pill:focus-visible {
+  outline: 2px solid var(--btn-orange);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .technique-pill {
+    transition: none;
+  }
+}
+
+/* Compact directory link below the featured artisan carousel. */
+.artisan-directory-cta-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.artisan-show-more {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-mid);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--heading-color);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.artisan-show-more:hover {
+  border-color: var(--btn-orange);
+  background: #fff;
+  color: var(--btn-orange-dark);
+}
+
+.artisan-show-more:focus-visible {
+  outline: 2px solid var(--btn-orange);
+  outline-offset: 3px;
+}
+
+@media (max-width: 680px) {
+  .artisan-directory-cta-row {
+    justify-content: center;
+    margin-top: 12px;
+  }
+}
+

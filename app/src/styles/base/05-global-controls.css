@@ -1,0 +1,477 @@
+/* ==========================================================================
+   Global Saffron Orange Buttons, Terracotta Headings & Portrait Framing
+   ========================================================================== */
+h1, h2, h3, h4,
+.brand-title,
+.hero-title,
+.section-title,
+.verify-step-title,
+.verify-detail-heading,
+.product-title,
+.drawer-title,
+.footer-col-title,
+.auth-welcome-title,
+.auth-guarantee-heading {
+  color: var(--heading-color);
+}
+
+.hero-title em {
+  color: var(--btn-orange);
+}
+
+.section-kicker,
+.hero-overline,
+.verify-detail-kicker {
+  color: var(--heading-accent);
+}
+
+.b2b-title,
+.verify-quick-title,
+.auth-headline,
+.auth-headline-accent,
+.guild-card-title,
+.bento-name {
+  color: var(--heading-on-dark);
+}
+
+/* The footer used to be in the group above, which painted its headings
+   --heading-on-dark (#FFB46B) on a cream background: measured contrast 1.48:1,
+   far below the 4.5:1 minimum. That token is correct on the dark green cards
+   in the same group and wrong here — the footer is a light surface. These two
+   rules put the footer headings back to dark ink (8.17:1). */
+.site-footer .brand-title,
+.site-footer .footer-col-title {
+  color: var(--forest-950);
+}
+
+/* Portrait-friendly framing so character faces stay centered nicely */
+.product-img-wrap img,
+.guild-bento-card img,
+.bento-card img {
+  object-position: center 20%;
+}
+
+/* Saffron Orange Buttons */
+.btn-primary-forest,
+.btn-login,
+.btn-acquire,
+.btn-gold,
+.auth-submit-btn,
+.verify-quick-btn,
+.verify-nav-btn.primary,
+.verify-pill-badge.active,
+.cat-pill-btn.active,
+.badge-counter,
+.badge-counter.gold {
+  background-color: var(--btn-orange);
+  border-color: var(--btn-orange);
+  color: #FFFFFF;
+}
+
+.btn-primary-forest:hover,
+.btn-login:hover,
+.btn-acquire:hover,
+.btn-gold:hover,
+.auth-submit-btn:hover,
+.verify-quick-btn:hover,
+.verify-nav-btn.primary:hover:not(:disabled),
+.cat-pill-btn:hover:not(.active) {
+  background-color: var(--btn-orange-hover);
+  border-color: var(--btn-orange-hover);
+  color: #FFFFFF;
+}
+
+.btn-outline-ivory,
+.verify-nav-btn {
+  border-color: var(--btn-orange-border);
+  color: var(--heading-color);
+}
+
+.btn-outline-ivory:hover,
+.verify-nav-btn:hover:not(:disabled) {
+  background-color: var(--btn-orange);
+  border-color: var(--btn-orange);
+  color: #FFFFFF;
+}
+
+.snav-item.active {
+  color: var(--heading-color);
+}
+
+.snav-item.active::after,
+.verify-meter-fill,
+.verify-meter-fill.gold {
+  background-color: var(--btn-orange);
+}
+
+.verify-step-card.highlighted {
+  border-color: var(--btn-orange);
+}
+
+.verify-step-card.highlighted .verify-step-num,
+.verify-step-card.highlighted .verify-step-tag {
+  color: var(--heading-color);
+}
+
+.verify-step-card.highlighted .verify-step-tag {
+  background-color: var(--btn-orange-soft);
+}
+
+.verify-sample-chip:hover {
+  background-color: var(--btn-orange);
+  border-color: var(--btn-orange);
+  color: #FFFFFF;
+}
+
+.brand-emblem,
+.profile-avatar-btn {
+  background-color: var(--btn-orange);
+  color: #FFFFFF;
+  border-color: #FFBE86;
+}
+
+/* ==========================================================================
+   Mobile Header — compact icon-only actions
+   --------------------------------------------------------------------------
+   At <=420px the full header controls (wishlist, cart, two named buttons and
+   the Artisan Studio pill) would need ~380px of width, which overflowed the
+   row and squeezed the brand. On phones we keep the controls icon-only and
+   pull the two long CTAs into a full-width row below the search bar, so the
+   header reads as: brand | icons  /  search  /  actions.
+   Accessible names are preserved via aria-label, which the JS never touches.
+   ========================================================================== */
+@media (max-width: 640px) {
+  .site-header .header-inner {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  /* brand keeps its natural size, icons hug the right edge */
+  .site-header .brand-logo {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .site-header .header-controls {
+    flex: 0 0 auto;
+    gap: 7px;
+  }
+
+  /* the search field becomes its own full-width row */
+  .site-header .header-search-wrap {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  /* the single LOGIN control keeps its label at every width — it is the only
+     way in, so it never collapses to a bare icon */
+  .site-header .btn-login {
+    padding: 8px 13px;
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
+    justify-content: center;
+  }
+}
+
+/* Allow the secondary nav to scroll horizontally with a hint of the next item
+   instead of clipping the last tab flush against the edge. */
+@media (max-width: 760px) {
+  .section-nav-inner {
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+}
+
+/* Comfortable tap targets on touch devices */
+@media (hover: none) and (pointer: coarse) {
+  .verify-sample-chip,
+  .btn-reset-filters,
+  .footer-link-btn {
+    min-height: 32px;
+  }
+
+  .product-title-btn {
+    padding-block: 4px;
+  }
+}
+
+/* ==========================================================================
+   DESIGN PASS — "WARM CRAFT" BUTTON SYSTEM
+   --------------------------------------------------------------------------
+   Replaces the flat safety-orange (#E05A17) with a deeper, warmer clay and
+   gives every button a real elevation set + a gradient sheen that fades in on
+   hover. Labels, casing and letter-spacing are deliberately NOT touched — only
+   the *material* of the button changes.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Mechanics — a stacked layer for the sheen, one transition curve
+   -------------------------------------------------------------------------- */
+
+.btn-primary-forest,
+.btn-login,
+.btn-acquire,
+.btn-gold,
+.btn-card-buy,
+.btn-card-cart,
+.btn-subscribe,
+.btn-white-solid,
+.btn-outline-ivory,
+.btn-outline-dark,
+.auth-submit-btn,
+.verify-quick-btn,
+.verify-nav-btn,
+.cat-pill-btn {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    background-color 0.26s var(--btn-ease),
+    border-color 0.26s var(--btn-ease),
+    color 0.2s var(--btn-ease),
+    box-shadow 0.3s var(--btn-ease),
+    transform 0.22s var(--btn-ease);
+}
+
+.btn-primary-forest::after,
+.btn-login::after,
+.btn-acquire::after,
+.btn-gold::after,
+.btn-card-buy::after,
+.btn-subscribe::after,
+.auth-submit-btn::after,
+.verify-quick-btn::after,
+.verify-nav-btn.primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--btn-sheen);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.34s var(--btn-ease);
+}
+
+.btn-primary-forest:hover::after,
+.btn-login:hover::after,
+.btn-acquire:hover::after,
+.btn-gold:hover::after,
+.btn-card-buy:hover::after,
+.btn-subscribe:hover::after,
+.auth-submit-btn:hover::after,
+.verify-quick-btn:hover::after,
+.verify-nav-btn.primary:hover:not(:disabled)::after {
+  opacity: 1;
+}
+
+/* --------------------------------------------------------------------------
+   2. Filled buttons — clay, layered shadow, gradient sheen on hover
+   -------------------------------------------------------------------------- */
+
+.btn-primary-forest,
+.btn-login,
+.btn-acquire,
+.btn-gold,
+.btn-card-buy,
+.btn-subscribe,
+.auth-submit-btn,
+.verify-quick-btn {
+  background-color: var(--btn-ink);
+  background-image: none;
+  color: #FFFFFF;
+  border-color: var(--btn-ink);
+  box-shadow: var(--btn-lift);
+}
+
+.btn-primary-forest:hover,
+.btn-login:hover,
+.btn-acquire:hover,
+.btn-gold:hover,
+.btn-card-buy:hover,
+.btn-subscribe:hover,
+.auth-submit-btn:hover,
+.verify-quick-btn:hover {
+  background-color: var(--btn-ink-hover);
+  border-color: var(--btn-ink-deep);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: var(--btn-lift-hover);
+}
+
+.btn-primary-forest:active,
+.btn-login:active,
+.btn-acquire:active,
+.btn-gold:active,
+.btn-card-buy:active,
+.btn-subscribe:active,
+.auth-submit-btn:active,
+.verify-quick-btn:active {
+  transform: translateY(0);
+  box-shadow: var(--btn-press);
+  background-color: var(--btn-ink-deep);
+}
+
+/* fill colour is now dark enough that these read better in white */
+.btn-card-buy,
+.btn-gold {
+  color: #FFFFFF;
+}
+
+/* --------------------------------------------------------------------------
+   3. Outlined buttons — hairline in the warm family, warm tint on hover
+   -------------------------------------------------------------------------- */
+
+.btn-outline-ivory,
+.btn-card-cart,
+.verify-nav-btn,
+.cat-pill-btn:not(.active) {
+  background-color: #FFFFFF;
+  background-image: none;
+  color: #8A3A15;
+  border: 1px solid var(--btn-ink-border);
+  box-shadow: 0 1px 2px rgba(28, 16, 11, 0.04);
+}
+
+.btn-outline-ivory:hover,
+.btn-card-cart:hover,
+.verify-nav-btn:hover:not(:disabled) {
+  background-color: var(--btn-ink-soft);
+  border-color: var(--btn-ink);
+  color: #7A3211;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px -2px rgba(180, 71, 31, 0.18);
+}
+
+.btn-outline-ivory:active,
+.btn-card-cart:active,
+.verify-nav-btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: inset 0 1px 3px rgba(28, 16, 11, 0.1);
+}
+
+/* active pill / primary nav button stay filled */
+.verify-nav-btn.primary,
+.cat-pill-btn.active {
+  background-color: var(--btn-ink);
+  border-color: var(--btn-ink);
+  color: #FFFFFF;
+  box-shadow: var(--btn-lift);
+}
+
+.verify-nav-btn.primary:hover:not(:disabled),
+.cat-pill-btn.active:hover {
+  background-color: var(--btn-ink-hover);
+  box-shadow: var(--btn-lift-hover);
+}
+
+.cat-pill-btn:hover:not(.active) {
+  background-color: var(--btn-ink-soft);
+  border-color: var(--btn-ink);
+  color: #7A3211;
+}
+
+/* --------------------------------------------------------------------------
+   4. On-dark surfaces — the white B2B button and the glassy ghost button
+   -------------------------------------------------------------------------- */
+
+.btn-white-solid {
+  background-color: #FFFFFF;
+  color: var(--btn-ink-deep);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.08),
+    0 6px 16px -6px rgba(0, 0, 0, 0.35);
+}
+
+.btn-white-solid:hover {
+  background-color: #FFF6F1;
+  color: var(--btn-ink-deep);
+  transform: translateY(-1px);
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.1),
+    0 10px 22px -8px rgba(0, 0, 0, 0.42);
+}
+
+.btn-outline-dark {
+  background-color: rgba(255, 255, 255, 0.10);
+  background-image: none;
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: none;
+}
+
+.btn-outline-dark:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.44);
+  color: #FFFFFF;
+}
+
+/* --------------------------------------------------------------------------
+   5. Focus — one consistent, visible ring everywhere
+   -------------------------------------------------------------------------- */
+
+.btn-primary-forest:focus-visible,
+.btn-login:focus-visible,
+.btn-acquire:focus-visible,
+.btn-gold:focus-visible,
+.btn-card-buy:focus-visible,
+.btn-card-cart:focus-visible,
+.btn-subscribe:focus-visible,
+.btn-white-solid:focus-visible,
+.btn-outline-ivory:focus-visible,
+.btn-outline-dark:focus-visible,
+.auth-submit-btn:focus-visible,
+.verify-quick-btn:focus-visible,
+.verify-nav-btn:focus-visible,
+.cat-pill-btn:focus-visible {
+  outline: 2px solid var(--btn-ink);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   6. Respect reduced-motion
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary-forest,
+  .btn-login,
+  .btn-acquire,
+  .btn-gold,
+  .btn-card-buy,
+  .btn-card-cart,
+  .btn-subscribe,
+  .btn-white-solid,
+  .auth-submit-btn,
+  .verify-quick-btn,
+  .verify-nav-btn,
+  .cat-pill-btn,
+  .btn-outline-ivory,
+  .btn-outline-dark,
+  .btn-primary-forest::after,
+  .btn-login::after,
+  .btn-acquire::after,
+  .btn-gold::after,
+  .btn-card-buy::after,
+  .btn-subscribe::after,
+  .auth-submit-btn::after,
+  .verify-quick-btn::after {
+    transition-duration: 0.01ms;
+  }
+
+  .btn-primary-forest:hover,
+  .btn-login:hover,
+  .btn-acquire:hover,
+  .btn-gold:hover,
+  .btn-card-buy:hover,
+  .btn-card-cart:hover,
+  .btn-subscribe:hover,
+  .btn-white-solid:hover,
+  .auth-submit-btn:hover,
+  .verify-quick-btn:hover,
+  .btn-outline-ivory:hover {
+    transform: none;
+  }
+}
+

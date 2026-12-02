@@ -1,0 +1,151 @@
+/* ==========================================================================
+   Not-found page
+   --------------------------------------------------------------------------
+   Replaces a bare "NotFound under construction" string. Sits inside the normal
+   storefront chrome, so it only styles the body.
+   ========================================================================== */
+.nf-shell {
+  padding: clamp(56px, 9vw, 104px) 0;
+  display: grid;
+  place-items: center;
+}
+
+.nf-card {
+  max-width: 620px;
+  text-align: center;
+  background: #FFFFFF;
+  border: 1px solid var(--border-mid);
+  border-radius: 16px;
+  padding: clamp(28px, 5vw, 48px);
+  box-shadow: 0 18px 48px rgba(17, 42, 32, 0.07);
+}
+
+.nf-mark {
+  width: auto;
+  height: 60px;
+  margin-bottom: 18px;
+}
+
+.nf-code {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--forest-700);
+  margin: 0 0 10px;
+}
+
+.nf-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 4vw, 2.15rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--heading-color);
+  margin: 0 0 14px;
+}
+
+.nf-lede {
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: #4E5C54;
+  margin: 0 auto 26px;
+  max-width: 46ch;
+}
+
+.nf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 30px;
+}
+
+.nf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 12px 22px;
+  border-radius: 8px;
+  border: 1px solid var(--forest-900);
+  background: transparent;
+  color: var(--forest-900);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.nf-btn:hover {
+  background: var(--forest-900);
+  color: #F7F5EE;
+}
+
+.nf-btn--primary {
+  background: var(--forest-900);
+  color: #F7F5EE;
+}
+
+.nf-btn--primary:hover {
+  background: var(--forest-700);
+}
+
+.nf-suggest {
+  border-top: 1px solid var(--border-mid);
+  padding-top: 22px;
+}
+
+.nf-suggest-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--forest-700);
+  margin: 0 0 14px;
+}
+
+.nf-suggest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.nf-suggest-list button {
+  min-height: 36px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--border-mid);
+  background: #FBF9F4;
+  color: var(--forest-900);
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.nf-suggest-list button:hover {
+  border-color: var(--forest-700);
+  background: #EFECE2;
+}
+
+.nf-btn:focus-visible,
+.nf-suggest-list button:focus-visible {
+  outline: 2px solid var(--btn-orange);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-btn,
+  .nf-suggest-list button {
+    transition: none;
+  }
+}
+

@@ -1,0 +1,493 @@
+/* ==========================================================================
+   Seller & Patron Authentication Interface (Matches Reference Image)
+   ========================================================================== */
+.auth-modal-card {
+  max-width: 960px;
+  width: 95%;
+  max-height: 92vh;
+  border-radius: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #D6E0D8;
+  box-shadow: 0 30px 80px rgba(11, 30, 22, 0.35);
+  background: #FFFFFF;
+}
+
+.auth-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  min-height: 560px;
+}
+
+/* Left Showcase Pane (Authentic Provenance) */
+.auth-banner-pane {
+  background-color: #EBF1EC;
+  padding: 42px 38px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid #D9E4DC;
+  position: relative;
+}
+
+.auth-banner-top {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-badges-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.auth-pill-guild {
+  background: #FFFFFF;
+  border: 1px solid rgba(17, 42, 32, 0.15);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #112A20;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.auth-dot-guild {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #112A20;
+  display: inline-block;
+}
+
+.auth-pill-gi {
+  background: #FAF5E6;
+  border: 1px solid #E6D49F;
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #B38628;
+}
+
+.auth-provenance-kicker {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #A6802E;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+}
+
+.auth-headline {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 2.85rem;
+  line-height: 1.12;
+  font-weight: 600;
+  color: #112A20;
+  margin: 0 0 16px;
+}
+
+.auth-headline-accent {
+  font-style: italic;
+  color: #B88A3B;
+  font-weight: 500;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.auth-description {
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: #475B50;
+  margin: 0 0 24px;
+}
+
+.auth-provenance-pill {
+  background: #FFFFFF;
+  border: 1px solid #D2DDD4;
+  border-radius: 14px;
+  padding: 12px 18px;
+  font-size: 0.85rem;
+  color: #273A30;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+}
+
+.auth-shield-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.auth-banner-bottom {
+  margin-top: 32px;
+}
+
+.auth-evaluator-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.auth-evaluator-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #A6802E;
+  text-transform: uppercase;
+}
+
+.auth-evaluator-sub {
+  font-size: 0.74rem;
+  color: #73867A;
+}
+
+.auth-demo-pills-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auth-demo-pill {
+  background: #FFFFFF;
+  border: 1px solid #CCD8CF;
+  border-radius: 999px;
+  padding: 7px 15px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #182C22;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.auth-demo-pill:hover {
+  border-color: #112A20;
+  background-color: #F6FAF7;
+  transform: translateY(-1px);
+}
+
+.auth-demo-dot {
+  font-size: 0.7rem;
+}
+
+.auth-demo-dot.buyer {
+  color: #112A20;
+}
+
+.auth-demo-dot.artisan {
+  color: #B88A3B;
+}
+
+/* Right Form Pane */
+.auth-form-pane {
+  background: #FFFFFF;
+  padding: 42px 44px 34px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.auth-modal-close-btn {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #E0E7E2;
+  background: #FAFBF9;
+  color: #4A5D53;
+  font-size: 0.95rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  z-index: 5;
+}
+
+.auth-modal-close-btn:hover {
+  background: #112A20;
+  color: #FFFFFF;
+  border-color: #112A20;
+}
+
+.auth-form-kicker {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #B08939;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.auth-welcome-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 2.5rem;
+  font-weight: 600;
+  color: #112A20;
+  margin: 0 0 4px;
+  line-height: 1.15;
+}
+
+.auth-welcome-sub {
+  font-size: 0.92rem;
+  color: #63736A;
+  margin: 0 0 18px;
+}
+
+/* Role Selector Tabs */
+.auth-role-tabs {
+  display: flex;
+  background: #F3F6F3;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 20px;
+  border: 1px solid #E1E8E2;
+}
+
+.auth-role-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #586960;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+
+.auth-role-tab.active {
+  background: #112A20;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.auth-field-group {
+  margin-bottom: 15px;
+}
+
+.auth-field-label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #182C22;
+  margin-bottom: 6px;
+}
+
+.auth-input-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: #FFFFFF;
+  border: 1px solid #D2DDD4;
+  border-radius: 12px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.auth-input-box:focus-within {
+  border-color: #112A20;
+  box-shadow: 0 0 0 3px rgba(17, 42, 32, 0.1);
+}
+
+.auth-input-prefix-icon {
+  padding-left: 14px;
+  color: #829288;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-text-input {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 12px 14px;
+  font-size: 0.92rem;
+  color: #112A20;
+  outline: none;
+  font-family: var(--font-sans);
+}
+
+.auth-eye-toggle-btn {
+  background: none;
+  border: none;
+  padding: 0 14px;
+  color: #75867C;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+}
+
+.auth-eye-toggle-btn:hover {
+  color: #112A20;
+}
+
+.auth-options-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0 20px;
+  font-size: 0.84rem;
+}
+
+.auth-remember-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #4A5D53;
+  cursor: pointer;
+}
+
+.auth-forgot-link {
+  color: #112A20;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.auth-forgot-link:hover {
+  text-decoration: underline;
+  color: #B08939;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  background: #112A20;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 999px;
+  padding: 14px 28px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: all 0.2s ease;
+  box-shadow: 0 6px 18px rgba(17, 42, 32, 0.22);
+  letter-spacing: 0.02em;
+}
+
+.auth-submit-btn:hover {
+  background: #0B1E16;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(17, 42, 32, 0.3);
+}
+
+.auth-btn-arrow {
+  transition: transform 0.2s;
+}
+
+.auth-submit-btn:hover .auth-btn-arrow {
+  transform: translateX(4px);
+}
+
+.auth-footer-prompt {
+  text-align: center;
+  font-size: 0.85rem;
+  color: #63736A;
+  margin: 16px 0 0;
+}
+
+.auth-footer-prompt a {
+  color: #112A20;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-footer-prompt a:hover {
+  text-decoration: underline;
+}
+
+.auth-guarantee-card {
+  background: #F4F8F5;
+  border: 1px solid #DCE5DE;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-guarantee-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #FAF5E6;
+  border: 1px solid #E4D29C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.auth-guarantee-heading {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #112A20;
+  margin-bottom: 2px;
+}
+
+.auth-guarantee-sub {
+  font-size: 0.78rem;
+  color: #63736A;
+  line-height: 1.4;
+}
+
+@media (max-width: 860px) {
+  .auth-modal-grid {
+    grid-template-columns: 1fr;
+  }
+  .auth-banner-pane {
+    padding: 28px 24px;
+    border-right: none;
+    border-bottom: 1px solid #D9E4DC;
+  }
+  .auth-form-pane {
+    padding: 28px 24px;
+  }
+}
+
+@media print {
+  .utility-bar, .site-header, .hero-section, .verification-section,
+  .guilds-section, .marketplace-section,
+  .b2b-section, .site-footer, .slide-drawer, .compare-floating-bar {
+    display: none !important;
+  }
+  .backdrop-overlay.open {
+    position: static;
+    background: none;
+    padding: 0;
+  }
+  .modal-card {
+    box-shadow: none;
+    border: 1px solid #000;
+    max-height: none;
+  }
+}
+
