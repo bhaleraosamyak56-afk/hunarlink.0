@@ -1,0 +1,837 @@
+/* Exact static styles extracted from pages/portal/AdminPage.jsx; compare before altering. */
+
+.pages-portal-adminpage-static-001.pages-portal-adminpage-static-001 {
+  font-size: 0.82rem;
+  opacity: 0.78;
+}
+
+.pages-portal-adminpage-static-002.pages-portal-adminpage-static-002 {
+  padding-block: 1.75rem 3.5rem;
+}
+
+.pages-portal-adminpage-static-003.pages-portal-adminpage-static-003 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.pages-portal-adminpage-static-004.pages-portal-adminpage-static-004 {
+  margin-left: auto;
+}
+
+.pages-portal-adminpage-static-005.pages-portal-adminpage-static-005 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.pages-portal-adminpage-static-006.pages-portal-adminpage-static-006 {
+  padding: 1rem 1.25rem;
+}
+
+.pages-portal-adminpage-static-007.pages-portal-adminpage-static-007 {
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.pages-portal-adminpage-static-008.pages-portal-adminpage-static-008 {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.pages-portal-adminpage-static-009.pages-portal-adminpage-static-009 {
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+}
+
+.pages-portal-adminpage-static-010.pages-portal-adminpage-static-010 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--color-legacy-a34121);
+}
+
+.pages-portal-adminpage-static-011.pages-portal-adminpage-static-011 {
+  padding: 1.25rem;
+}
+
+.pages-portal-adminpage-static-012.pages-portal-adminpage-static-012 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.pages-portal-adminpage-static-013.pages-portal-adminpage-static-013 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pages-portal-adminpage-static-014.pages-portal-adminpage-static-014 {
+  margin: 0.25rem 0 0;
+  font-size: 0.82rem;
+  opacity: 0.76;
+}
+
+.pages-portal-adminpage-static-015.pages-portal-adminpage-static-015 {
+  font-size: 0.82rem;
+  font-weight: 600;
+  opacity: 0.85;
+  text-align: right;
+}
+
+.pages-portal-adminpage-static-016.pages-portal-adminpage-static-016 {
+  font-size: 0.74rem;
+  opacity: 0.72;
+  font-weight: 500;
+}
+
+.pages-portal-adminpage-static-017.pages-portal-adminpage-static-017 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.pages-portal-adminpage-static-018.pages-portal-adminpage-static-018 {
+  position: relative;
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+}
+
+.pages-portal-adminpage-static-019.pages-portal-adminpage-static-019 {
+  position: absolute;
+  left: 0.75rem;
+  display: inline-flex;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.pages-portal-adminpage-static-020.pages-portal-adminpage-static-020 {
+  width: 100%;
+  padding-left: 2.2rem;
+}
+
+.pages-portal-adminpage-static-021.pages-portal-adminpage-static-021 {
+  position: absolute;
+  right: 0.55rem;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: inline-flex;
+  opacity: 0.65;
+}
+
+.pages-portal-adminpage-static-022.pages-portal-adminpage-static-022 {
+  padding: 0.52rem 0.9rem;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.pages-portal-adminpage-static-023.pages-portal-adminpage-static-023 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+
+.pages-portal-adminpage-static-024.pages-portal-adminpage-static-024 {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.pages-portal-adminpage-static-025.pages-portal-adminpage-static-025 {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.pages-portal-adminpage-static-026.pages-portal-adminpage-static-026 {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.pages-portal-adminpage-static-027.pages-portal-adminpage-static-027 {
+  color: var(--color-legacy-1b6d3f);
+}
+
+.pages-portal-adminpage-static-028.pages-portal-adminpage-static-028 {
+  margin-top: 0.3rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.pages-portal-adminpage-static-029.pages-portal-adminpage-static-029 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pages-portal-adminpage-static-030.pages-portal-adminpage-static-030 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pages-portal-adminpage-static-031.pages-portal-adminpage-static-031 {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+}
+
+.pages-portal-adminpage-static-032.pages-portal-adminpage-static-032 {
+  font-size: 0.8rem;
+  opacity: 0.78;
+}
+
+.pages-portal-adminpage-static-033.pages-portal-adminpage-static-033 {
+  opacity: 0.7;
+}
+
+.pages-portal-adminpage-static-034.pages-portal-adminpage-static-034 {
+  overflow-x: auto;
+}
+
+.pages-portal-adminpage-static-035.pages-portal-adminpage-static-035 {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.pages-portal-adminpage-static-036.pages-portal-adminpage-static-036 {
+  text-align: left;
+  border-bottom: 1px solid var(--color-legacy-rgb-c7238605a6);
+}
+
+.pages-portal-adminpage-static-037.pages-portal-adminpage-static-037 {
+  padding: 0.55rem;
+}
+
+.pages-portal-adminpage-static-038.pages-portal-adminpage-static-038 {
+  border-bottom: 1px solid var(--color-legacy-rgb-f863dbfa32);
+}
+
+.pages-portal-adminpage-static-039.pages-portal-adminpage-static-039 {
+  padding: 0.55rem;
+  font-weight: 700;
+}
+
+.pages-portal-adminpage-static-040.pages-portal-adminpage-static-040 {
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+
+.pages-portal-adminpage-static-041.pages-portal-adminpage-static-041 {
+  font-weight: 600;
+}
+
+.pages-portal-adminpage-static-042.pages-portal-adminpage-static-042 {
+  font-size: 0.76rem;
+  opacity: 0.75;
+}
+
+.pages-portal-adminpage-static-043.pages-portal-adminpage-static-043 {
+  padding: 0.55rem;
+  font-family: monospace;
+  font-size: 0.78rem;
+}
+
+.pages-portal-adminpage-static-044.pages-portal-adminpage-static-044 {
+  padding: 0.55rem;
+  font-size: 0.8rem;
+}
+
+.pages-portal-adminpage-static-045.pages-portal-adminpage-static-045 {
+  padding: 0.55rem;
+  font-family: monospace;
+  font-size: 0.76rem;
+}
+
+.pages-portal-adminpage-static-046.pages-portal-adminpage-static-046 {
+  padding: 0.5rem 0;
+}
+
+.pages-portal-adminpage-static-047.pages-portal-adminpage-static-047 {
+  opacity: 0.72;
+}
+
+.pages-portal-adminpage-static-048.pages-portal-adminpage-static-048 {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.pages-portal-adminpage-static-049.pages-portal-adminpage-static-049 {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.87rem;
+}
+
+.pages-portal-adminpage-static-050.pages-portal-adminpage-static-050 {
+  padding: 0.55rem;
+  font-weight: 600;
+}
+
+.pages-portal-adminpage-static-051.pages-portal-adminpage-static-051 {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.pages-portal-adminpage-static-052.pages-portal-adminpage-static-052 {
+  font-size: 0.7rem;
+  opacity: 0.68;
+}
+
+.pages-portal-adminpage-static-053.pages-portal-adminpage-static-053 {
+  padding: 0.55rem;
+  font-size: 0.78rem;
+}
+
+.pages-portal-adminpage-static-054.pages-portal-adminpage-static-054 {
+  color: var(--color-legacy-1b6d3f);
+  font-weight: 700;
+}
+
+.pages-portal-adminpage-static-055.pages-portal-adminpage-static-055 {
+  color: var(--color-legacy-8a5300);
+  font-weight: 600;
+}
+
+.pages-portal-adminpage-static-056.pages-portal-adminpage-static-056 {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.pages-portal-adminpage-static-057.pages-portal-adminpage-static-057 {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.75rem;
+  border-color: var(--color-legacy-b33818);
+  color: var(--color-legacy-b33818);
+}
+
+.pages-portal-adminpage-static-058.pages-portal-adminpage-static-058 {
+  margin-bottom: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pages-portal-adminpage-static-059.pages-portal-adminpage-static-059 {
+  font-size: 0.85rem;
+  opacity: 0.78;
+  margin-bottom: 1.1rem;
+}
+
+.pages-portal-adminpage-static-060.pages-portal-adminpage-static-060 {
+  margin-bottom: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  background: var(--color-legacy-rgb-d5bfa52368);
+  border: 1px solid var(--color-legacy-rgb-301ce67f43);
+  font-size: 0.82rem;
+}
+
+.pages-portal-adminpage-static-061.pages-portal-adminpage-static-061 {
+  font-weight: 700;
+  color: var(--color-legacy-7a4900);
+  margin-bottom: 0.3rem;
+}
+
+.pages-portal-adminpage-static-062.pages-portal-adminpage-static-062 {
+  opacity: 0.85;
+  margin-bottom: 0.45rem;
+}
+
+.pages-portal-adminpage-static-063.pages-portal-adminpage-static-063 {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.pages-portal-adminpage-static-064.pages-portal-adminpage-static-064 {
+  font-size: 0.7rem;
+  opacity: 0.65;
+}
+
+.pages-portal-adminpage-static-065.pages-portal-adminpage-static-065 {
+  font-size: 0.78rem;
+  opacity: 0.78;
+}
+
+.pages-portal-adminpage-static-066.pages-portal-adminpage-static-066 {
+  font-size: 0.78rem;
+  opacity: 0.75;
+}
+
+.pages-portal-adminpage-static-067.pages-portal-adminpage-static-067 {
+  font-family: monospace;
+  font-size: 0.75rem;
+}
+
+.pages-portal-adminpage-static-068.pages-portal-adminpage-static-068 {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+}
+
+.pages-portal-adminpage-static-069.pages-portal-adminpage-static-069 {
+  font-size: 0.76rem;
+  opacity: 0.6;
+}
+
+.pages-portal-adminpage-static-070.pages-portal-adminpage-static-070 {
+  font-size: 0.74rem;
+  color: var(--color-legacy-a34121);
+  text-decoration: underline;
+}
+
+.pages-portal-adminpage-static-071.pages-portal-adminpage-static-071 {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.pages-portal-adminpage-static-072.pages-portal-adminpage-static-072 {
+  padding: 0.28rem 0.65rem;
+  font-size: 0.75rem;
+}
+
+.pages-portal-adminpage-static-073.pages-portal-adminpage-static-073 {
+  margin-bottom: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pages-portal-adminpage-static-074.pages-portal-adminpage-static-074 {
+  font-size: 0.85rem;
+  opacity: 0.78;
+  margin-bottom: 1rem;
+}
+
+.pages-portal-adminpage-static-075.pages-portal-adminpage-static-075 {
+  display: inline-block;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-legacy-rgb-43ceb80303);
+  color: var(--color-legacy-0b3a26);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.pages-portal-adminpage-static-076.pages-portal-adminpage-static-076 {
+  font-size: 0.8rem;
+  opacity: 0.72;
+  margin-top: 1rem;
+}
+
+.pages-portal-adminpage-static-077.pages-portal-adminpage-static-077 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.95rem;
+}
+
+.pages-portal-adminpage-static-078.pages-portal-adminpage-static-078 {
+  margin: 0;
+}
+
+.pages-portal-adminpage-static-079.pages-portal-adminpage-static-079 {
+  position: relative;
+  min-width: 260px;
+  flex: 0 1 360px;
+  display: flex;
+  align-items: center;
+}
+
+.pages-portal-adminpage-static-080.pages-portal-adminpage-static-080 {
+  overflow-x: auto;
+  margin-bottom: 1.5rem;
+}
+
+.pages-portal-adminpage-static-081.pages-portal-adminpage-static-081 {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.pages-portal-adminpage-static-082.pages-portal-adminpage-static-082 {
+  padding: 0.75rem 0.55rem;
+  opacity: 0.7;
+}
+
+.pages-portal-adminpage-static-083.pages-portal-adminpage-static-083 {
+  margin-bottom: 0.65rem;
+}
+
+.pages-portal-adminpage-static-084.pages-portal-adminpage-static-084 {
+  padding: 0.55rem;
+  font-family: monospace;
+}
+
+.pages-portal-adminpage-static-085.pages-portal-adminpage-static-085 {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  border-color: var(--color-passport-danger-strong);
+  color: var(--color-passport-danger-strong);
+}
+
+.pages-portal-adminpage-static-086.pages-portal-adminpage-static-086 {
+  margin-bottom: 0.9rem;
+}
+
+.pages-portal-adminpage-static-087.pages-portal-adminpage-static-087 {
+  opacity: 0.7;
+  margin-bottom: 1.25rem;
+}
+
+.pages-portal-adminpage-static-088.pages-portal-adminpage-static-088 {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.pages-portal-adminpage-static-089.pages-portal-adminpage-static-089 {
+  opacity: 0.7;
+  margin-bottom: 1.25rem;
+  font-size: 0.86rem;
+}
+
+.pages-portal-adminpage-static-090.pages-portal-adminpage-static-090 {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.pages-portal-adminpage-static-091.pages-portal-adminpage-static-091 {
+  padding: 0.5rem;
+}
+
+.pages-portal-adminpage-static-092.pages-portal-adminpage-static-092 {
+  padding: 0.5rem;
+  font-family: monospace;
+  font-size: 0.76rem;
+}
+
+.pages-portal-adminpage-static-093.pages-portal-adminpage-static-093 {
+  padding: 0.5rem;
+  font-weight: 600;
+}
+
+.pages-portal-adminpage-static-094.pages-portal-adminpage-static-094 {
+  opacity: 0.7;
+  font-size: 0.86rem;
+}
+
+.pages-portal-adminpage-static-095.pages-portal-adminpage-static-095 {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.pages-portal-adminpage-static-096.pages-portal-adminpage-static-096 {
+  opacity: 0.7;
+  margin-bottom: 1.5rem;
+}
+
+.pages-portal-adminpage-static-097.pages-portal-adminpage-static-097 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.pages-portal-adminpage-static-098.pages-portal-adminpage-static-098 {
+  border: 1px solid var(--color-legacy-rgb-c7238605a6);
+  border-radius: 10px;
+  padding: 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pages-portal-adminpage-static-099.pages-portal-adminpage-static-099 {
+  font-size: 0.82rem;
+  opacity: 0.78;
+  margin-top: 0.2rem;
+}
+
+.pages-portal-adminpage-static-100.pages-portal-adminpage-static-100 {
+  font-size: 0.8rem;
+  opacity: 0.72;
+  margin-top: 0.2rem;
+}
+
+.pages-portal-adminpage-static-101.pages-portal-adminpage-static-101 {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pages-portal-adminpage-static-102.pages-portal-adminpage-static-102 {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+.pages-portal-adminpage-static-103.pages-portal-adminpage-static-103 {
+  opacity: 0.7;
+  font-size: 0.85rem;
+}
+
+.pages-portal-adminpage-static-104.pages-portal-adminpage-static-104 {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--color-legacy-rgb-5071bc3d6c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.pages-portal-adminpage-static-105.pages-portal-adminpage-static-105 {
+  max-width: 480px;
+  width: 100%;
+  padding: 1.35rem;
+  background: var(--color-legacy-fff);
+}
+
+.pages-portal-adminpage-static-106.pages-portal-adminpage-static-106 {
+  margin-top: 0;
+  color: var(--color-legacy-9f2a0f);
+}
+
+.pages-portal-adminpage-static-107.pages-portal-adminpage-static-107 {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin-bottom: 0.75rem;
+}
+
+.pages-portal-adminpage-static-108.pages-portal-adminpage-static-108 {
+  font-size: 0.82rem;
+  opacity: 0.78;
+  margin-bottom: 0.9rem;
+}
+
+.pages-portal-adminpage-static-109.pages-portal-adminpage-static-109 {
+  margin-bottom: 0.95rem;
+}
+
+.pages-portal-adminpage-static-110.pages-portal-adminpage-static-110 {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.pages-portal-adminpage-static-111.pages-portal-adminpage-static-111 {
+  margin-bottom: 0.95rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  background: var(--color-legacy-fdf0ed);
+  border: 1px solid var(--color-legacy-rgb-8f07833121);
+  color: var(--color-legacy-9f2a0f);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pages-portal-adminpage-static-112.pages-portal-adminpage-static-112 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.pages-portal-adminpage-static-113.pages-portal-adminpage-static-113 {
+  background: var(--color-legacy-b33818);
+  border-color: var(--color-legacy-b33818);
+}
+
+.pages-portal-adminpage-static-114.pages-portal-adminpage-static-114 {
+  max-width: 720px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.25rem;
+  background: var(--color-legacy-fff);
+}
+
+.pages-portal-adminpage-static-115.pages-portal-adminpage-static-115 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.pages-portal-adminpage-static-116.pages-portal-adminpage-static-116 {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.pages-portal-adminpage-static-117.pages-portal-adminpage-static-117 {
+  position: relative;
+  background: var(--color-legacy-f7f4ee);
+  border: 1px solid var(--color-legacy-rgb-c7238605a6);
+  border-radius: 10px;
+  padding: 0.75rem;
+  text-align: center;
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+
+.pages-portal-adminpage-static-118.pages-portal-adminpage-static-118 {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-22deg);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--color-legacy-rgb-714df3b4a8);
+  text-transform: uppercase;
+  user-select: none;
+  z-index: 2;
+}
+
+.pages-portal-adminpage-static-119.pages-portal-adminpage-static-119 {
+  width: 100%;
+  height: 480px;
+  border: none;
+  border-radius: 6px;
+}
+
+.pages-portal-adminpage-static-120.pages-portal-adminpage-static-120 {
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.pages-portal-adminpage-static-121.pages-portal-adminpage-static-121 {
+  padding: 1.5rem;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.pages-portal-adminpage-static-122.pages-portal-adminpage-static-122 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.pages-portal-adminpage-static-123.pages-portal-adminpage-static-123 {
+  margin: 0;
+  opacity: 0.78;
+  font-size: 0.88rem;
+}
+
+.pages-portal-adminpage-static-124.pages-portal-adminpage-static-124 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.pages-portal-adminpage-static-125.pages-portal-adminpage-static-125 {
+  border: 1px solid var(--color-legacy-rgb-c7238605a6);
+  border-radius: 12px;
+  padding: 1.15rem;
+}
+
+.pages-portal-adminpage-static-126.pages-portal-adminpage-static-126 {
+  font-size: 0.78rem;
+  opacity: 0.7;
+  margin-bottom: 4px;
+}
+
+.pages-portal-adminpage-static-127.pages-portal-adminpage-static-127 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.pages-portal-adminpage-static-128.pages-portal-adminpage-static-128 {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pages-portal-adminpage-static-129.pages-portal-adminpage-static-129 {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.pages-portal-adminpage-static-130.pages-portal-adminpage-static-130 {
+  border-radius: 8px;
+  border: 1px solid var(--color-legacy-rgb-cead0cbd5e);
+  background: var(--color-legacy-fff);
+}
+
+.pages-portal-adminpage-static-131.pages-portal-adminpage-static-131 {
+  flex: 1;
+  min-width: 160px;
+}
+
+.pages-portal-adminpage-static-132.pages-portal-adminpage-static-132 {
+  font-size: 0.76rem;
+  opacity: 0.7;
+}
+
+.pages-portal-adminpage-static-133.pages-portal-adminpage-static-133 {
+  font-size: 0.84rem;
+  word-break: break-all;
+}
+
+.pages-portal-adminpage-static-134.pages-portal-adminpage-static-134 {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pages-portal-adminpage-static-135.pages-portal-adminpage-static-135 {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0.5rem;
+}
+
+.pages-portal-adminpage-static-136.pages-portal-adminpage-static-136 {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.pages-portal-adminpage-static-137.pages-portal-adminpage-static-137 {
+  padding: 0.45rem 0.6rem;
+}
+
+.pages-portal-adminpage-static-138.pages-portal-adminpage-static-138 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.pages-portal-adminpage-static-139.pages-portal-adminpage-static-139 {
+  font-size: 0.84rem;
+  opacity: 0.78;
+  margin-bottom: 1rem;
+}
+
+.pages-portal-adminpage-static-140.pages-portal-adminpage-static-140 {
+  border-color: var(--color-passport-danger-strong);
+  color: var(--color-passport-danger-strong);
+}
