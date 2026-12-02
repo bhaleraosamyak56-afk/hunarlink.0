@@ -12,7 +12,8 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
-B = os.environ.get("HUNARLINK_BASE", "http://127.0.0.1:8123").rstrip("/") + "/hunarlink"
+PREFIX = os.environ.get("HUNARLINK_PREFIX", "/hunarlink.0").rstrip("/")
+B = os.environ.get("HUNARLINK_BASE", "http://127.0.0.1:8123").rstrip("/") + PREFIX
 PUBLIC_ROUTES = ["/", "/product?id=hl-pash-001", "/artisans", "/auth", "/admin", "/login"]
 PROTECTED_ROUTES = ["/wholesale", "/seller", "/profile", "/orders"]
 ALL_ROUTES = [*PUBLIC_ROUTES, *PROTECTED_ROUTES]
@@ -21,7 +22,7 @@ ALL_ROUTES = [*PUBLIC_ROUTES, *PROTECTED_ROUTES]
 def wait_for_spa(pg, route_path="/"):
     """Wait reliably across 404.html SPA handoff, Suspense fallback, and route match."""
     clean_target = route_path.split("?", 1)[0]
-    expected_suffix = "/hunarlink/" if clean_target == "/" else f"/hunarlink{clean_target}"
+    expected_suffix = PREFIX + "/" if clean_target == "/" else f"{PREFIX}{clean_target}"
     deadline = time.monotonic() + 14.0
     while time.monotonic() < deadline:
         try:

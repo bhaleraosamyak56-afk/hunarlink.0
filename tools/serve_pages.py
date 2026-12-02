@@ -3,7 +3,7 @@
 
 Why not `python -m http.server`:
   * GitHub Pages serves 404.html for any unresolvable path *at any depth*, and
-    the app relies on that for its SPA deep-link handoff (/hunarlink/product
+    the app relies on that for its SPA deep-link handoff (/hunarlink.0/product
     lands on 404.html, which redirects cleanly to the SPA).
   * http.server answers 404 with an empty body, breaking client deep links.
 
@@ -19,7 +19,9 @@ import sys
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST_DIR = os.path.join(REPO_ROOT, "dist")
 SERVE_ROOT = DIST_DIR if os.path.isfile(os.path.join(DIST_DIR, "index.html")) else REPO_ROOT
-BASE_PREFIX = "/hunarlink"
+# GitHub Pages serves this repository at /hunarlink.0/ (the repo name, dots
+# included). HUNARLINK_PREFIX overrides it for a root-domain or renamed deploy.
+BASE_PREFIX = os.environ.get("HUNARLINK_PREFIX", "/hunarlink.0")
 FALLBACK_404 = os.path.join(SERVE_ROOT, "404.html")
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
 
@@ -90,5 +92,5 @@ class Server(socketserver.ThreadingTCPServer):
 
 if __name__ == "__main__":
     with Server(("0.0.0.0", PORT), PagesHandler) as httpd:
-        print(f"hunarlink pages server ({SERVE_ROOT}) on http://0.0.0.0:{PORT}", flush=True)
+        print(f"hunarlink pages server ({SERVE_ROOT}) on http://0.0.0.0:{PORT}{BASE_PREFIX}/", flush=True)
         httpd.serve_forever()

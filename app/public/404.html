@@ -10,8 +10,8 @@
        hand the requested route back to it instead of showing a 404.
 
        Strategy
-         1. Capture the path the visitor asked for (minus the /hunarlink/
-            prefix, which is the deployment base, not the route) plus its
+         1. Capture the path the visitor asked for (minus the deployment base
+            prefix, which is substituted at build time, not the route) plus its
             query and hash.
          2. Park it in sessionStorage and bounce to the app root.
          3. SpaRedirect restores the route once the router has mounted.
@@ -20,7 +20,7 @@
        be turned into an HTML page, which is exactly the failure that makes a
        broken bundle look like a blank screen. */
     (function () {
-      var BASE = '/hunarlink/';
+      var BASE = '%BASE_URL%';
       var path = window.location.pathname;
       var search = window.location.search;
       var hash = window.location.hash;
@@ -67,7 +67,7 @@
     <h1>This heirloom page isn't in our registry</h1>
     <p>The page you're looking for was moved or never existed. Explore our GI-certified
        Kashmiri Pashmina, Walnut Woodcarving, Papier-M&acirc;ch&eacute; and Silk Rug collections instead.</p>
-    <a class="btn" href="/hunarlink/">&larr; Back to the Marketplace</a>
+    <a class="btn" href="%BASE_URL%">&larr; Back to the Marketplace</a>
   </div>
 </body>
 </html>

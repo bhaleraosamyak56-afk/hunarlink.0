@@ -11,29 +11,30 @@ import sys
 import time
 from playwright.sync_api import sync_playwright
 
+PREFIX = os.environ.get("HUNARLINK_PREFIX", "/hunarlink.0").rstrip("/")
 BASE = os.environ.get("HUNARLINK_BASE", "http://127.0.0.1:8123").rstrip("/")
 ROUTES = [
-    "/hunarlink/",
-    "/hunarlink/product?id=hl-pash-001",
-    "/hunarlink/product.html?id=hl-pash-001",
-    "/hunarlink/auth",
-    "/hunarlink/auth?mode=register",
-    "/hunarlink/wholesale",
-    "/hunarlink/admin",
-    "/hunarlink/seller",
-    "/hunarlink/profile",
-    "/hunarlink/orders",
-    "/hunarlink/login",
-    "/hunarlink/category/pashmina",
-    "/hunarlink/category/pashmina-handwoven",
-    "/hunarlink/category/walnut",
-    "/hunarlink/category/silk-rugs",
-    "/hunarlink/artisans",
-    "/hunarlink/category/not-a-craft",
-    "/hunarlink/index.html",
-    "/hunarlink/user-portal/login.html",
-    "/hunarlink/seller-portal/dashboard.html",
-    "/hunarlink/admin-portal/index.html",
+    PREFIX + "/",
+    PREFIX + "/product?id=hl-pash-001",
+    PREFIX + "/product.html?id=hl-pash-001",
+    PREFIX + "/auth",
+    PREFIX + "/auth?mode=register",
+    PREFIX + "/wholesale",
+    PREFIX + "/admin",
+    PREFIX + "/seller",
+    PREFIX + "/profile",
+    PREFIX + "/orders",
+    PREFIX + "/login",
+    PREFIX + "/category/pashmina",
+    PREFIX + "/category/pashmina-handwoven",
+    PREFIX + "/category/walnut",
+    PREFIX + "/category/silk-rugs",
+    PREFIX + "/artisans",
+    PREFIX + "/category/not-a-craft",
+    PREFIX + "/index.html",
+    PREFIX + "/user-portal/login.html",
+    PREFIX + "/seller-portal/dashboard.html",
+    PREFIX + "/admin-portal/index.html",
 ]
 
 
