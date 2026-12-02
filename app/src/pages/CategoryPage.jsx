@@ -112,7 +112,7 @@ export default function CategoryPage() {
   /* ------------------------------------------------------------- unknown */
   if (!guild) {
     return (
-      <div className="cat-shell" id="main-content">
+      <main className="cat-shell" id="main-content">
         <div className="cat-wrap cat-empty">
           <h1>That craft is not in the guild</h1>
           <p>
@@ -127,7 +127,7 @@ export default function CategoryPage() {
             ))}
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -175,7 +175,7 @@ export default function CategoryPage() {
   const lead = technique ? technique.story : guild.story;
 
   return (
-    <div className="cat-shell" id="main-content">
+    <main className="cat-shell" id="main-content">
       {/* ------------------------------------------------------ breadcrumb */}
       <div className="cat-crumbs">
         <div className="cat-wrap cat-crumbs-inner">
@@ -259,7 +259,7 @@ export default function CategoryPage() {
       </nav>
 
       {/* -------------------------------------------------------- toolbar */}
-      <main className="cat-wrap">
+      <section className="cat-wrap" aria-label="Craft listing">
         <div className="cat-toolbar">
           <div className="cat-count">
             Showing <b>{shown.length}</b>{' '}
@@ -316,7 +316,7 @@ export default function CategoryPage() {
             ))}
           </div>
         )}
-      </main>
-    </div>
+      </section>
+    </main>
   );
 }
