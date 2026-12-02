@@ -1,5 +1,9 @@
-/* Exact shared spacing repeated on PassportPage. */
-.u-mb-18 {
+/* Exact shared spacing repeated on PassportPage.
+   `utilities.css` loads before the page and portal sheets, so a single-class
+   utility loses an equal-specificity tie to any later `.card`-style rule
+   (`.section-card` in the seller workspace sets 22px). Doubling the class puts
+   this at (0,2,0), which wins without `!important`. */
+.u-mb-18.u-mb-18 {
   margin-bottom: var(--space-4-5);
 }
 

@@ -12,6 +12,8 @@
     "check:routes": "python3 ../tools/check_routes.py",
     "check:a11y": "python3 ../tools/check_a11y.py",
     "audit": "python3 ../tools/audit_migration.py",
+    "check:specificity": "python3 tools/check_specificity.py",
+    "check:specificity:ci": "python3 tools/check_specificity.py --check",
     "verify": "npm run check:routes && npm run check:a11y && npm run audit",
     "images": "python3 tools/make_variants.py",
     "images:check": "python3 tools/make_variants.py --check",
