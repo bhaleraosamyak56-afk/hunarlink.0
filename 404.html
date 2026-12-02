@@ -1,73 +1,73 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HunarLink — GI-Certified Kashmiri Handicrafts Marketplace</title>
-    <!-- The mark is vector first, with PNG fallbacks for the browsers and
-         platforms that refuse SVG icons (older Safari, iOS home screens). -->
-    <link rel="icon" href="/hunarlink/brand/favicon-32.png" sizes="32x32" type="image/png" />
-    <link rel="icon" href="/hunarlink/brand/favicon-48.png" sizes="48x48" type="image/png" />
-    <link rel="icon" href="/hunarlink/img/brand/logo.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/hunarlink/brand/favicon-180.png" />
-    <link rel="manifest" href="/hunarlink/site.webmanifest" />
-    <meta name="theme-color" content="#0B3A26" />
-    <meta
-      name="description"
-      content="HunarLink connects verified Jammu &amp; Kashmir master artisans directly with collectors worldwide. GI-certified Pashmina, Kani, walnut wood, silk rugs and papier-mâché, with zero middleman cut."
-    />
-    <!-- Fonts are self-hosted. The previous version linked a stylesheet from
-         fonts.googleapis.com, which blocked first paint on a third-party DNS
-         lookup, TLS handshake and CSS round trip (measured at 2,250 ms). Now
-         the browser already has the connection open, and the two faces used
-         above the fold are preloaded so text paints with the first frame
-         instead of swapping in afterwards.
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HunarLink — Valley Craft Guild</title>
+  <script>
+    /* GitHub Pages serves this file for any path it cannot resolve, at any
+       depth. The React app now lives at the site root, so the job here is to
+       hand the requested route back to it instead of showing a 404.
 
-         Preload only what the first screen needs: the sans at 400 (body) and
-         the serif at 700 (the h1). Everything else loads when used. Each file
-         is the `latin` subset; `latin-ext` and the other weights are declared
-         in fonts.css and fetched on demand. -->
-    <link
-      rel="preload"
-      href="/hunarlink/fonts/PlusJakartaSans-400-normal-latin.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <link
-      rel="preload"
-      href="/hunarlink/fonts/CormorantGaramond-700-normal-latin.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
-    />
-    <!-- @font-face declarations only, so this one stays render-blocking and
-         cheap: 15 KB, no visual styles, and it prevents a flash of fallback
-         type. -->
-    <link rel="stylesheet" href="/hunarlink/fonts/fonts.css" />
+       Strategy
+         1. Capture the path the visitor asked for (minus the deployment base
+            prefix, which is substituted at build time, not the route) plus its
+            query and hash.
+         2. Park it in sessionStorage and bounce to the app root.
+         3. SpaRedirect restores the route once the router has mounted.
 
-    <!--
-      The main stylesheet is left render-blocking on purpose.
+       Assets are excluded: a missing .js/.css/.png must really 404 rather than
+       be turned into an HTML page, which is exactly the failure that makes a
+       broken bundle look like a blank screen. */
+    (function () {
+      var BASE = '/hunarlink.0/';
+      var path = window.location.pathname;
+      var search = window.location.search;
+      var hash = window.location.hash;
 
-      The audit flags it as the largest blocking resource (144 KB uncompressed,
-      costed at 4,518 ms), and the obvious fix is the media="print"/onload
-      swap. That was tried and reverted: over the wire GitHub Pages serves this
-      file gzipped at ~28 KB, so the swap buys a small real saving and costs a
-      guaranteed flash of unstyled content on every slow connection — the whole
-      page paints as raw text until the CSS lands. A 28 KB blocking request is
-      the better trade.
+      if (path.indexOf(BASE) === 0) {
+        path = path.slice(BASE.length);
+      }
 
-      The split that *did* help is in App.jsx: portal.css is now its own chunk
-      instead of riding along in this file, which took 79 KB off the storefront
-      entry from 214 KB to 144 KB.
-    -->
-    <script type="module" crossorigin src="/hunarlink/assets/index-CmiuOWpt.js"></script>
-    <link rel="modulepreload" crossorigin href="/hunarlink/assets/rolldown-runtime-XKyaHtl9.js">
-    <link rel="modulepreload" crossorigin href="/hunarlink/assets/vendor-react-KPuNr9iS.js">
-    <link rel="modulepreload" crossorigin href="/hunarlink/assets/vendor-router-DKX7Qf-s.js">
-    <link rel="stylesheet" crossorigin href="/hunarlink/assets/index-sYbmEzUd.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+      var looksLikeAsset = /\.(js|mjs|css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|otf|map|json|mp4|webm|mp3|pdf|txt|xml)$/i.test(path);
+
+      if (!looksLikeAsset) {
+        try {
+          window.sessionStorage.setItem('hunar_spa_redirect', path + search + hash);
+        } catch (e) {
+          /* storage blocked — fall through to the root, losing the route */
+        }
+        window.location.replace(BASE);
+        return;
+      }
+
+      /* A missing file: say so plainly and keep it out of the app. */
+      document.addEventListener('DOMContentLoaded', function () {
+        document.body.setAttribute('data-missing-asset', path);
+      });
+    })();
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+           font-family: Georgia, 'Times New Roman', serif; background: #0B2B1D; color: #F7F3E8; text-align: center; }
+    .wrap { padding: 48px 24px; max-width: 560px; }
+    .code { font-size: 4.6rem; letter-spacing: 2px; color: #D9A441; margin: 0 0 8px; }
+    h1 { font-size: 1.6rem; margin: 0 0 14px; font-weight: 600; }
+    p { font-size: 0.95rem; color: #C9D8CE; line-height: 1.7; margin: 0 0 28px; }
+    a.btn { display: inline-block; padding: 12px 26px; background: #D9A441; color: #0B2B1D;
+            border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 0.9rem; }
+    a.btn:hover { filter: brightness(1.08); }
+    .kicker { font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: #9AB2A4; margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="kicker">HunarLink &bull; Valley Craft Guild</div>
+    <div class="code">404</div>
+    <h1>This heirloom page isn't in our registry</h1>
+    <p>The page you're looking for was moved or never existed. Explore our GI-certified
+       Kashmiri Pashmina, Walnut Woodcarving, Papier-M&acirc;ch&eacute; and Silk Rug collections instead.</p>
+    <a class="btn" href="/hunarlink.0/">&larr; Back to the Marketplace</a>
+  </div>
+</body>
 </html>
