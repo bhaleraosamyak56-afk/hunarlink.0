@@ -115,6 +115,7 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
             <div className="components-seller-listingpassportmodal-static-013" >
               <select
                 value={evidenceType}
+                aria-label="Evidence type"
                 onChange={(e) => setEvidenceType(e.target.value)} className="components-seller-listingpassportmodal-static-014">
                 <option value="WORKSHOP_PHOTO">Workshop / Loom Photo</option>
                 <option value="GI_CERTIFICATE">GI Certificate</option>
@@ -125,6 +126,7 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
               <input
                 type="text"
                 value={caption}
+                aria-label="Evidence caption"
                 onChange={(e) => setCaption(e.target.value)}
                 placeholder="Optional caption for reviewer..." className="components-seller-listingpassportmodal-static-015"
               />
