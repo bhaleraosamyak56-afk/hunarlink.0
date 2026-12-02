@@ -93,7 +93,7 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
                   className="components-seller-listingpassportmodal-static-008"
                   width="96"
                   height="96"
-                />
+                loading="lazy" decoding="async" />
               </div>
               <div className="components-seller-listingpassportmodal-static-009" >
                 <div className="u-row u-row--gap-2 u-row--wrap components-seller-listingpassportmodal-static-010" >

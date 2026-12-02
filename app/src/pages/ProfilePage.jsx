@@ -548,7 +548,7 @@ export default function ProfilePage() {
               className="up-emblem-mark"
               width="33"
               height="38"
-            />
+            loading="eager" decoding="async" />
             <div>
               <div className="up-brand-title">HunarLink</div>
               <div className="up-brand-sub">Collector Account &amp; Profile</div>

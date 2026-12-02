@@ -204,7 +204,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
               width="35"
               height="40"
               fetchPriority="high"
-            />
+            loading="eager" decoding="async" />
             <span className="brand-text-wrap">
               <span className="brand-title">HunarLink</span>
               <span className="brand-subtitle">
@@ -276,7 +276,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
                         navigate(`/product?id=${encodeURIComponent(p.id)}`);
                       }}
                     >
-                      <img src={asset(p.image)} alt="" className="suggestion-thumb" width="36" height="36" />
+                      <img src={asset(p.image)} alt="" className="suggestion-thumb" width="36" height="36" loading="lazy" decoding="async" />
                       <span>
                         <span className="suggestion-title">{p.title}</span>
                         <span className="suggestion-meta">

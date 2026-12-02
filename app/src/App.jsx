@@ -143,7 +143,7 @@ export default function App() {
           alt="HunarLink"
           width="40"
           height="46"
-        />
+        loading="eager" decoding="async" />
         <p className="app-static-004" >
           {shouldRedirectToLogin
             ? 'Redirecting to sign in\u2026'

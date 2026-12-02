@@ -92,7 +92,7 @@ export default class ErrorBoundary extends React.Component {
             alt=""
             width="48"
             height="56" className="components-errorboundary-static-003"
-          />
+          loading="eager" decoding="async" />
           <h1 className="components-errorboundary-static-004">
             Something in this view failed to render
           </h1>

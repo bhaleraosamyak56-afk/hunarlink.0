@@ -669,7 +669,7 @@ export default function AuthPage() {
               className="up-emblem-mark"
               width="33"
               height="38"
-            />
+            loading="eager" decoding="async" />
             <div>
               <div className="up-brand-title">HunarLink</div>
               <div className="up-brand-sub">Artisan Onboarding &amp; GI Verification</div>
@@ -1378,7 +1378,7 @@ export default function AuthPage() {
                         className="pages-authpage-static-017"
                         width="54"
                         height="40"
-                      />
+                      loading="lazy" decoding="async" />
                     )}
                     <div className="pages-authpage-static-018" >
                       <div className="pages-authpage-static-019" >

@@ -80,7 +80,7 @@ export default function AdminLoginPage({
       <header className="admin-login-topbar">
         <div className="admin-login-topbar-inner">
           <Link to="/" className="admin-login-brand" aria-label="HunarLink storefront">
-            <img src={`${import.meta.env.BASE_URL}img/brand/logo.svg`} alt="" width="39" height="39" />
+            <img src={`${import.meta.env.BASE_URL}img/brand/logo.svg`} alt="" width="39" height="39" loading="eager" decoding="async" />
             <span>
               <strong>HunarLink</strong>
               <small>ADMIN CONSOLE</small>

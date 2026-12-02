@@ -858,7 +858,7 @@ export default function SellerPage() {
             className="gate-emblem-mark"
             width="50"
             height="58"
-          />
+          loading="eager" decoding="async" />
           <h1 className="gate-title">Artisan Verification Required</h1>
           <p className="gate-desc">
             The HunarLink Seller Workspace is exclusively available to logged-in and verified Kashmiri
@@ -893,7 +893,7 @@ export default function SellerPage() {
                 className="up-emblem-mark"
                 width="33"
                 height="38"
-              />
+              loading="eager" decoding="async" />
               <div>
                 <div className="sidebar-brand-title">HunarLink</div>
                 <div className="sidebar-brand-sub">Artisan Seller Portal</div>
@@ -1332,7 +1332,7 @@ export default function SellerPage() {
                         className="upload-preview-thumb"
                         style={{ display: newPhotoName ? 'block' : 'none' }}
                         src={newPhotoName ? resolveImg(newImage) : undefined}
-                        alt="Uploaded craft preview" width="78" height="58" />
+                        alt="Uploaded craft preview" width="78" height="58" loading="eager" decoding="async" />
                       <span className="field-hint" id="np-photo-status" aria-live="polite">
                         {photoUploadBusy
                           ? 'Optimizing and uploading photo…'
@@ -1892,7 +1892,7 @@ export default function SellerPage() {
                 <div className="field-group full pages-portal-sellerpage-static-034" >
                   <span className="field-label" id="edit-photo-label">Update Product Photograph</span>
                   <div className="custom-photo-upload-row pages-portal-sellerpage-static-035" >
-                    <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" width="78" height="58" />
+                    <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" width="78" height="58" loading="eager" decoding="async" />
                     <label className="btn-outline pages-portal-sellerpage-static-014" >Change Photo
                       <input
                         type="file" id="edit-photo-file" accept="image/jpeg,image/png,image/webp"

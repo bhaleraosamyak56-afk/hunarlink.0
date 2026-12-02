@@ -610,7 +610,7 @@ export default function ProductPage() {
                     className="pdp-qr-image"
                     width="96"
                     height="96"
-                  />
+                  loading="lazy" decoding="async" />
                   <span className="pdp-qr-code">
                     {craftPassport.passport_code}
                   </span>

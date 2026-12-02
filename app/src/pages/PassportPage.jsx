@@ -146,7 +146,7 @@ export default function PassportPage() {
               alt={`QR Code for Craft Passport ${passport.passport_code}`}
               width="132"
               height="132"
-            />
+            loading="lazy" decoding="async" />
             <span className="passport-static-016">
               {passport.passport_code}
             </span>

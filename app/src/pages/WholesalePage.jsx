@@ -288,7 +288,7 @@ export default function WholesalePage() {
           className="up-emblem-mark"
           width="35"
           height="40"
-        />
+        loading="eager" decoding="async" />
         <div>
           <div className="wp-brand-name">HunarLink Wholesale</div>
           <div className="wp-brand-sub">Direct Artisan Bulk Desk &amp; Local Seller Trade Hub</div>

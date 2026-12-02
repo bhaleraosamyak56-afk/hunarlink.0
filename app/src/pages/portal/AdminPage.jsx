@@ -444,7 +444,7 @@ export default function AdminPage() {
               className="up-emblem-mark"
               width="33"
               height="38"
-            />
+            loading="eager" decoding="async" />
             <div>
               <div className="up-brand-title">HunarLink Admin</div>
               <div className="up-brand-sub">Live Database &amp; RBAC Console</div>
@@ -1588,7 +1588,7 @@ export default function AdminPage() {
                 <img
                   src={cardPreviewModal.blobUrl}
                   alt={`Artisan Card for ${cardPreviewModal.storeName}`} className="pages-portal-adminpage-static-120"
-                />
+                loading="lazy" decoding="async" />
               )}
             </div>
 
@@ -1749,7 +1749,7 @@ function AdminSecurityTab({ adminToken, toast, onSignedOutAll }) {
                   alt="Scan TOTP QR code with authenticator app"
                   width={132}
                   height={132} className="pages-portal-adminpage-static-130"
-                />
+                loading="eager" decoding="async" />
                 <div className="pages-portal-adminpage-static-131" >
                   <div className="pages-portal-adminpage-static-132" >MANUAL SETUP KEY</div>
                   <code className="pages-portal-adminpage-static-133" >{setupData.secret}</code>
