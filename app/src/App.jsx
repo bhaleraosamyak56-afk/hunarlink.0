@@ -44,6 +44,7 @@ const LegalPoliciesPage = lazy(() => import('./pages/LegalPoliciesPage.jsx'));
 import NotFound from './pages/NotFound.jsx';
 import SpaRedirect from './pages/SpaRedirect.jsx';
 import usePageTitle from './utils/usePageTitle.js';
+import usePageMeta from './utils/usePageMeta.js';
 import LegacyRoutes from './pages/LegacyRoutes.jsx';
 import './App.inline.css';
 
@@ -82,6 +83,7 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   usePageTitle();
+  usePageMeta();
 
   const handleSection = useCallback((id) => setActiveSection(id), []);
   const onStorefront = location.pathname === '/' || location.pathname === '/index.html';

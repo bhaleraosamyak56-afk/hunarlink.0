@@ -15,6 +15,7 @@ import { buildThumbnails, techniqueTag, techniqueSpec } from '../data/pdpThumbs.
 import ProductGallery from '../components/ProductGallery.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import '../styles/pdp.css';
+import { absoluteUrl, productSchema } from '../utils/usePageMeta.js';
 import '../styles/product-detail.css';
 import { IconPackage, IconShield, IconTruck } from '../components/LineIcons.jsx';
 import { describeCraft } from '../data/guilds.js';
@@ -192,6 +193,24 @@ export default function ProductPage() {
       document.title = 'HunarLink — GI-Certified Kashmiri Handicrafts Marketplace';
     };
   }, [product?.title]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Product structured data, emitted only when the record actually carries a
+     title, a price and a currency — an incomplete Product block is an invalid
+     rich result, which is worse than none. The route-level hook clears this
+     block on every navigation, so leaving the page removes it. */
+  useEffect(() => {
+    if (!product) return undefined;
+    const schema = productSchema(product, absoluteUrl(`/product?id=${encodeURIComponent(product.id || rawId || '')}`));
+    if (!schema) return undefined;
+    let node = document.getElementById('hl-jsonld-product');
+    if (!node) {
+      node = document.createElement('script');
+      node.type = 'application/ld+json';
+      node.id = 'hl-jsonld-product';
+      document.head.appendChild(node);
+    }
+    node.textContent = JSON.stringify(schema);
+  }, [product?.id, product?.title, product?.price]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const thumbs = useMemo(
     () => (product ? buildThumbnails(product, catalogue) : []),

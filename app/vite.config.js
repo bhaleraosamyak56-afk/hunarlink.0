@@ -1,5 +1,33 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import fs from 'node:fs'
+import path from 'node:path'
+
+/* robots.txt and sitemap.xml are hand-written but must carry the deployment
+   prefix, and Vite only substitutes %BASE_URL% in index.html — public/ files
+   are copied verbatim. This rewrites the two files as they are emitted, so a
+   root deployment and the /hunarlink/ Pages deployment both get correct URLs
+   from one source. */
+function baseUrlInPublicFiles(base) {
+  const files = ['robots.txt', 'sitemap.xml']
+  return {
+    name: 'base-url-in-public-files',
+    apply: 'build',
+    writeBundle(options) {
+      /* Copy and rewrite in the same pass: Vite has not necessarily flushed
+         public/ to disk when this hook runs, so rely on the source file. */
+      const publicDir = path.resolve(__dirname, 'public')
+      const dir = options.dir
+      if (!dir) return
+      for (const file of files) {
+        const source = path.join(publicDir, file)
+        if (!fs.existsSync(source)) continue
+        const text = fs.readFileSync(source, 'utf8').replaceAll('%BASE_URL%', base)
+        fs.writeFileSync(path.join(dir, file), text)
+      }
+    }
+  }
+}
 
 export default defineConfig(({ command, mode }) => {
   const atRoot = mode === 'root'
@@ -23,7 +51,7 @@ export default defineConfig(({ command, mode }) => {
     }
   } : null
   return {
-    plugins: [react(), ...(adminPreviewEntry ? [adminPreviewEntry] : [])],
+    plugins: [react(), baseUrlInPublicFiles(adminPreview || isDevServer ? '/' : mode === 'root' ? '/hunarlink/' : '/hunarlink/react/'), ...(adminPreviewEntry ? [adminPreviewEntry] : [])],
     base: adminPreview || isDevServer ? '/' : atRoot ? '/hunarlink/' : '/hunarlink/react/',
     build: {
       outDir: atRoot ? '../dist' : '../react',
