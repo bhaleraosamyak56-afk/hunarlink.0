@@ -589,6 +589,8 @@ export default function ProductPage() {
                     src={passportQrSvgUrl(craftPassport.passport_code)}
                     alt={`QR Code for ${craftPassport.passport_code}`}
                     className="pdp-qr-image"
+                    width="96"
+                    height="96"
                   />
                   <span className="pdp-qr-code">
                     {craftPassport.passport_code}

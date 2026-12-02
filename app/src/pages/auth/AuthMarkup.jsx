@@ -376,7 +376,7 @@ export default function AuthMarkup(props) {
               </div>
 
               <div className="capture-preview-wrap" id="cert-preview-wrap" style={{display: isCaptured('cert') ? 'block' : 'none'}}>
-                <img loading="lazy" decoding="async" id="cert-preview-img" className="capture-preview-img" src={shots.cert || undefined} alt="Captured Live GI Certificate" />
+                <img loading="lazy" decoding="async" id="cert-preview-img" className="capture-preview-img" width="640" height="480" src={shots.cert || undefined} alt="Captured Live GI Certificate" />
                 <div className="capture-meta-stamp" id="cert-meta-stamp">
                   {isCaptured('cert') ? `${cam('cert').label} \u2022 ${cam('cert').capturedAt}` : ''}
                 </div>
@@ -475,6 +475,8 @@ export default function AuthMarkup(props) {
 
               <div className="capture-preview-wrap" id="passport-preview-wrap" style={{display: isCaptured('passport') ? 'block' : 'none'}}>
                 <img loading="lazy" decoding="async" id="passport-preview-img" className="capture-preview-img passport-frame"
+                  width="126"
+                  height="162"
                   src={shots.passport || undefined}
                   alt="Captured Live Seller Passport Photo" />
                 <div className="capture-meta-stamp" id="passport-meta-stamp">
@@ -540,7 +542,7 @@ export default function AuthMarkup(props) {
         <div id="form-forgot" style={{display: showForgot ? 'block' : 'none'}}>
           {/* Center Illustration */}
           <div className="forgot-illustration-wrap">
-            <img loading="lazy" decoding="async" src={asset('assets/auth/forgot_illustration.png')} alt="Reset Password Security" className="forgot-illustration-img" />
+            <img loading="lazy" decoding="async" src={asset('assets/auth/forgot_illustration.png')} alt="Reset Password Security" className="forgot-illustration-img" width="512" height="512" />
           </div>
 
           <form onSubmit={submitForgot}>

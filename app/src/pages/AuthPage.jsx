@@ -1374,7 +1374,10 @@ export default function AuthPage() {
                     {cardPreviewUrl && (
                       <img
                         src={cardPreviewUrl}
-                        alt="Artisan card preview" className="pages-authpage-static-017"
+                        alt="Artisan card preview"
+                        className="pages-authpage-static-017"
+                        width="54"
+                        height="40"
                       />
                     )}
                     <div className="pages-authpage-static-018" >

@@ -144,6 +144,8 @@ export default function PassportPage() {
             <img
               src={passportQrSvgUrl(passport.passport_code)}
               alt={`QR Code for Craft Passport ${passport.passport_code}`}
+              width="132"
+              height="132"
             />
             <span className="passport-static-016">
               {passport.passport_code}

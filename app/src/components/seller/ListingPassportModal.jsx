@@ -87,7 +87,13 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
           <>
             <div className="u-row u-row--gap-4 u-row--wrap components-seller-listingpassportmodal-static-006" >
               <div className="cp-qr-box components-seller-listingpassportmodal-static-007" >
-                <img src={passportQrSvgUrl(passport.passport_code)} alt="Passport QR" className="components-seller-listingpassportmodal-static-008"  />
+                <img
+                  src={passportQrSvgUrl(passport.passport_code)}
+                  alt="Passport QR"
+                  className="components-seller-listingpassportmodal-static-008"
+                  width="96"
+                  height="96"
+                />
               </div>
               <div className="components-seller-listingpassportmodal-static-009" >
                 <div className="u-row u-row--gap-2 u-row--wrap components-seller-listingpassportmodal-static-010" >

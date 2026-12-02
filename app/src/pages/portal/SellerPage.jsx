@@ -1306,7 +1306,7 @@ export default function SellerPage() {
                           data-path={p.path}
                           onClick={() => pickPreset(p.path, p.label)}
                         >
-                          <img src={resolveImg(p.path)} alt={p.label} />
+                          <img src={resolveImg(p.path)} alt={p.label} width="160" height="120" />
                           <span>{p.label}</span>
                         </button>
                       ))}
@@ -1459,7 +1459,7 @@ export default function SellerPage() {
                         <article className="seller-product-card" key={p.id}>
                           <div>
                             <div className="sp-img-wrap">
-                              <img src={resolveImg(p.image)} alt={p.title} />
+                              <img src={resolveImg(p.image)} alt={p.title} width="400" height="250" />
                               <div className="sp-badges">
                                 <span className="status-chip gi">{p.giId || 'GI-VERIFIED'}</span>
                                 <span className={`status-chip ${statusChip.cls}`}>
