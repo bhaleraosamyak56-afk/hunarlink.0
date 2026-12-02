@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { srcSetFor, hdSrcFor } from '../../data/imageVariants.js';
 import { useNavigate } from 'react-router-dom';
+import useReducedMotion from '../../hooks/useReducedMotion.js';
 import { useStore } from '../../state/StoreContext.jsx';
 import { asset, formatINR } from '../../utils/legacy.js';
 import { IconBadgeCheck, IconMapPin, IconRupeeCoin, IconSearchScan, IconShield } from '../../components/LineIcons.jsx';
@@ -66,10 +67,19 @@ export default function HeroSection() {
   };
   const [place, setPlace] = useState(0);
 
+  const reducedMotion = useReducedMotion();
+
+  /* The place names rotate every 2.6s. Under prefers-reduced-motion the list
+     is a static first entry instead of a loop — the text is already exposed to
+     screen readers in full through the sr-only line below. */
   useEffect(() => {
+    if (reducedMotion) {
+      setPlace(0);
+      return undefined;
+    }
     const t = setInterval(() => setPlace((i) => (i + 1) % PLACES.length), 2600);
     return () => clearInterval(t);
-  }, []);
+  }, [reducedMotion]);
 
   const scrollTo = (id) => scrollToSection(id);
 

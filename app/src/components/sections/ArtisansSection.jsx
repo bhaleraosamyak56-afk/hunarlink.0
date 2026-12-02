@@ -3,6 +3,7 @@ import { srcSetFor } from '../../data/imageVariants.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../../state/StoreContext.jsx';
 import { asset, formatINR } from '../../utils/legacy.js';
+import useReducedMotion from '../../hooks/useReducedMotion.js';
 import {
   artisanProfileHref,
   collectArtisans,
@@ -40,7 +41,7 @@ export default function ArtisansSection() {
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   const [inView, setInView] = useState(true);
-  const [reduced, setReduced] = useState(false);
+  const reduced = useReducedMotion();
   const sectionRef = useRef(null);
 
   useEffect(() => {
@@ -48,14 +49,6 @@ export default function ArtisansSection() {
       setIndex(0);
     }
   }, [total, index]);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const apply = () => setReduced(mq.matches);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, []);
 
   useEffect(() => {
     const node = sectionRef.current;
