@@ -21,9 +21,13 @@
   height: 46px;
 }
 
+/* `width: auto` here only exists to undo the `width` attribute on the <img>;
+   the global `img { max-width: 100%; height: auto }` never sets width, so the
+   declaration stands on its own. It only needed `!important` back when the
+   old UA-ish reset carried a width — that reset is gone. */
 .up-emblem-mark {
   height: 38px;
-  width: auto !important;
+  width: auto;
   display: block;
   flex-shrink: 0;
 }
