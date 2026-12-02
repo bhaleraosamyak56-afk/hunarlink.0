@@ -467,9 +467,11 @@ body {
   background-color: #fdfbf7;
 }
 
-.loading-cell {
+/* Scoped under the table cell so it outranks `.data-table td` on
+   specificity, which is why the padding used to carry !important. */
+.data-table td.loading-cell {
   text-align: center;
-  padding: 2rem !important;
+  padding: 2rem;
   color: var(--color-text-muted);
   font-style: italic;
 }

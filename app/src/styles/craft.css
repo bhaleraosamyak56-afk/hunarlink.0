@@ -710,14 +710,15 @@ body.drawer-open .compare-floating-bar {
   font-variant-numeric: tabular-nums;
 }
 
-/* the third action in the rail reads quieter than Remove */
+/* The third action in the rail reads quieter than Remove. Declared after
+   .wl-remove and .wl-remove:hover, so the cascade already prefers it. */
 .bag-save {
-  color: var(--forest-700) !important;
-  font-weight: 600 !important;
+  color: var(--forest-700);
+  font-weight: 600;
 }
 
 .bag-save:hover {
-  color: var(--forest-900) !important;
+  color: var(--forest-900);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -1120,12 +1121,10 @@ body.drawer-open .compare-floating-bar {
     overflow: hidden;
     min-width: 0;
   }
-}
 
-/* --- GI pill vs the wishlist heart --------------------------------------
-   On narrow screens the registry pill grew under the floating heart and the
-   two collided. The pill now stops short of the button and truncates.      */
-@media (max-width: 720px) {
+  /* --- GI pill vs the wishlist heart --------------------------------------
+     On narrow screens the registry pill grew under the floating heart and the
+     two collided. The pill now stops short of the button and truncates.      */
   .pdp-stage-top-pill {
     box-sizing: border-box;
     max-width: calc(100% - 92px);

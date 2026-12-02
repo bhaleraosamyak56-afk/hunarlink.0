@@ -2693,12 +2693,14 @@ html.portal-wholesale body {
   padding: 6px 0;
 }
 
+/* Both rules sit after the base .fk-nav-item pair in the cascade, so they
+   win on order at equal specificity without !important. */
 .up-rail-danger {
-  color: var(--danger-600) !important;
+  color: var(--danger-600);
 }
 
 .up-rail-danger:hover {
-  background: #fff4f4 !important;
+  background: #fff4f4;
 }
 
 .up-prof-panel {

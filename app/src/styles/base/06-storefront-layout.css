@@ -750,10 +750,8 @@
   .header-controls { order: 2; gap: 13px; }
   .btn-login { padding: 9px 12px; font-size: 8.6px; letter-spacing: 0.09em; gap: 5px; }
   .search-kbd { display: none; }
-}
 
-/* ---- phone: one clean row, then the search ---- */
-@media (max-width: 640px) {
+  /* ---- phone: one clean row, then the search ---- */
   .site-header .header-inner {
     display: flex;
     flex-wrap: wrap;
@@ -801,12 +799,10 @@
     width: 34px;
     height: 34px;
   }
-}
 
-/* ---- phone metrics: brand + controls must share ONE line -----------------
-   Measured at 390px: 371px available. 34 seal + 8 + 78 wordmark = 120;
-   controls 26+26+112+32 with 9px gaps = 223. Total 343 + 10 gap = 353. Fits. */
-@media (max-width: 640px) {
+  /* ---- phone metrics: brand + controls must share ONE line -----------------
+     Measured at 390px: 371px available. 34 seal + 8 + 78 wordmark = 120;
+     controls 26+26+112+32 with 9px gaps = 223. Total 343 + 10 gap = 353. Fits. */
   .site-header .brand-emblem { width: 34px; height: 34px; }
   .site-header .brand-glyph { font-size: 17px; }
   .site-header .brand-logo { gap: 8px; }
@@ -1022,10 +1018,8 @@ html {
   .site-header .search-icon-svg {
     top: 10px;
   }
-}
 
-/* the two-row tablet rail is 98px, not 69 */
-@media (min-width: 641px) and (max-width: 920px) {
+  /* the two-row tablet rail is 98px, not 69 */
   html { --header-h: 98px; }
 }
 
