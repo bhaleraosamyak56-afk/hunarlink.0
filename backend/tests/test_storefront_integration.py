@@ -973,3 +973,33 @@ def test_11c_prune_never_suspends_a_real_registered_artisan(app_and_client, db_s
     # The directory labels a card by the artisan's store name.
     stores = {a["store_name"] for a in client.get("/api/v1/artisans").json()}
     assert "Genuine Loom Co" in stores
+
+
+def test_11d_restore_script_only_targets_runtime_profiles(app_and_client, db_session):
+    """The recovery tool must find real artisans and ignore seeded rows.
+
+    UUID version is the discriminator: seeded profiles are UUIDv5, runtime ones
+    UUIDv4. A restored row has to be v4 *and* SUSPENDED, so the 47 retired
+    catalogue artisans are never brought back.
+    """
+    from scripts.restore_real_artisans import _uuid_version
+    from scripts.seed_real_artisans import seed_artisans_and_catalog, stable_uuid
+    from app.models.base import new_uuid
+
+    _app, _client = app_and_client
+    seed_artisans_and_catalog(session_override=db_session)
+
+    # Seeded ids are version 5, runtime ids version 4 — the property the script
+    # depends on. Assert it rather than trusting it.
+    assert _uuid_version(stable_uuid("seller_profile", "any-artisan")) == "5"
+    assert _uuid_version(new_uuid()) == "4"
+
+    from sqlalchemy import select
+    from app.models.core_models import SellerProfile
+
+    suspended = [
+        sp for sp in db_session.scalars(select(SellerProfile)).all()
+        if sp.profile_status == "SUSPENDED"
+    ]
+    for sp in suspended:
+        assert _uuid_version(sp.id) == "5", "only seeded rows should end up suspended"
