@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections import defaultdict
 from datetime import date, datetime
@@ -50,6 +51,12 @@ from pathlib import Path
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
+
+# Settings load ".env" relative to the working directory, so running this from
+# the repository root would silently pick up the wrong (or no) configuration.
+# Switch to the backend folder first: the connection details live there.
+if Path.cwd().resolve() != BACKEND_ROOT:
+    os.chdir(BACKEND_ROOT)
 
 from sqlalchemy import bindparam, text  # noqa: E402
 from sqlalchemy.engine import Engine  # noqa: E402
@@ -488,6 +495,8 @@ def main() -> int:
     settings = get_settings()
     engine = create_db_engine(settings)
     print(f"Database: {engine.dialect.name}  ({engine.url.render_as_string(hide_password=True)})")
+    if engine.dialect.name == "sqlite":
+        print("  NOTE: this is a SQLite file, not TiDB. Check backend/.env if you meant to reach TiDB.")
     graph = Graph(engine)
 
     with engine.connect() as conn:
