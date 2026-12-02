@@ -108,6 +108,14 @@ export function pushRecentlyViewed(id) {
    /hunarlink/react/), so files in public/ must be referenced through it rather
    than from the server root — otherwise every image 404s under the subpath. */
 export function asset(path) {
+  const raw = String(path ?? '');
+  /* Absolute URLs are already complete: a CDN host (Cloudinary) or any other
+     external origin. Prefixing BASE_URL onto one produces
+     `/hunarlink.0/https://res.cloudinary.com/...`, which 404s, so anything with
+     a scheme is passed through untouched. `srcSetFor` already returns null for
+     paths it has no variants for, which lets a CDN image fall back cleanly to
+     this single `src`. */
+  if (/^(https?:)?\/\//i.test(raw) || raw.startsWith('data:')) return raw;
   const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
-  return `${base}/${String(path).replace(/^\//, '')}`;
+  return `${base}/${raw.replace(/^\//, '')}`;
 }

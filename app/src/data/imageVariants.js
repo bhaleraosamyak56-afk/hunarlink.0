@@ -154,6 +154,9 @@ export function srcSetFor(path, format = 'webp') {
    hero backdrops, portal banners), falling back to the source file. */
 export function hdSrcFor(path) {
   if (!path) return '';
+  /* Same rule as `asset()`: an absolute URL already points at its own host, so
+     prefixing BASE_URL would corrupt it. */
+  if (/^(https?:)?\/\//i.test(path)) return path;
   const widths = VARIANTS[path];
   if (!widths || !widths.length) return `${BASE}/${path}`;
   const maxW = widths[widths.length - 1];

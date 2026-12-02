@@ -24,16 +24,6 @@ export function buildThumbnails(product, catalogue) {
     return tight.length >= 2 ? tight : siblings(false);
   };
 
-  if (id === 'hl-waln-001' || product.legacyCode === 'hl-waln-001') {
-    return [
-      { label: 'Editorial View', img: 'assets/products/walnut_01.jpg' },
-      { label: 'Carving Detail', img: 'assets/products/thumb_detail.jpg' },
-      { label: 'Workshop', img: 'assets/products/thumb_workshop.jpg' },
-      { label: 'Artisan', img: 'assets/products/thumb_artisan.jpg' },
-      { label: 'Certificate', img: CERT }
-    ];
-  }
-
   if (guild === 'pashmina') {
     /* The detail shot depends on HOW the shawl was made. Kani is a tapestry
        weave, Sozni is needle embroidery, and a plain handwoven shawl is neither

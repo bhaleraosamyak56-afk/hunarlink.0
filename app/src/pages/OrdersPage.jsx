@@ -482,7 +482,7 @@ function OrderCard({
                 alt={item.title} width="64" height="54" loading="lazy" decoding="async" />
               <div className="orders-static-029">
                 <Link
-                  to={`/product?id=${encodeURIComponent(item.productId || 'hl-pash-001')}`} className="orders-static-030">
+                  to={`/product?id=${encodeURIComponent(item.productId || 'hl-gi-01')}`} className="orders-static-030">
                   {item.title}
                 </Link>
                 <div className="orders-static-031">

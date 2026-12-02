@@ -73,10 +73,15 @@ function normaliseAddress(a) {
 
 function normaliseGuildSlug(categorySlug = '') {
   const s = String(categorySlug || '').toLowerCase();
+  /* Order matters: "silk" is checked before the woollen families so that a
+     silk-on-silk carpet is not swept into the tweed guild, and the felt family
+     is matched on its own nouns so "namda" does not fall through to pashmina. */
+  if (s.includes('namda') || s.includes('gabba') || s.includes('wagguv') || s.includes('felt')) return 'namda';
+  if (s.includes('tweed') || s.includes('crewel') || s.includes('chain')) return 'tweed';
   if (s.includes('pashmina') || s.includes('sozni') || s.includes('kani') || s.includes('shawl')) return 'pashmina';
   if (s.includes('carpet') || s.includes('silk')) return 'silk-rugs';
-  if (s.includes('walnut') || s.includes('wood')) return 'walnut';
-  if (s.includes('papier') || s.includes('mache')) return 'papier-mache';
+  if (s.includes('walnut') || s.includes('wood') || s.includes('willow') || s.includes('shikara')) return 'walnut';
+  if (s.includes('papier') || s.includes('mache') || s.includes('basohli') || s.includes('painting')) return 'papier-mache';
   return s || 'pashmina';
 }
 
@@ -92,6 +97,8 @@ function craftPhotoForListing(sku = '', guild = 'pashmina') {
   if (guild === 'silk-rugs') return 'assets/products/silkrug_01.jpg';
   if (guild === 'walnut') return 'assets/products/walnut_01.jpg';
   if (guild === 'papier-mache') return 'assets/products/papier_01.jpg';
+  if (guild === 'namda') return 'assets/products/silkrug_02.jpg';
+  if (guild === 'tweed') return 'assets/products/pashmina_08.jpg';
   return 'assets/products/pashmina_01.jpg';
 }
 

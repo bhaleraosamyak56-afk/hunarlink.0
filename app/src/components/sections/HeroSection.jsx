@@ -27,30 +27,33 @@ const PLACES = [
 ];
 
 const BENTO = [
+  /* `id` must match a row in the seed dataset, because the card links straight
+     to /product?id=<id> and resolves its price from the live catalogue. These
+     were pointing at the old 96-product SKUs, which no longer exist. */
   {
-    id: 'hl-pash-002',
+    id: 'hl-gi-02',
     img: 'image_2.jpg',
-    alt: 'Jamawar Heirloom Stole',
+    alt: 'Kani Shawl',
     main: true,
-    pill: 'GI Certified Loom #108',
+    pill: 'GI Certified \u00b7 Kani',
     kicker: 'Kani Masterweave \u2022 Srinagar',
-    name: 'Jamawar Heirloom Stole'
+    name: 'Kani Shawl'
   },
   {
-    id: 'hl-waln-007',
+    id: 'hl-gi-12',
     img: 'image_3.jpg',
-    alt: 'Walnut Wood Lattice Carving',
+    alt: 'Kashmir Walnut Wood Carving',
     pill: 'GI Walnut',
     kicker: '300-Yr Seasoned Timber',
-    name: 'Lattice Carving'
+    name: 'Walnut Wood Carving'
   },
   {
-    id: 'hl-papr-008',
+    id: 'hl-gi-17',
     img: 'image_4.jpg',
-    alt: 'Persian Guldan Papier-Mache',
+    alt: 'Kashmir Paper Machie',
     pill: '24K Naqash',
     kicker: 'Hand-Painted Lacquer',
-    name: 'Persian Guldan'
+    name: 'Kashmir Paper Machie'
   }
 ];
 
