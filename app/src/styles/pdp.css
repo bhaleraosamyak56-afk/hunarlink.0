@@ -44,12 +44,14 @@
       text-decoration: underline;
     }
 
-    .pdp-back-arrow {
+    /* Qualifying with the crumb bar beats `.pdp-bc-left a` (0,1,1) on
+       specificity alone, so neither declaration needs `!important`. */
+    .pdp-bc-left a.pdp-back-arrow {
       font-size: 1rem;
       font-weight: 700;
-      color: #112A20 !important;
+      color: #112A20;
       margin-right: 4px;
-      text-decoration: none !important;
+      text-decoration: none;
     }
 
     .pdp-bc-current {
