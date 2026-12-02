@@ -448,9 +448,19 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
         stale_listings = db.scalars(
             select(SellerProductListing).where(SellerProductListing.seller_sku.notin_(seeded_skus))
         ).all()
+        # The `HL-` prefix guard that used to sit here was too narrow. Only the
+        # seeded catalogue uses `HL-`; a craft an artisan creates through the
+        # Seller Studio is written as `PRD-<CAT>-<hex>` (storefront/router.py,
+        # `_resolve_or_stage_studio_product`), so any artisan-authored product
+        # survived the prune and stayed on sale. That is how a database ended up
+        # reporting 19 active products against an 18-row catalogue.
+        #
+        # There is also no "EDITOR" or "STAFF" SKU family in this codebase, so
+        # deactivating every unseeded product cannot touch administrative data.
+        # Rows are still never deleted -- an existing order may reference them.
         deactivated_listings = 0
         for sl in stale_listings:
-            if sl.seller_sku.startswith("HL-") and sl.listing_status != "PAUSED":
+            if sl.listing_status != "PAUSED":
                 sl.listing_status = "PAUSED"
                 deactivated_listings += 1
 
@@ -461,7 +471,7 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
         ).all()
         deactivated_products = 0
         for prod in stale_products:
-            if prod.sku_root.startswith("HL-") and prod.is_active:
+            if prod.is_active:
                 prod.is_active = False
                 deactivated_products += 1
 
@@ -471,12 +481,24 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
         # `artisan_entities` was built above from the showcase + products, so it
         # already holds exactly the artisans this dataset keeps — no second list
         # to drift out of sync.
+        #
+        # Only profiles this seeder itself created are retired. A real artisan
+        # who registered through the site and was approved by an administrator
+        # is also ACTIVE, and suspending them here would take a genuine workshop
+        # offline just because its name is not in the seed file.
+        #
+        # The reliable signal is the id: this seeder derives every profile from
+        # `stable_uuid` (UUIDv5, version nibble "5"), while anything created at
+        # runtime via `new_uuid` is UUIDv4 (nibble "4"). Matching on the version
+        # digit is structural, so it survives a store being renamed, whereas
+        # matching the "<Name> Heritage Atelier" string would not.
         kept_seller_ids = {seller.id for _, seller in artisan_entities.values()}
         retired_artisans = 0
         for seller in db.scalars(select(SellerProfile)).all():
             if seller.id in kept_seller_ids:
                 continue
-            if seller.profile_status == "ACTIVE":
+            is_seeder_row = str(seller.id)[14:15] == "5"
+            if is_seeder_row and seller.profile_status == "ACTIVE":
                 seller.profile_status = "SUSPENDED"
                 retired_artisans += 1
         db.flush()

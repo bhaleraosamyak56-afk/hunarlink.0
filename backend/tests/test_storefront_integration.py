@@ -857,3 +857,119 @@ def test_11a_reseeding_retires_the_superseded_catalogue(app_and_client, db_sessi
 
     # And no artisan outside the six is left on the directory.
     assert len(client.get("/api/v1/artisans").json()) == 6
+
+
+def test_11b_prune_also_retires_artisan_authored_products(app_and_client, db_session):
+    """A studio-created product must not survive the catalogue prune.
+
+    The prune originally only deactivated `HL-` SKUs. Artisan-authored products
+    get `PRD-<CAT>-<hex>` from `_resolve_or_stage_studio_product`, so they were
+    skipped and a database could report 19 active products against an 18-row
+    catalogue. This pins both half of the fix: the row is retired, and it is not
+    deleted.
+    """
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+    from sqlalchemy import select
+    from app.models.core_models import Category, Product
+
+    _app, client = app_and_client
+    seed_artisans_and_catalog(session_override=db_session)
+
+    any_category = db_session.scalar(select(Category).limit(1))
+    studio_product = Product(
+        id="99999999-0000-4000-8000-00000000beef",
+        category_id=any_category.id,
+        created_by_user_id=None,
+        sku_root="PRD-PASH-DEADBEEF",
+        name="Artisan Authored Shawl",
+        slug="artisan-authored-shawl",
+        short_description="created through the seller studio",
+        description="created through the seller studio",
+        gi_status="PENDING_REVIEW",
+        approval_status="APPROVED",
+        is_active=True,
+    )
+    db_session.add(studio_product)
+    db_session.commit()
+
+    stats = seed_artisans_and_catalog(session_override=db_session)
+    assert stats["deactivated_products"] >= 1
+
+    active = client.get("/api/v1/catalog/products?limit=200").json()
+    assert len(active) == 18
+    assert all(p["title"] != "Artisan Authored Shawl" for p in active)
+
+    row = db_session.scalar(select(Product).where(Product.sku_root == "PRD-PASH-DEADBEEF"))
+    assert row is not None, "the row must be kept: an order may reference it"
+    assert row.is_active is False
+
+
+def test_11c_prune_never_suspends_a_real_registered_artisan(app_and_client, db_session):
+    """Retiring the old catalogue must not take a genuine workshop offline.
+
+    Seeded profiles are UUIDv5 (`stable_uuid`); anything created at runtime is
+    UUIDv4 (`new_uuid`). Only version-5 ids are retired, so an artisan who
+    registered through the site and was approved by an admin keeps their profile
+    even though their store name appears nowhere in the seed file.
+    """
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+    from sqlalchemy import select
+
+    from app.models.base import new_uuid, utcnow
+    from app.models.core_models import (
+        PlatformRole,
+        SellerProfile,
+        User,
+        UserRoleAssignment,
+    )
+
+    _app, client = app_and_client
+    seed_artisans_and_catalog(session_override=db_session)
+
+    user = User(
+        id=new_uuid(),
+        clerk_user_id=f"user_{new_uuid()}",
+        email="genuine@example.com",
+        first_name="Genuine",
+        last_name="Weaver",
+        display_name="Genuine Weaver",
+        account_status="ACTIVE",
+        account_role="ARTISAN",
+        created_at=utcnow(),
+    )
+    db_session.add(user)
+    db_session.flush()
+    real = SellerProfile(
+        id=new_uuid(),
+        user_id=user.id,
+        store_name="Genuine Loom Co",
+        store_slug="genuine-loom-co",
+        craft_specialty="Pashmina",
+        workshop_district="Budgam",
+        verification_path="STANDARD",
+        profile_status="ACTIVE",
+        verification_status="APPROVED",
+    )
+    # Registration also grants the DIRECT_SELLER platform role; the public
+    # directory requires an ACTIVE assignment, so the fixture needs one too.
+    seller_role = db_session.scalar(select(PlatformRole).where(PlatformRole.code == "DIRECT_SELLER"))
+    db_session.add(
+        UserRoleAssignment(
+            id=new_uuid(),
+            user_id=user.id,
+            platform_role_id=seller_role.id,
+            assignment_status="ACTIVE",
+            granted_at=utcnow(),
+        )
+    )
+    db_session.add(real)
+    db_session.commit()
+
+    seed_artisans_and_catalog(session_override=db_session)
+
+    refreshed = db_session.get(SellerProfile, real.id)
+    assert refreshed.profile_status == "ACTIVE", "a real artisan must not be suspended by the seeder"
+
+    # The directory labels a card by the artisan's store name.
+    stores = {a["store_name"] for a in client.get("/api/v1/artisans").json()}
+    assert "Genuine Loom Co" in stores
