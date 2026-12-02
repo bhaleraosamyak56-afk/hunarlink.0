@@ -93,6 +93,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const searchRef = useRef(null);
   const wrapRef = useRef(null);
+  const menuBtnRef = useRef(null);
 
   /* "/" focuses search, Escape clears it — carried over from the static build */
   useEffect(() => {
@@ -104,7 +105,10 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
         searchRef.current?.focus();
       }
       if (e.key === 'Escape' && mobileMenuOpen) {
+        /* Escape closes the menu and hands focus back to the toggle, so the
+           keyboard does not end up on a hidden element. */
         setMobileMenuOpen(false);
+        menuBtnRef.current?.focus();
       }
       if (e.key === 'Escape' && document.activeElement === searchRef.current) {
         setQuery('');
@@ -291,6 +295,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
               <button
                 type="button"
                 className="header-menu-toggle"
+                ref={menuBtnRef}
                 aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
                 aria-expanded={mobileMenuOpen}
                 aria-controls="section-nav-bar"
@@ -465,6 +470,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
                 id={`snav-${item.id}`}
                 data-target={item.section}
                 className={`snav-item${activeSection === item.id ? ' active' : ''}`}
+                aria-current={activeSection === item.id ? 'true' : undefined}
                 onClick={() => goSection(item.section)}
               >
                 {item.label}
