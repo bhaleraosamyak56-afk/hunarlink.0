@@ -33,7 +33,85 @@ def _seeded_copy(target: Path) -> Path:
         # one product nobody bought, one product with an order against it
         db.execute(text("UPDATE products SET is_active = 0 WHERE sku_root IN ('HL-GI-17','HL-GI-18')"))
         db.commit()
+        _add_one_order(db)
+        # one artisan with nothing behind them, one whose product was ordered
+        db.execute(
+            text(
+                "UPDATE seller_profiles SET profile_status = 'SUSPENDED' "
+                "WHERE id = (SELECT id FROM seller_profiles "
+                "            WHERE id NOT IN (SELECT seller_profile_id FROM "
+                "                             seller_product_listings l "
+                "                             JOIN products p ON p.id = l.product_id "
+                "                             WHERE p.sku_root = 'HL-GI-17') "
+                "            ORDER BY store_name LIMIT 1)"
+            )
+        )
+        db.execute(
+            text(
+                "UPDATE seller_profiles SET profile_status = 'SUSPENDED' "
+                "WHERE id = (SELECT seller_profile_id FROM seller_product_listings l "
+                "            JOIN products p ON p.id = l.product_id "
+                "            WHERE p.sku_root = 'HL-GI-17' LIMIT 1)"
+            )
+        )
+        db.commit()
     return target
+
+
+def _add_one_order(db) -> None:
+    """Put a single order against HL-GI-17 so the history paths are exercised."""
+    from datetime import datetime, timezone
+
+    order_id = "order-test-1"
+    group_id = "group-test-1"
+    row = db.execute(
+        text(
+            "SELECT l.id, l.seller_profile_id, p.id, v.id, u.id "
+            "FROM products p "
+            "JOIN seller_product_listings l ON l.product_id = p.id "
+            "JOIN product_variants v ON v.product_id = p.id "
+            "JOIN seller_profiles sp ON sp.id = l.seller_profile_id "
+            "JOIN users u ON u.id = sp.user_id "
+            "WHERE p.sku_root = 'HL-GI-17' LIMIT 1"
+        )
+    ).one()
+    listing_id, seller_id, product_id, variant_id, buyer_id = row
+
+    db.execute(
+        text(
+            "INSERT INTO retail_orders (id, order_number, customer_user_id, "
+            " shipping_address_snapshot_json, currency_code, subtotal_amount, "
+            " discount_amount, tax_amount, shipping_fee, total_amount, "
+            " payment_method, payment_status, fulfilment_status, created_at) "
+            "VALUES (:i, 'TEST-ORDER-1', :u, '{}', 'INR', :a, 0, 0, 0, :a, "
+            "        'COD', 'PENDING', 'CONFIRMED', :t)"
+        ),
+        {"i": order_id, "u": buyer_id, "a": 9000.0, "t": datetime.now(timezone.utc)},
+    )
+    db.execute(
+        text(
+            "INSERT INTO seller_fulfilment_groups (id, fulfilment_number, "
+            " retail_order_id, seller_profile_id, currency_code, subtotal_amount, "
+            " group_total_amount, fulfilment_status) "
+            "VALUES (:i, 'TEST-GROUP-1', :o, :s, 'INR', :a, :a, 'PENDING')"
+        ),
+        {"i": group_id, "o": order_id, "s": seller_id, "a": 9000.0},
+    )
+    db.execute(
+        text(
+            "INSERT INTO retail_order_items (id, retail_order_id, "
+            " seller_fulfilment_group_id, seller_listing_id, product_id, "
+            " product_variant_id, product_name_snapshot, sku_snapshot, "
+            " gi_status_snapshot, quantity, unit_price_snapshot, "
+            " discount_amount_snapshot, tax_amount_snapshot, line_total_amount, "
+            " currency_code) "
+            "VALUES ('item-test-1', :o, :g, :l, :p, :v, 'Kashmir Paper Machie', "
+            "        'HL-GI-17', 'GI', 5, :a, 0, 0, :a, 'INR')"
+        ),
+        {"o": order_id, "g": group_id, "l": listing_id, "p": product_id,
+         "v": variant_id, "a": 9000.0},
+    )
+    db.commit()
 
 
 def _run(db_path: Path, *args: str) -> subprocess.CompletedProcess:
@@ -66,19 +144,32 @@ def test_commit_removes_unused_rows_only(tmp_path):
     db = _seeded_copy(tmp_path / "commit.db")
     engine = create_engine(f"sqlite:///{db}")
 
-    with engine.connect() as c:
-        before = c.execute(text("SELECT COUNT(*) FROM products")).scalar()
+    def skus():
+        with engine.connect() as c:
+            return {
+                r[0]
+                for r in c.execute(text("SELECT sku_root FROM products WHERE is_active = 1"))
+            }
 
+    before = skus()
     result = _run(db, "--commit")
     assert result.returncode == 0, result.stderr
     assert "DELETED" in result.stdout
 
+    after = skus()
+    # identity, not arithmetic: the live catalogue is what it was, minus
+    # nothing -- commit may only remove rows that were already retired
+    assert after == before, "a live product was removed or a retired one survived"
+
     with engine.connect() as c:
-        after = c.execute(text("SELECT COUNT(*) FROM products")).scalar()
-        active = c.execute(text("SELECT COUNT(*) FROM products WHERE is_active = 1")).scalar()
-        # the live catalogue is untouched
-        assert active == before - 2, "the two retired rows should be gone now"
-        assert after == before - 2
+        gone = c.execute(
+            text("SELECT COUNT(*) FROM products WHERE sku_root = 'HL-GI-18'")
+        ).scalar()
+        held = c.execute(
+            text("SELECT COUNT(*) FROM products WHERE sku_root = 'HL-GI-17'")
+        ).scalar()
+    assert gone == 0, "the retired product with nothing behind it should be gone"
+    assert held == 1, "the product with an order line must survive"
 
 
 def test_protected_tables_are_never_deleted():
@@ -200,3 +291,71 @@ def test_backup_captures_exactly_what_commit_deletes(tmp_path):
     assert manifest["tables"]["products"] >= removed
     captured_listings = manifest["tables"].get("seller_product_listings", 0)
     assert captured_listings >= 1
+
+
+def test_purge_history_removes_every_retired_row_and_nothing_live(tmp_path):
+    """--purge-history is for databases whose orders are test data.
+
+    It should take every inactive row and every order, and it must not touch a
+    single live product or artisan. Orders are what the fixture has, so the
+    count assertions below are the guard: live rows in, the same live rows out.
+    """
+    db = _seeded_copy(tmp_path / "purge.db")
+    engine = create_engine(f"sqlite:///{db}")
+
+    def counts():
+        with engine.connect() as c:
+            return {
+                "products_live": c.execute(
+                    text("SELECT COUNT(*) FROM products WHERE is_active = 1")
+                ).scalar(),
+                "products_dead": c.execute(
+                    text("SELECT COUNT(*) FROM products WHERE is_active = 0")
+                ).scalar(),
+                "profiles_live": c.execute(
+                    text("SELECT COUNT(*) FROM seller_profiles WHERE profile_status = 'ACTIVE'")
+                ).scalar(),
+                "profiles_dead": c.execute(
+                    text("SELECT COUNT(*) FROM seller_profiles WHERE profile_status <> 'ACTIVE'")
+                ).scalar(),
+                "orders": c.execute(text("SELECT COUNT(*) FROM retail_orders")).scalar(),
+                "order_items": c.execute(text("SELECT COUNT(*) FROM retail_order_items")).scalar(),
+            }
+
+    before = counts()
+    assert before["products_dead"] > 0 and before["profiles_dead"] > 0
+    assert before["orders"] > 0, "the fixture needs an order for this to mean anything"
+
+    result = _run(db, "--purge-history", "--commit")
+    assert result.returncode == 0, result.stderr
+    assert "All statements ran in one transaction" in result.stdout
+
+    after = counts()
+    assert after["products_dead"] == 0, "every retired product should be gone"
+    assert after["profiles_dead"] == 0, "every retired profile should be gone"
+    assert after["orders"] == 0 and after["order_items"] == 0, "the history should be emptied"
+
+    # the part that matters: nothing live was caught in the blast
+    assert after["products_live"] == before["products_live"], "a live product was deleted"
+    assert after["profiles_live"] == before["profiles_live"], "a live artisan was deleted"
+
+
+def test_without_the_flag_history_is_still_kept(tmp_path):
+    """The default must stay safe: no flag, no order deletion."""
+    db = _seeded_copy(tmp_path / "noflag.db")
+    engine = create_engine(f"sqlite:///{db}")
+
+    with engine.connect() as c:
+        before = c.execute(text("SELECT COUNT(*) FROM retail_orders")).scalar()
+    assert before > 0
+
+    result = _run(db, "--commit")
+    assert result.returncode == 0, result.stderr
+
+    with engine.connect() as c:
+        after = c.execute(text("SELECT COUNT(*) FROM retail_orders")).scalar()
+        kept = c.execute(
+            text("SELECT COUNT(*) FROM products WHERE sku_root = 'HL-GI-17'")
+        ).scalar()
+    assert after == before, "orders must survive a run without --purge-history"
+    assert kept == 1, "the product held by its order history must survive"

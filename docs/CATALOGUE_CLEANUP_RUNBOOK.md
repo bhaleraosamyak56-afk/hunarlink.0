@@ -10,10 +10,17 @@ Read section 0 before running anything. The other sections are in order.
 
 ## 0. Before you start
 
-**What you are deleting.** 95 of 97 inactive products and 47 of 50 inactive
-artisan profiles, plus the 47 user accounts behind them. The remaining rows
-stay on purpose: two products (`HL-KANI-001`, `HL-KANI-002`) and three
-profiles (`samyak`, `Velly loom` ×2) have order lines or audit history.
+**What you are deleting.** Every inactive product and every inactive artisan
+profile, plus the user accounts behind them.
+
+A few rows are held back by order lines or audit entries. If those records are
+test data — as they are here — add `--purge-history` (section 6b) and they go
+too. Without it, the script keeps them and names the reason.
+
+**You can re-seed.** Running `python scripts/seed_real_artisans.py` rebuilds
+18 products, 6 artisans and the minimum of 5 from the seed file. That was
+tested against a database this cleanup had emptied, so "delete everything and
+put it back" is a real option, not a hope.
 
 **What this cannot fix.** `artisan_accounts` has 53 rows against 56
 `seller_profiles` rows. That is three profile rows with no account behind
@@ -166,14 +173,39 @@ command.
 
 ---
 
+## 6b. If you are deleting the test orders as well
+
+Only if the orders in this database are not real. It empties the commerce
+tables for the **whole database** — every order, payment, refund, payout,
+review and audit row — not just the ones tied to a retired product.
+
+```powershell
+python scripts/cleanup_inactive_catalogue.py --purge-history              # report
+python scripts/cleanup_inactive_catalogue.py --purge-history --backup backup-2026-11-27
+python scripts/cleanup_inactive_catalogue.py --purge-history --commit
+```
+
+The report gains a `HISTORY TO BE DELETED` section naming every table and how
+many rows it will lose. Read that section before committing: it is the list of
+things that will not exist afterwards.
+
+Re-seed afterwards with:
+
+```powershell
+python scripts/seed_real_artisans.py
+```
+
 ## 7. Verify
 
 ```powershell
 python scripts/cleanup_inactive_catalogue.py
 ```
 
-Now expect `products (active) 18` / `products (inactive) 0`,
-`profiles (active) 6` / `profiles (inactive) 3`.
+Now expect `products (active) 18` / `products (inactive) 0` and
+`profiles (inactive) 0`.
+
+Without `--purge-history`, three profiles still show as inactive — they are
+held by `audit_logs` and that is the correct outcome. With it, expect zero.
 
 Then check the storefront and the catalogue still validate:
 

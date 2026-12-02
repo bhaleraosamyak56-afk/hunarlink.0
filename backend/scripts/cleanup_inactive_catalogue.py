@@ -30,6 +30,13 @@ Usage
     python scripts/cleanup_inactive_catalogue.py --commit          # do it
     python scripts/cleanup_inactive_catalogue.py --keep-users      # rows only, no accounts
 
+Purging the history that blocks a removal
+    --purge-history empties the commerce records (orders, payments, refunds,
+    payouts, reviews, audit trail) in the same transaction, before the rows
+    are removed. Use it only when those records are test data: it deletes
+    every order, not just the ones tied to a retired product. Without it the
+    script keeps any row that is referenced and says so.
+
 Taking a backup
     --backup writes one JSON file per table holding every row this run would
     delete, plus a manifest. It is the same plan --commit executes, so the
@@ -364,7 +371,7 @@ def _hard_blockers(conn, graph: Graph, table: str, ids: list[str]) -> dict[str, 
     return hard
 
 
-def plan(conn, graph: Graph, keep_users: bool) -> None:
+def plan(conn, graph: Graph, keep_users: bool, purge_history: bool = False) -> None:
     print(RULE)
     print("WHAT IS CURRENTLY IN THE DATABASE")
     print(RULE)
@@ -397,9 +404,10 @@ def plan(conn, graph: Graph, keep_users: bool) -> None:
     removable, kept = [], []
     product_ids = [str(r[0]) for r in rows]
     per_product = _product_blockers_bulk(conn, graph, product_ids)
+    ignored = set(HISTORY_TABLES) if purge_history else set()
     for pid, sku, name in rows:
         b = per_product.get(str(pid), {})
-        hard = {t: n for t, n in b.items() if t in PROTECTED}
+        hard = {t: n for t, n in b.items() if t in PROTECTED and t not in ignored}
         if hard:
             kept.append((sku, name, hard))
         else:
@@ -431,13 +439,14 @@ def plan(conn, graph: Graph, keep_users: bool) -> None:
     portraits_only = _documents_are_only_portraits_bulk(conn, seller_ids)
     for sid, store, status in rows:
         b = per_seller.get(str(sid), {})
-        hard = {t: n for t, n in b.items() if t in PROTECTED}
+        hard = {t: n for t, n in b.items() if t in PROTECTED and t not in ignored}
         if "seller_documents" in hard and portraits_only.get(str(sid), False):
             hard.pop("seller_documents")
         # a passport carrying evidence must survive, so the profile that owns
         # it has to stay as well
         for t, n in graph.protected_descendants(conn, "seller_profiles", [str(sid)]).items():
-            hard[t] = hard.get(t, 0) + n
+            if t not in ignored:
+                hard[t] = hard.get(t, 0) + n
         (p_kept if hard else p_removable).append((store, status, b if not hard else hard))
 
     print(THIN)
@@ -451,6 +460,20 @@ def plan(conn, graph: Graph, keep_users: bool) -> None:
         print(f"  KEEP (history) {status:12} {str(store)[:30]:30} {detail}")
     print(THIN)
     print(f"  {len(p_removable)} removable, {len(p_kept)} kept for their history")
+
+    if purge_history:
+        print()
+        print("HISTORY TO BE DELETED")
+        order = _deletion_order(graph, HISTORY_TABLES)
+        total = 0
+        for table in sorted(order):
+            n = conn.execute(text(f"SELECT COUNT(*) FROM `{table}`")).scalar() or 0
+            if n:
+                total += int(n)
+                print(f"  WOULD DELETE  {table:40} {n}")
+        print(THIN)
+        print(f"  {total} row(s) across {len(order)} table(s)")
+        print("  Orders, payments, refunds, payouts, reviews and the audit trail.")
 
     if keep_users:
         return
@@ -466,9 +489,16 @@ def plan(conn, graph: Graph, keep_users: bool) -> None:
     print(f"  {len(user_ids)} user id(s)")
     u_removable, u_kept = [], []
     per_user = graph.blockers_per_id(conn, "users", user_ids)
+    # when the history is being emptied, a row that only blocks because of an
+    # order or an audit entry is no longer a blocker
+    ignored = set(HISTORY_TABLES) if purge_history else set()
     for uid in user_ids:
         b = per_user.get(uid, {})
-        hard = {t: n for t, n in b.items() if t in PROTECTED and t != "seller_documents"}
+        hard = {
+            t: n
+            for t, n in b.items()
+            if t in PROTECTED and t != "seller_documents" and t not in ignored
+        }
         (u_kept if hard else u_removable).append((uid, b if not hard else hard))
     for uid, b in u_removable:
         detail = ", ".join(f"{t}({n})" for t, n in sorted(b.items())) or "nothing points at it"
@@ -485,6 +515,11 @@ def main() -> int:
     parser.add_argument("--commit", action="store_true", help="actually delete (default is a report)")
     parser.add_argument("--keep-users", action="store_true", help="never touch users or accounts")
     parser.add_argument(
+        "--purge-history",
+        action="store_true",
+        help="also delete orders, payments, refunds, payouts, reviews and audit rows",
+    )
+    parser.add_argument(
         "--backup",
         metavar="DIRECTORY",
         default=None,
@@ -500,17 +535,81 @@ def main() -> int:
     graph = Graph(engine)
 
     with engine.connect() as conn:
-        plan(conn, graph, args.keep_users)
+        plan(conn, graph, args.keep_users, args.purge_history)
 
     if args.backup:
-        _backup(engine, graph, args.keep_users, Path(args.backup))
+        _backup(engine, graph, args.keep_users, Path(args.backup), args.purge_history)
 
     if not args.commit:
         print()
         print("Nothing was changed. Re-run with --commit to perform the deletions above.")
         return 0
 
-    return _commit(engine, graph, args.keep_users)
+    return _commit(engine, graph, args.keep_users, args.purge_history)
+
+
+# Everything that records a transaction. Emptied only under --purge-history,
+# and only for a database whose orders are test data. Children come before
+# parents below; the real order is computed from the live foreign keys.
+HISTORY_TABLES = [
+    "support_ticket_messages",
+    "tracking_events",
+    "return_status_history",
+    "refunds",
+    "payment_webhook_events",
+    "payment_status_history",
+    "payment_attempts",
+    "product_reviews",
+    "return_items",
+    "shipment_items",
+    "support_tickets",
+    "coupon_usage",
+    "return_requests",
+    "shipments",
+    "payouts",
+    "payments",
+    "stock_reservations",
+    "retail_order_status_history",
+    "retail_order_items",
+    "seller_fulfilment_groups",
+    "retail_orders",
+    "wholesale_order_items",
+    "wholesale_orders",
+    "craft_claim_evidence",
+    "craft_verification_events",
+    "craft_unboxing_verifications",
+    "craft_product_claims",
+    "audit_logs",
+]
+
+
+def _deletion_order(graph: "Graph", tables: list[str]) -> list[str]:
+    """Arrange these tables so a child is always emptied before its parent.
+
+    Read from the live foreign keys rather than a hand-written list, because
+    the deployed schema has drifted from the DDL. A cycle is tolerated: the
+    table is emptied later rather than skipped.
+    """
+    wanted = [t for t in tables if t in graph.exists]
+    wanted_set = set(wanted)
+    order: list[str] = []
+    seen: set[str] = set()
+
+    def visit(table: str, stack: set[str]) -> None:
+        if table in seen or table in stack:
+            return
+        stack.add(table)
+        for child, _column in graph.children.get(table, []):
+            if child in wanted_set and child != table:
+                visit(child, stack)
+        stack.discard(table)
+        if table not in seen:
+            seen.add(table)
+            order.append(table)
+
+    for table in wanted:
+        visit(table, set())
+    return order
 
 
 # Tables whose rows the plan can remove. Order matters for a restore: parents
@@ -531,7 +630,7 @@ BACKUP_ORDER = [
 ]
 
 
-def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path) -> None:
+def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path, purge_history: bool = False) -> None:
     """Save every row the commit would delete, before anything is deleted.
 
     Reads the plan rather than the deletions: the point is to capture the
@@ -636,6 +735,30 @@ def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path) -> No
             path.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
             manifest["tables"][table] = len(rows)
 
+    # history is captured whole, because the commit empties the tables
+    if purge_history:
+        with engine.connect() as conn:
+            for table in _deletion_order(graph, HISTORY_TABLES):
+                stmt = text(f"SELECT * FROM `{table}`")
+                rows = []
+                for row in conn.execute(stmt).mappings():
+                    record = {}
+                    for key, value in row.items():
+                        if isinstance(value, (bytes, bytearray)):
+                            value = value.hex()
+                        elif isinstance(value, (datetime, date)):
+                            value = value.isoformat()
+                        elif isinstance(value, Decimal):
+                            value = str(value)
+                        record[str(key)] = value
+                    rows.append(record)
+                if not rows:
+                    continue
+                (out_dir / f"history_{table}.json").write_text(
+                    json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8"
+                )
+                manifest["tables"][f"history_{table}"] = len(rows)
+
     (out_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2), encoding="utf-8"
     )
@@ -651,7 +774,7 @@ def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path) -> No
     print("  Restore order is the file order: parents first.")
 
 
-def _commit(engine: Engine, graph: Graph, keep_users: bool) -> int:
+def _commit(engine: Engine, graph: Graph, keep_users: bool, purge_history: bool = False) -> int:
     """Delete the rows the report classified as removable, children first.
 
     Everything runs inside one transaction. If any statement fails — a foreign
@@ -660,20 +783,34 @@ def _commit(engine: Engine, graph: Graph, keep_users: bool) -> int:
     """
     deleted: list[tuple[str, int]] = []
     with engine.begin() as conn:
+        # ------------------------------------------------------------ history
+        # Emptied first: it is what blocks the catalogue rows from going, and
+        # it is the part that cannot be undone. Same transaction, so a failure
+        # later still leaves every order in place.
+        if purge_history:
+            for table in _deletion_order(graph, HISTORY_TABLES):
+                n = conn.execute(text(f"DELETE FROM `{table}`")).rowcount
+                if n:
+                    deleted.append((table, n))
+
         # ------------------------------------------------------------ products
         inactive_products = _ids(
             conn, "SELECT `id` FROM `products` WHERE `is_active` = 0"
         )
         per_product = _product_blockers_bulk(conn, graph, inactive_products)
+        ignored = set(HISTORY_TABLES) if purge_history else set()
         removable_products = [
             pid
             for pid in inactive_products
-            if not any(t in PROTECTED for t in per_product.get(pid, {}))
+            if not any(t in PROTECTED and t not in ignored for t in per_product.get(pid, {}))
         ]
         for pid in removable_products:
             # re-check at commit time: the report is only a snapshot, and this
             # is the statement that would destroy the evidence
-            if graph.protected_descendants(conn, "products", [pid]):
+            if any(
+                t not in ignored
+                for t in graph.protected_descendants(conn, "products", [pid])
+            ):
                 continue
             _delete_product(conn, graph, pid, deleted)
 
@@ -691,11 +828,12 @@ def _commit(engine: Engine, graph: Graph, keep_users: bool) -> int:
             sellers = graph.blockers_per_id(conn, "seller_profiles", list(profile_of.values()))
             portraits = _documents_are_only_portraits_bulk(conn, list(profile_of.values()))
 
+            ignored = set(HISTORY_TABLES) if purge_history else set()
             for uid in user_ids:
                 hard_user = {
                     t: n
                     for t, n in per_user.get(uid, {}).items()
-                    if t in PROTECTED and t != "seller_documents"
+                    if t in PROTECTED and t != "seller_documents" and t not in ignored
                 }
                 if hard_user:
                     continue
@@ -703,15 +841,29 @@ def _commit(engine: Engine, graph: Graph, keep_users: bool) -> int:
                 hard_seller = {
                     t: n
                     for t, n in sellers.get(pid, {}).items()
-                    if t in PROTECTED
+                    if t in PROTECTED and t not in ignored
                 }
                 if "seller_documents" in hard_seller and portraits.get(pid, False):
                     hard_seller.pop("seller_documents")
                 if hard_seller:
                     continue
-                if graph.protected_descendants(conn, "seller_profiles", [pid]):
+                if any(
+                    t not in ignored
+                    for t in graph.protected_descendants(conn, "seller_profiles", [pid])
+                ):
                     continue
                 _delete_seller(conn, graph, pid, uid, deleted)
+
+        # -------------------------------------------------- history, again
+        # A product kept for its order history still owns those order lines,
+        # and under --purge-history the orders go anyway. Clearing the
+        # commerce tables a second time is what closes the loop: the first
+        # pass emptied everything that was already unblocked.
+        if purge_history:
+            for table in _deletion_order(graph, HISTORY_TABLES):
+                n = conn.execute(text(f"DELETE FROM `{table}`")).rowcount
+                if n:
+                    deleted.append((table, n))
 
     print()
     print(RULE)
