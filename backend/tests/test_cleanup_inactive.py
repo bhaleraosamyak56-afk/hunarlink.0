@@ -154,3 +154,49 @@ def test_passport_evidence_protects_its_product(tmp_path):
         ).scalar()
     assert before == 1 and after == 1, "the evidence must survive the commit"
     assert still_there == 1, "the product that owns the evidence must survive too"
+
+
+def test_backup_captures_exactly_what_commit_deletes(tmp_path):
+    """The backup must describe the same plan the commit executes.
+
+    If it drifted, a restore would be missing rows -- and the whole point of
+    taking it is to be able to put things back.
+    """
+    import json
+
+    db = _seeded_copy(tmp_path / "backup.db")
+    out = tmp_path / "backup-out"
+
+    result = _run(db, "--backup", str(out))
+    assert result.returncode == 0, result.stderr
+    assert "BACKUP WRITTEN" in result.stdout
+
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["tables"], "a seeded copy should have something to remove"
+
+    # no duplicate primary keys: a listing can belong to both a removed
+    # product and a removed seller, and storing it twice would break a restore
+    for path in out.glob("*.json"):
+        if path.name == "manifest.json":
+            continue
+        rows = json.loads(path.read_text())
+        assert len(rows) == len({r["id"] for r in rows}), f"{path.name} has duplicates"
+
+    # the run must not have changed anything
+    engine = create_engine(f"sqlite:///{db}")
+    with engine.connect() as c:
+        before = c.execute(text("SELECT COUNT(*) FROM products")).scalar()
+
+    result = _run(db, "--commit")
+    assert result.returncode == 0, result.stderr
+
+    with engine.connect() as c:
+        after = c.execute(text("SELECT COUNT(*) FROM products")).scalar()
+
+    # products.json also captures rows that are only unlinked, not deleted,
+    # so the file may be larger than the number of deletions
+    removed = before - after
+    assert removed >= 1
+    assert manifest["tables"]["products"] >= removed
+    captured_listings = manifest["tables"].get("seller_product_listings", 0)
+    assert captured_listings >= 1

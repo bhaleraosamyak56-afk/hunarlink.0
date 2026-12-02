@@ -26,19 +26,37 @@ Safety
 
 Usage
     python scripts/cleanup_inactive_catalogue.py                  # report only
+    python scripts/cleanup_inactive_catalogue.py --backup out/     # save what would go
     python scripts/cleanup_inactive_catalogue.py --commit          # do it
     python scripts/cleanup_inactive_catalogue.py --keep-users      # rows only, no accounts
+
+Taking a backup
+    --backup writes one JSON file per table holding every row this run would
+    delete, plus a manifest. It is the same plan --commit executes, so the
+    file is exactly what you would need to put things back. There is no
+    restore command: the rows are plain JSON so they can be re-inserted by
+    hand or fed to whatever your host provides.
 """
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 from collections import defaultdict
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
+
+# Settings load ".env" relative to the working directory, so running this from
+# the repository root would silently pick up the wrong (or no) configuration.
+# Switch to the backend folder first: the connection details live there.
+if Path.cwd().resolve() != BACKEND_ROOT:
+    os.chdir(BACKEND_ROOT)
 
 from sqlalchemy import bindparam, text  # noqa: E402
 from sqlalchemy.engine import Engine  # noqa: E402
@@ -48,6 +66,26 @@ from app.core.database import create_db_engine  # noqa: E402
 
 RULE = "=" * 78
 THIN = "-" * 78
+
+
+def _rows_to_json(conn, table: str, column: str, ids: list[str]) -> list[dict]:
+    """Every row of `table` that a delete of these ids would take with it."""
+    stmt = text(f"SELECT * FROM `{table}` WHERE `{column}` IN :ids").bindparams(
+        bindparam("ids", expanding=True)
+    )
+    out = []
+    for row in conn.execute(stmt, {"ids": ids}).mappings():
+        record = {}
+        for key, value in row.items():
+            if isinstance(value, (bytes, bytearray)):
+                value = value.hex()
+            elif isinstance(value, (datetime, date)):
+                value = value.isoformat()
+            elif isinstance(value, Decimal):
+                value = str(value)
+            record[str(key)] = value
+        out.append(record)
+    return out
 
 # Tables that are pure derived detail of a row we are removing. Deleting the
 # parent makes these meaningless, so they go first. Everything else is treated
@@ -446,15 +484,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--commit", action="store_true", help="actually delete (default is a report)")
     parser.add_argument("--keep-users", action="store_true", help="never touch users or accounts")
+    parser.add_argument(
+        "--backup",
+        metavar="DIRECTORY",
+        default=None,
+        help="write every row this run would delete to JSON files in DIRECTORY",
+    )
     args = parser.parse_args()
 
     settings = get_settings()
     engine = create_db_engine(settings)
     print(f"Database: {engine.dialect.name}  ({engine.url.render_as_string(hide_password=True)})")
+    if engine.dialect.name == "sqlite":
+        print("  NOTE: this is a SQLite file, not TiDB. Check backend/.env if you meant to reach TiDB.")
     graph = Graph(engine)
 
     with engine.connect() as conn:
         plan(conn, graph, args.keep_users)
+
+    if args.backup:
+        _backup(engine, graph, args.keep_users, Path(args.backup))
 
     if not args.commit:
         print()
@@ -462,6 +511,144 @@ def main() -> int:
         return 0
 
     return _commit(engine, graph, args.keep_users)
+
+
+# Tables whose rows the plan can remove. Order matters for a restore: parents
+# first, so re-inserting the files top to bottom satisfies the foreign keys.
+BACKUP_ORDER = [
+    "products",
+    "product_variants",
+    "product_images",
+    "craft_passports",
+    "seller_product_listings",
+    "seller_verification_applications",
+    "seller_documents",
+    "artisan_capabilities",
+    "user_role_assignments",
+    "artisan_accounts",
+    "seller_profiles",
+    "users",
+]
+
+
+def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path) -> None:
+    """Save every row the commit would delete, before anything is deleted.
+
+    Reads the plan rather than the deletions: the point is to capture the
+    rows while they still exist. The product and profile selections are
+    recomputed exactly the way _commit computes them, so the files match what
+    will actually be removed.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    manifest = {"tables": {}, "note": "rows this cleanup would delete, captured before deletion"}
+
+    with engine.connect() as conn:
+        product_ids = [
+            pid
+            for pid in _ids(conn, "SELECT `id` FROM `products` WHERE `is_active` = 0")
+            if not any(
+                t in PROTECTED for t in _product_blockers(conn, graph, [pid])
+            )
+            and not graph.protected_descendants(conn, "products", [pid])
+        ]
+
+        profile_ids: list[str] = []
+        user_ids: list[str] = []
+        if not keep_users:
+            pairs = conn.execute(
+                text(
+                    "SELECT sp.`user_id`, sp.`id` FROM `seller_profiles` sp "
+                    "WHERE sp.`profile_status` <> 'ACTIVE'"
+                )
+            ).all()
+            for u, p in pairs:
+                if any(
+                    t in PROTECTED
+                    for t in _hard_blockers(conn, graph, "users", [str(u)])
+                    if t != "seller_documents"
+                ):
+                    continue
+                sellers = graph.blockers(conn, "seller_profiles", [str(p)])
+                hard = {t: n for t, n in sellers.items() if t in PROTECTED}
+                if "seller_documents" in hard and _documents_are_only_portraits(conn, [str(p)]):
+                    hard.pop("seller_documents")
+                if hard or graph.protected_descendants(conn, "seller_profiles", [str(p)]):
+                    continue
+                profile_ids.append(str(p))
+                user_ids.append(str(u))
+
+        variant_ids = _variant_ids(conn, product_ids)
+        for table in BACKUP_ORDER:
+            if table not in graph.exists:
+                continue
+            rows: list[dict] = []
+            try:
+                if table == "products":
+                    # plus any inactive product authored by a removed user:
+                    # _delete_seller removes those, and a restore needs them
+                    authored = [
+                        str(r[0])
+                        for r in conn.execute(
+                            text(
+                                "SELECT `id` FROM `products` WHERE `created_by_user_id` IN :ids"
+                            ).bindparams(bindparam("ids", expanding=True)),
+                            {"ids": user_ids},
+                        ).all()
+                    ] if user_ids else []
+                    merged = {
+                        r["id"]: r
+                        for r in _rows_to_json(conn, table, "id", product_ids)
+                        + _rows_to_json(conn, table, "id", authored)
+                    }
+                    rows = list(merged.values())
+                elif table == "product_variants":
+                    rows = _rows_to_json(conn, table, "id", variant_ids)
+                elif table == "product_images":
+                    rows = _rows_to_json(conn, table, "product_id", product_ids)
+                elif table == "craft_passports":
+                    rows = _rows_to_json(conn, table, "product_id", product_ids)
+                elif table == "seller_product_listings":
+                    # a listing can belong to both a removed product and a
+                    # removed seller; without deduping it is stored twice and a
+                    # restore would collide on the primary key
+                    merged = {
+                        r["id"]: r
+                        for r in _rows_to_json(conn, table, "product_id", product_ids)
+                        + _rows_to_json(conn, table, "seller_profile_id", profile_ids)
+                    }
+                    rows = list(merged.values())
+                elif table in ("seller_verification_applications", "seller_documents", "artisan_capabilities"):
+                    rows = _rows_to_json(conn, table, "seller_profile_id", profile_ids)
+                elif table == "artisan_accounts":
+                    rows = _rows_to_json(conn, table, "id", user_ids)
+                elif table == "seller_profiles":
+                    rows = _rows_to_json(conn, table, "id", profile_ids)
+                elif table == "users":
+                    rows = _rows_to_json(conn, table, "id", user_ids)
+                elif table == "user_role_assignments":
+                    rows = _rows_to_json(conn, table, "user_id", user_ids)
+            except Exception as exc:  # noqa: BLE001 - a shape we did not expect
+                print(f"  ! {table}: could not be captured ({type(exc).__name__})")
+                continue
+            if not rows:
+                continue
+            path = out_dir / f"{table}.json"
+            path.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
+            manifest["tables"][table] = len(rows)
+
+    (out_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
+    total = sum(manifest["tables"].values())
+    print()
+    print(RULE)
+    print(f"BACKUP WRITTEN  {out_dir.resolve()}")
+    print(RULE)
+    for table, n in manifest["tables"].items():
+        print(f"  {table:34} {n}")
+    print(THIN)
+    print(f"  {total} row(s) across {len(manifest['tables'])} file(s)")
+    print("  Restore order is the file order: parents first.")
 
 
 def _commit(engine: Engine, graph: Graph, keep_users: bool) -> int:
