@@ -57,7 +57,10 @@ button {
    1. Top Utility Bar & Sticky Main Header
    ========================================================================== */
 .utility-bar {
-  display: none !important; /* Compulsory header starts cleanly at top matching reference image */
+  /* Off by design: the reference layout starts cleanly at the sticky header.
+     No other rule sets `display` on this element, so a plain declaration is
+     enough — the `!important` was guarding against a rule that is gone. */
+  display: none;
   background-color: var(--forest-950);
   color: rgba(255, 255, 255, 0.85);
   font-size: 0.72rem;
