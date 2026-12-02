@@ -248,7 +248,7 @@ export default function OrdersPage() {
               )}
             </div>
 
-            <h3 className="orders-static-009">Filters</h3>
+            <h2 className="orders-static-009">Filters</h2>
 
             <div className="orders-static-010">
               <div className="orders-static-011">

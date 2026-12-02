@@ -471,6 +471,10 @@ export default function AdminPage() {
       </header>
 
       <main className="up-container pages-portal-adminpage-static-002" id="main-content" >
+        {/* The console had no h1 at all, so screen-reader users got no page
+            name and the heading outline started at h2. Visually hidden: the
+            header already names the console. */}
+        <h1 className="sr-only">HunarLink Admin Console</h1>
         <div className="pages-portal-adminpage-static-003" >
           {TABS.map((t) => {
             const pendingCount =
