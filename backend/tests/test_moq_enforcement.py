@@ -143,10 +143,10 @@ def test_catalogue_publishes_the_minimum_so_the_buyer_can_be_told(app_and_client
 def test_reseeding_does_not_reset_an_artisans_minimum(app_and_client, db_session):
     """`apply_gi_catalogue.py` is documented as safe to re-run.
 
-    It updates every column of an existing listing *except* the minimum, which
-    it only ever sets when creating a new row. That is load-bearing: a seller
-    who sets "fives" must not have it silently reset to one next time the
-    catalogue is applied. Pinned here so it cannot regress.
+    The seed now declares a minimum (5), so a naive upsert would stomp any
+    value an artisan had chosen. The seeder therefore applies the seed value
+    only while the row is still on the default of 1 — a seller who has set 8
+    keeps 8. Pinned here so it cannot regress.
     """
     from sqlalchemy import text
 
@@ -163,8 +163,9 @@ def test_reseeding_does_not_reset_an_artisans_minimum(app_and_client, db_session
     ).fetchone()
     assert row is not None, "the seeder must publish at least one listing"
 
+    # A value the artisan chose, different from anything the seed declares.
     db_session.execute(
-        text("UPDATE seller_product_listings SET min_order_qty = 5 WHERE id = :i"),
+        text("UPDATE seller_product_listings SET min_order_qty = 8 WHERE id = :i"),
         {"i": row[0]},
     )
     db_session.commit()
@@ -175,4 +176,45 @@ def test_reseeding_does_not_reset_an_artisans_minimum(app_and_client, db_session
         text("SELECT min_order_qty FROM seller_product_listings WHERE id = :i"),
         {"i": row[0]},
     ).fetchone()
-    assert after[0] == 5, f"re-seeding reset {row[1]} back to {after[0]}"
+    assert after[0] == 8, f"re-seeding overwrote {row[1]} to {after[0]}"
+
+
+def test_the_shipped_catalogue_declares_a_minimum_within_stock(app_and_client, db_session):
+    """The published seed's own numbers must be buyable.
+
+    A minimum above the available stock is a listing nobody can ever add to a
+    bag: the popup would offer five and checkout would refuse. Checked against
+    the real seed file, so editing one without the other fails here.
+    """
+    import json
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from app.models.core_models import SellerProductListing
+
+    _app, _client = app_and_client
+    seed = json.loads(
+        (Path(__file__).resolve().parents[1] / "scripts" / "heritage_catalog_seed.json").read_text()
+    )
+    for product in seed["products"]:
+        stock = int(product.get("stock") or 0)
+        minimum = int(product.get("minOrder") or 1)
+        assert minimum >= 1, f"{product['id']}: minimum must be at least 1"
+        assert stock >= 1, f"{product['id']}: needs stock to be buyable"
+        assert minimum <= stock, (
+            f"{product['id']} ({product['title']}): minimum {minimum} "
+            f"exceeds the stock of {stock}, so it can never be ordered"
+        )
+
+    # and after seeding, every listing really carries it
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+
+    seed_artisans_and_catalog(session_override=db_session)
+    listings = db_session.scalars(
+        select(SellerProductListing).where(SellerProductListing.listing_status == "ACTIVE")
+    ).all()
+    assert len(listings) == 18
+    for listing in listings:
+        assert (listing.min_order_qty or 0) >= 1
+        assert listing.min_order_qty <= (listing.max_order_qty or listing.min_order_qty)

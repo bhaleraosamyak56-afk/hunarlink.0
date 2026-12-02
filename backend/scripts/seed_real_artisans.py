@@ -628,6 +628,12 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
                 or db.scalar(select(SellerProductListing).where(SellerProductListing.seller_sku == sku_code))
             )
             stock_qty = max(1, int(p.get("stock") or 5))
+            # How many a buyer must order. Defaults to 1 (sold singly) so any
+            # product without the key behaves exactly as before. Never allowed
+            # to exceed stock, or the listing could not be bought at all.
+            min_qty = max(1, int(p.get("minOrder") or 1))
+            if min_qty > stock_qty:
+                min_qty = stock_qty
             if listing is None:
                 listing = SellerProductListing(
                     id=listing_uuid,
@@ -639,7 +645,7 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
                     selling_price=price_dec,
                     compare_at_mrp=orig_dec,
                     currency_code="INR",
-                    min_order_qty=1,
+                    min_order_qty=min_qty,
                     max_order_qty=stock_qty,
                     listing_status="ACTIVE",
                 )
@@ -653,6 +659,11 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
                 listing.selling_price = price_dec
                 listing.compare_at_mrp = orig_dec
                 listing.max_order_qty = stock_qty
+                # The seed only seeds: once an artisan has chosen a minimum,
+                # a re-run must not silently overwrite it. Apply the seed value
+                # only while the row is still on the default of 1.
+                if p.get("minOrder") is not None and (listing.min_order_qty or 1) <= 1:
+                    listing.min_order_qty = min_qty
                 listing.listing_status = "ACTIVE"
             db.flush()
 

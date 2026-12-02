@@ -64,6 +64,7 @@ await build({
 const require_ = createRequire(import.meta.url);
 const mod = require_(path.join(dir, 'out.cjs'));
 
+// The real shipped values: minimum 5, maximum 10.
 const PRODUCT = {
   id: 'h1',
   title: 'Kashmir Willow Bat',
@@ -72,7 +73,7 @@ const PRODUCT = {
   mrp: 260250,
   guildLabel: 'Walnut Woodcarving',
   minOrderQty: 5,
-  maxOrderQty: 24,
+  maxOrderQty: 10,
 };
 
 let pass = 0;

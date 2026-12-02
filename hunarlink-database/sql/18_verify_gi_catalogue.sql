@@ -172,8 +172,8 @@ WHERE l.`listing_status` = 'ACTIVE'
     OR (l.`max_order_qty` IS NOT NULL AND l.`max_order_qty` < l.`min_order_qty`)
   );
 
--- Q8. Which crafts are sold in sets? A quick read of the artisan's choices.
---     All 1 by default; anything higher means buyers must order that many.
+-- Q8. Which crafts are sold in sets? The published catalogue sets a minimum
+--     of 5 on every craft, so five `minimum` rows of 5 is the expected result.
 SELECT
   p.`sku_root`          AS sku,
   p.`name`              AS gi_craft,
