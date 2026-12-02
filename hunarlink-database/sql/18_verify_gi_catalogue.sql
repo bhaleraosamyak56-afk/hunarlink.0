@@ -8,13 +8,19 @@
 -- only SELECTs — nothing here writes, drops or locks anything.
 --
 -- Expected result for a healthy database:
---   Q1  2 rows   -> 18 and 18
---   Q2 18 rows   -> one row per GI craft, each with 1 active listing
---   Q3  6 rows   -> the six showcase artisans, 18 listings between them
+--   Q1  1 row    -> active_products 18, active_listings 18, active_artisans 6
+--   Q2 18 rows   -> one row per GI craft, listing_count 1 on every row
+--   Q3  6 rows   -> the six showcase artisans, active_listings summing to 18
 --   Q4  0 rows   -> nothing outside the catalogue is live
---   Q5  0 rows   -> every image path points at a real file
+--   Q5  0 rows   -> every image is a local asset path or an absolute CDN URL
+--   Q6  1 row    -> active 18, inactive > 0 (superseded rows kept, not deleted)
+--
+-- Q5 checks the *shape* of the path, not that the file exists: SQL cannot see
+-- the repo. Use scripts/verify_catalogue.py for the on-disk check.
 -- =============================================================================
 
+-- Change this if your database is not named `hunarlink`. If you run a
+-- statement without a USE, TiDB reports "No database selected".
 USE `hunarlink`;
 
 -- -----------------------------------------------------------------------------
