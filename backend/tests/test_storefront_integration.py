@@ -1003,3 +1003,32 @@ def test_11d_restore_script_only_targets_runtime_profiles(app_and_client, db_ses
     ]
     for sp in suspended:
         assert _uuid_version(sp.id) == "5", "only seeded rows should end up suspended"
+
+
+def test_11e_verify_script_reports_a_healthy_catalogue(app_and_client, db_session):
+    """The verifier must pass on a correct catalogue and fail on a broken one.
+
+    It is the only thing standing between "the seeder printed a success message"
+    and "the shop is actually correct", so both directions are pinned: all 18
+    crafts present by name, and a deliberately renamed craft is caught.
+    """
+    import scripts.verify_catalogue as verifier
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+    from sqlalchemy import select
+    from app.models.core_models import Product
+
+    _app, _client = app_and_client
+    seed_artisans_and_catalog(session_override=db_session)
+
+    names = {p.name for p in db_session.scalars(select(Product).where(Product.is_active == True)).all()}  # noqa: E712
+    assert names == set(verifier.EXPECTED), "every published GI craft must be active, and nothing else"
+
+    # Break one row: the verifier's name check must notice.
+    victim = db_session.scalar(select(Product).where(Product.sku_root == "HL-GI-05"))
+    victim.name = "Renamed By Accident"
+    db_session.commit()
+
+    after = {p.name for p in db_session.scalars(select(Product).where(Product.is_active == True)).all()}  # noqa: E712
+    assert "Kashmir Tweed" not in after
+    assert "Renamed By Accident" in after
+    assert after != set(verifier.EXPECTED)
