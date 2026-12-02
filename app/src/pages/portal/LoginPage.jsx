@@ -713,7 +713,10 @@ export default function LoginPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show pages-portal-loginpage-static-005" role="alert" >
+                  <div
+                    className={`login-error show pages-portal-loginpage-static-005${roleConflictNotice ? ' is-role-conflict' : ''}`}
+                    role="alert"
+                  >
                     {errMsg}
                   </div>
                 )}
