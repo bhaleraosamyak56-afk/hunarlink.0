@@ -4,6 +4,7 @@ import {
   decideAdminCraftClaim,
   fetchAdminCraftClaims
 } from '../../services/craftproofApi.js';
+import './AdminCraftProofTab.inline.css';
 
 const STATUS_FILTERS = [
   { id: '', label: 'All Claims' },
@@ -65,10 +66,10 @@ export default function AdminCraftProofTab({ adminToken, toast }) {
 
   return (
     <div className="section-card">
-      <div className="section-card-head" style={{ flexWrap: 'wrap', gap: 10 }}>
+      <div className="section-card-head components-craftproof-admincraftprooftab-static-001" >
         <div>
           <h3 className="section-card-title">CraftProof &mdash; Human Claim Verification Desk</h3>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-500)', margin: '2px 0 0' }}>
+          <p className="u-muted components-craftproof-admincraftprooftab-static-002" >
             Only Human Administrators here can promote a product claim to{' '}
             <strong>HUMAN_VERIFIED</strong> or <strong>THIRD_PARTY_VERIFIED</strong> on the public QR Craft Passport.
           </p>
@@ -78,7 +79,7 @@ export default function AdminCraftProofTab({ adminToken, toast }) {
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+      <div className="components-craftproof-admincraftprooftab-static-003" >
         {STATUS_FILTERS.map((f) => (
           <button
             key={f.id || 'all'}
@@ -92,23 +93,23 @@ export default function AdminCraftProofTab({ adminToken, toast }) {
       </div>
 
       {loading ? (
-        <p style={{ fontSize: '0.88rem', opacity: 0.7 }}>Loading CraftProof claims…</p>
+        <p className="components-craftproof-admincraftprooftab-static-004" >Loading CraftProof claims…</p>
       ) : items.length === 0 ? (
-        <p style={{ fontSize: '0.88rem', opacity: 0.75 }}>No craft claims match this filter.</p>
+        <p className="components-craftproof-admincraftprooftab-static-005" >No craft claims match this filter.</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="components-craftproof-admincraftprooftab-static-006" >
           {items.map((cl) => (
-            <div key={cl.claim_id} className="cp-claim-item" style={{ background: '#fffdf8' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+            <div key={cl.claim_id} className="cp-claim-item components-craftproof-admincraftprooftab-static-007" >
+              <div className="u-row u-row--gap-2 u-row--start u-row--between u-row--wrap" >
                 <div>
-                  <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>
+                  <div className="components-craftproof-admincraftprooftab-static-008" >
                     <strong>{cl.product_name}</strong> &middot; {cl.artisan_store_name} ({cl.artisan_district || 'J&K'}) &middot;{' '}
-                    <Link to={`/passport/${cl.passport_code}`} target="_blank" rel="noreferrer" style={{ color: '#14382a', fontWeight: 700 }}>
+                    <Link to={`/passport/${cl.passport_code}`} target="_blank" rel="noreferrer" className="components-craftproof-admincraftprooftab-static-009" >
                       Open QR Passport ({cl.passport_code}) ↗
                     </Link>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.94rem', marginTop: 3 }}>
-                    [{cl.claim_type}] {cl.claim_title}: <span style={{ fontWeight: 500 }}>{cl.claim_value}</span>
+                  <div className="components-craftproof-admincraftprooftab-static-010" >
+                    [{cl.claim_type}] {cl.claim_title}: <span className="components-craftproof-admincraftprooftab-static-011" >{cl.claim_value}</span>
                   </div>
                 </div>
                 <span className={`cp-badge cp-badge--${cl.verification_status}`}>
@@ -117,41 +118,39 @@ export default function AdminCraftProofTab({ adminToken, toast }) {
               </div>
 
               {cl.evidence?.length > 0 ? (
-                <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 8, background: '#eff6ff', fontSize: '0.78rem', color: '#1e3a8a' }}>
+                <div className="components-craftproof-admincraftprooftab-static-012" >
                   <strong>Attached Evidence ({cl.evidence.length}):</strong>
                   {cl.evidence.map((ev) => (
                     <div key={ev.evidence_id}>
                       &bull; {ev.evidence_type}: {ev.original_filename || ev.external_reference_url || ev.caption}
-                      {ev.sha256_hash && <span style={{ fontFamily: 'monospace' }}> (SHA-256: {ev.sha256_hash.slice(0, 14)}…)</span>}
+                      {ev.sha256_hash && <span className="components-craftproof-admincraftprooftab-static-013" > (SHA-256: {ev.sha256_hash.slice(0, 14)}…)</span>}
                     </div>
                   ))}
                 </div>
               ) : (
-                <div style={{ marginTop: 6, fontSize: '0.76rem', color: '#92400e' }}>
+                <div className="components-craftproof-admincraftprooftab-static-014" >
                   No supporting evidence file uploaded yet for this claim.
                 </div>
               )}
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 8, marginTop: 10 }}>
+              <div className="components-craftproof-admincraftprooftab-static-015" >
                 <input
                   type="text"
                   aria-label="Human review notes"
                   placeholder="Mandatory human review notes (recorded on public timeline)..."
                   value={notesByClaim[cl.claim_id] ?? cl.decision_notes ?? ''}
-                  onChange={(e) => setNotesByClaim({ ...notesByClaim, [cl.claim_id]: e.target.value })}
-                  style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: '0.82rem' }}
+                  onChange={(e) => setNotesByClaim({ ...notesByClaim, [cl.claim_id]: e.target.value })} className="components-craftproof-admincraftprooftab-static-016"
                 />
                 <input
                   type="text"
                   aria-label="Verification authority"
                   placeholder="Authority (e.g. CDI / HunarLink Desk)"
                   value={authorityByClaim[cl.claim_id] ?? cl.verified_by_authority ?? 'HunarLink Human Verification Desk'}
-                  onChange={(e) => setAuthorityByClaim({ ...authorityByClaim, [cl.claim_id]: e.target.value })}
-                  style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: '0.82rem' }}
+                  onChange={(e) => setAuthorityByClaim({ ...authorityByClaim, [cl.claim_id]: e.target.value })} className="components-craftproof-admincraftprooftab-static-016"
                 />
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+              <div className="components-craftproof-admincraftprooftab-static-017" >
                 <button
                   type="button"
                   className="cp-btn cp-btn-primary cp-btn-sm"

@@ -1,0 +1,46 @@
+/* Exact static styles extracted from components/seller/ClusterOffersPanel.jsx; compare before altering. */
+
+.components-seller-clusterofferspanel-static-001.components-seller-clusterofferspanel-static-001 {
+  font-size: 0.8rem;
+  margin: 2px 0 0;
+}
+
+.components-seller-clusterofferspanel-static-002.components-seller-clusterofferspanel-static-002 {
+  font-size: 0.84rem;
+  opacity: 0.7;
+}
+
+.components-seller-clusterofferspanel-static-003.components-seller-clusterofferspanel-static-003 {
+  font-size: 0.84rem;
+  opacity: 0.75;
+}
+
+.components-seller-clusterofferspanel-static-004.components-seller-clusterofferspanel-static-004 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.components-seller-clusterofferspanel-static-005.components-seller-clusterofferspanel-static-005 {
+  font-family: monospace;
+}
+
+.components-seller-clusterofferspanel-static-006.components-seller-clusterofferspanel-static-006 {
+  margin-left: 8px;
+}
+
+.components-seller-clusterofferspanel-static-007.components-seller-clusterofferspanel-static-007 {
+  margin: 6px 0;
+  font-size: 0.83rem;
+  color: var(--color-pdp-body);
+}
+
+.components-seller-clusterofferspanel-static-008.components-seller-clusterofferspanel-static-008 {
+  font-size: 0.78rem;
+  color: var(--color-pdp-meta);
+}
+
+.components-seller-clusterofferspanel-static-009.components-seller-clusterofferspanel-static-009 {
+  display: flex;
+  gap: 6px;
+}

@@ -1,0 +1,98 @@
+/* Exact static styles extracted from components/craftproof/AdminCraftProofTab.jsx; compare before altering. */
+
+.components-craftproof-admincraftprooftab-static-001.components-craftproof-admincraftprooftab-static-001 {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.components-craftproof-admincraftprooftab-static-002.components-craftproof-admincraftprooftab-static-002 {
+  font-size: 0.82rem;
+  margin: 2px 0 0;
+}
+
+.components-craftproof-admincraftprooftab-static-003.components-craftproof-admincraftprooftab-static-003 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.components-craftproof-admincraftprooftab-static-004.components-craftproof-admincraftprooftab-static-004 {
+  font-size: 0.88rem;
+  opacity: 0.7;
+}
+
+.components-craftproof-admincraftprooftab-static-005.components-craftproof-admincraftprooftab-static-005 {
+  font-size: 0.88rem;
+  opacity: 0.75;
+}
+
+.components-craftproof-admincraftprooftab-static-006.components-craftproof-admincraftprooftab-static-006 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.components-craftproof-admincraftprooftab-static-007.components-craftproof-admincraftprooftab-static-007 {
+  background: var(--color-passport-ivory-white);
+}
+
+.components-craftproof-admincraftprooftab-static-008.components-craftproof-admincraftprooftab-static-008 {
+  font-size: 0.76rem;
+  color: var(--color-passport-muted);
+}
+
+.components-craftproof-admincraftprooftab-static-009.components-craftproof-admincraftprooftab-static-009 {
+  color: var(--color-pdp-forest);
+  font-weight: 700;
+}
+
+.components-craftproof-admincraftprooftab-static-010.components-craftproof-admincraftprooftab-static-010 {
+  font-weight: 700;
+  font-size: 0.94rem;
+  margin-top: 3px;
+}
+
+.components-craftproof-admincraftprooftab-static-011.components-craftproof-admincraftprooftab-static-011 {
+  font-weight: 500;
+}
+
+.components-craftproof-admincraftprooftab-static-012.components-craftproof-admincraftprooftab-static-012 {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-legacy-eff6ff);
+  font-size: 0.78rem;
+  color: var(--color-passport-proof-blue);
+}
+
+.components-craftproof-admincraftprooftab-static-013.components-craftproof-admincraftprooftab-static-013 {
+  font-family: monospace;
+}
+
+.components-craftproof-admincraftprooftab-static-014.components-craftproof-admincraftprooftab-static-014 {
+  margin-top: 6px;
+  font-size: 0.76rem;
+  color: var(--color-legacy-92400e);
+}
+
+.components-craftproof-admincraftprooftab-static-015.components-craftproof-admincraftprooftab-static-015 {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.components-craftproof-admincraftprooftab-static-016.components-craftproof-admincraftprooftab-static-016 {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-passport-border);
+  font-size: 0.82rem;
+}
+
+.components-craftproof-admincraftprooftab-static-017.components-craftproof-admincraftprooftab-static-017 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}

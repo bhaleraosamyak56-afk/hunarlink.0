@@ -8,6 +8,7 @@ import {
   fetchB2BRfqs,
   submitB2BQuote
 } from '../../services/apiClient.js';
+import './B2BQuotesPanel.inline.css';
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -162,7 +163,7 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
   }
 
   return (
-    <div className="wp-card" style={{ marginTop: 22 }}>
+    <div className="wp-card components-wholesale-b2bquotespanel-static-001" >
       <div className="wp-card-head">
         <div>
           <h3>Corporate Gifting &amp; Formal B2B Quote Desk</h3>
@@ -175,22 +176,13 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
       </div>
 
       {error && (
-        <div
-          style={{
-            marginBottom: 12,
-            padding: '10px 12px',
-            borderRadius: 8,
-            background: '#fef2f2',
-            color: '#991b1b',
-            fontSize: '0.84rem'
-          }}
-        >
+        <div className="components-wholesale-b2bquotespanel-static-002">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleCreateRfq} style={{ display: 'grid', gap: 12, marginBottom: 20 }}>
-        <div className="wp-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+      <form onSubmit={handleCreateRfq} className="components-wholesale-b2bquotespanel-static-003" >
+        <div className="wp-form-grid components-wholesale-b2bquotespanel-static-004" >
           <div>
             <label htmlFor="b2b-rfq-title" className="wp-label">RFQ / Gifting Campaign Title *</label>
             <input
@@ -235,7 +227,7 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
           </div>
         </div>
 
-        <div className="wp-form-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1fr', gap: 10 }}>
+        <div className="wp-form-grid components-wholesale-b2bquotespanel-static-005" >
           <div>
             <label htmlFor="b2b-rfq-desc" className="wp-label">Gift Box / Assortment Specification *</label>
             <input
@@ -307,19 +299,9 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
 
       {isDealerOrAdmin && rfqs.length > 0 && (
         <form
-          onSubmit={handleDealerQuoteSubmit}
-          style={{
-            padding: 12,
-            borderRadius: 10,
-            background: '#faf7f2',
-            border: '1px solid rgba(0,0,0,0.08)',
-            marginBottom: 16,
-            display: 'grid',
-            gap: 8
-          }}
-        >
-          <strong style={{ fontSize: '0.86rem' }}>Dealer / Admin Quote Response</strong>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8 }}>
+          onSubmit={handleDealerQuoteSubmit} className="components-wholesale-b2bquotespanel-static-006">
+          <strong className="components-wholesale-b2bquotespanel-static-007" >Dealer / Admin Quote Response</strong>
+          <div className="components-wholesale-b2bquotespanel-static-008" >
             <select
               aria-label="Select target RFQ for quote"
               className="wp-select"
@@ -362,14 +344,14 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
               required
             />
           </div>
-          <button type="submit" className="wp-btn-sm outline" disabled={submitting} style={{ width: 'fit-content' }}>
+          <button type="submit" className="wp-btn-sm outline components-wholesale-b2bquotespanel-static-009" disabled={submitting} >
             Submit Dealer Quote
           </button>
         </form>
       )}
 
       {loading ? (
-        <p style={{ fontSize: '0.85rem', opacity: 0.7 }}>Loading B2B RFQs…</p>
+        <p className="components-wholesale-b2bquotespanel-static-010" >Loading B2B RFQs…</p>
       ) : rfqs.length > 0 ? (
         <div className="wp-queue-list">
           {rfqs.map((rfq) => (
@@ -384,28 +366,16 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
                 </span>
               </div>
               {rfq.items?.map((it) => (
-                <div key={it.rfq_item_id} style={{ fontSize: '0.82rem', color: 'var(--text-700)', marginBottom: 4 }}>
+                <div key={it.rfq_item_id} className="components-wholesale-b2bquotespanel-static-011" >
                   {it.requested_quantity} {it.unit_of_measure} &times; {it.item_description}
                   {it.target_unit_price ? ` (Target ${inr(it.target_unit_price)}/unit)` : ''}
                 </div>
               ))}
               {rfq.quotes?.length > 0 && (
-                <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
+                <div className="components-wholesale-b2bquotespanel-static-012" >
                   {rfq.quotes.map((q) => (
                     <div
-                      key={q.quote_id}
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: 8,
-                        background: '#f5f2eb',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 8,
-                        fontSize: '0.82rem'
-                      }}
-                    >
+                      key={q.quote_id} className="u-row u-row--gap-2 u-row--between u-row--wrap components-wholesale-b2bquotespanel-static-013">
                       <div>
                         <strong>{q.quote_number}</strong> &middot; {q.dealership_name || 'Verified Dealer'} &middot;{' '}
                         <strong>{inr(q.total_amount)}</strong> ({q.lead_time_days}d lead) &middot;{' '}
@@ -434,23 +404,12 @@ export default function B2BQuotesPanel({ toast, isDealerOrAdmin = false }) {
       ) : null}
 
       {orders.length > 0 && (
-        <div style={{ marginTop: 16 }}>
-          <h4 style={{ margin: '0 0 8px' }}>Converted B2B Wholesale Orders ({orders.length})</h4>
-          <div style={{ display: 'grid', gap: 6 }}>
+        <div className="components-wholesale-b2bquotespanel-static-014" >
+          <h4 className="components-wholesale-b2bquotespanel-static-015" >Converted B2B Wholesale Orders ({orders.length})</h4>
+          <div className="components-wholesale-b2bquotespanel-static-016" >
             {orders.map((o) => (
               <div
-                key={o.wholesale_order_id}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  background: '#ecfdf5',
-                  fontSize: '0.82rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 8
-                }}
-              >
+                key={o.wholesale_order_id} className="components-wholesale-b2bquotespanel-static-017">
                 <span>
                   <strong>{o.order_number}</strong> ({o.order_source})
                 </span>

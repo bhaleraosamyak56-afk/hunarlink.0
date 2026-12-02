@@ -9,6 +9,7 @@ import {
 import { adminPasswordLogin, canAttemptBackend } from '../../services/apiClient.js';
 import { srcSetFor } from '../../data/imageVariants.js';
 import '../../styles/admin-login.css';
+import './AdminLoginPage.inline.css';
 
 /* ==========================================================================
    AdminLoginPage — Dedicated Allowlisted Email + Password Admin Sign-In
@@ -146,7 +147,7 @@ export default function AdminLoginPage({
 
           <div className="admin-login-form-panel">
             {checking ? (
-              <div className="admin-login-form-heading" style={{ marginBottom: 0 }}>
+              <div className="admin-login-form-heading pages-portal-adminloginpage-static-001" >
                 <p className="admin-login-eyebrow">VERIFYING SESSION</p>
                 <h2>Checking Admin Access&hellip;</h2>
                 <p>
@@ -187,27 +188,11 @@ export default function AdminLoginPage({
                   </div>
 
                   <div className="admin-login-field">
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
-                      }}
-                    >
+                    <div className="pages-portal-adminloginpage-static-002">
                       <label htmlFor="admin-password">Password</label>
                       <button
                         type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        style={{
-                          background: 'none',
-                          border: 0,
-                          padding: 0,
-                          color: '#8f6b43',
-                          fontSize: '10px',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
+                        onClick={() => setShowPassword((v) => !v)} className="pages-portal-adminloginpage-static-003">
                         {showPassword ? 'Hide' : 'Show'}
                       </button>
                     </div>
@@ -243,20 +228,10 @@ export default function AdminLoginPage({
                       />
                     </div>
                   ) : (
-                    <div style={{ textAlign: 'right', marginBottom: '0.75rem' }}>
+                    <div className="pages-portal-adminloginpage-static-004" >
                       <button
                         type="button"
-                        onClick={() => setMfaPrompted(true)}
-                        style={{
-                          background: 'none',
-                          border: 0,
-                          padding: 0,
-                          color: '#8f6b43',
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
+                        onClick={() => setMfaPrompted(true)} className="pages-portal-adminloginpage-static-005">
                         Have 2FA enabled? Enter authenticator code
                       </button>
                     </div>

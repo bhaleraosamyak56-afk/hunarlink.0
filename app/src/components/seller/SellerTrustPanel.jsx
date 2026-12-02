@@ -7,6 +7,7 @@ import {
   fetchSellerReturns
 } from '../../services/apiClient.js';
 import { formatINR } from '../../utils/legacy.js';
+import './SellerTrustPanel.inline.css';
 
 export default function SellerTrustPanel({ toast }) {
   const { getToken, isSignedIn } = useClerkBridge();
@@ -57,12 +58,12 @@ export default function SellerTrustPanel({ toast }) {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '16px', marginTop: '18px' }}>
+    <div className="components-seller-sellertrustpanel-static-001" >
       <div className="section-card">
         <div className="section-card-head">
           <div>
             <h3 className="section-card-title">Artisan Escrow Payouts</h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+            <p className="u-muted components-seller-sellertrustpanel-static-002" >
               Order settlements stay in buyer-protection escrow (`ON_HOLD`) until delivery &amp; CraftProof unboxing pass with zero open returns.
             </p>
           </div>
@@ -70,33 +71,33 @@ export default function SellerTrustPanel({ toast }) {
         </div>
 
         {payouts.length === 0 ? (
-          <p style={{ fontSize: '0.84rem', color: 'var(--text-500)', margin: 0 }}>
+          <p className="u-muted components-seller-sellertrustpanel-static-003" >
             No database payout obligations recorded yet. Paid Razorpay orders automatically populate your escrow ledger here.
           </p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+          <div className="components-seller-sellertrustpanel-static-004" >
+            <table className="components-seller-sellertrustpanel-static-005" >
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                  <th style={{ padding: '8px' }}>Payout Ref</th>
-                  <th style={{ padding: '8px' }}>Order</th>
-                  <th style={{ padding: '8px' }}>Net Payout</th>
-                  <th style={{ padding: '8px' }}>Escrow Status</th>
-                  <th style={{ padding: '8px' }}>Dispute Guard</th>
+                <tr className="components-seller-sellertrustpanel-static-006" >
+                  <th className="components-seller-sellertrustpanel-static-007" >Payout Ref</th>
+                  <th className="components-seller-sellertrustpanel-static-007" >Order</th>
+                  <th className="components-seller-sellertrustpanel-static-007" >Net Payout</th>
+                  <th className="components-seller-sellertrustpanel-static-007" >Escrow Status</th>
+                  <th className="components-seller-sellertrustpanel-static-007" >Dispute Guard</th>
                 </tr>
               </thead>
               <tbody>
                 {payouts.map((p) => (
-                  <tr key={p.payout_id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                    <td style={{ padding: '8px', fontFamily: 'monospace', fontSize: '0.76rem' }}>{p.payout_reference}</td>
-                    <td style={{ padding: '8px' }}>{p.order_number || p.retail_order_id || '—'}</td>
-                    <td style={{ padding: '8px', fontWeight: 700 }}>{formatINR(p.net_payout_amount)}</td>
-                    <td style={{ padding: '8px' }}>
+                  <tr key={p.payout_id} className="components-seller-sellertrustpanel-static-008" >
+                    <td className="components-seller-sellertrustpanel-static-009" >{p.payout_reference}</td>
+                    <td className="components-seller-sellertrustpanel-static-007" >{p.order_number || p.retail_order_id || '—'}</td>
+                    <td className="components-seller-sellertrustpanel-static-010" >{formatINR(p.net_payout_amount)}</td>
+                    <td className="components-seller-sellertrustpanel-static-007" >
                       <span className={`status-chip${p.payout_status === 'SETTLED' ? ' live' : ''}`}>
                         {p.payout_status}
                       </span>
                     </td>
-                    <td style={{ padding: '8px', fontSize: '0.78rem' }}>
+                    <td className="components-seller-sellertrustpanel-static-011" >
                       {p.escrow_blocked
                         ? `Held (${p.open_return_count} returns, ${p.unboxing_alert_count} unboxing alerts)`
                         : 'Clear for release'}
@@ -113,7 +114,7 @@ export default function SellerTrustPanel({ toast }) {
         <div className="section-card-head">
           <div>
             <h3 className="section-card-title">Customer Return Requests</h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+            <p className="u-muted components-seller-sellertrustpanel-static-002" >
               Acknowledge and inspect buyer return claims directly synced to order escrow.
             </p>
           </div>
@@ -121,29 +122,22 @@ export default function SellerTrustPanel({ toast }) {
         </div>
 
         {returns.length === 0 ? (
-          <p style={{ fontSize: '0.84rem', color: 'var(--text-500)', margin: 0 }}>
+          <p className="u-muted components-seller-sellertrustpanel-static-003" >
             No customer return requests assigned to your workshop.
           </p>
         ) : (
-          <div style={{ display: 'grid', gap: '10px' }}>
+          <div className="components-seller-sellertrustpanel-static-012" >
             {returns.map((r) => (
               <div
-                key={r.return_id}
-                style={{
-                  padding: '12px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(0,0,0,0.1)',
-                  background: '#faf7f2'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                key={r.return_id} className="components-seller-sellertrustpanel-static-013">
+                <div className="components-seller-sellertrustpanel-static-014" >
                   <strong>{r.return_number} &middot; {r.order_number || r.retail_order_id}</strong>
                   <span className="status-chip">{r.return_status}</span>
                 </div>
-                <div style={{ fontSize: '0.82rem', marginTop: 4 }}>
+                <div className="components-seller-sellertrustpanel-static-015" >
                   Reason: <strong>{r.reason_code}</strong> — {r.reason_details}
                 </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                <div className="components-seller-sellertrustpanel-static-016" >
                   {r.return_status === 'REQUESTED' && (
                     <button
                       type="button"

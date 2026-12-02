@@ -1,0 +1,103 @@
+/* Exact static styles extracted from pages/portal/LoginPage.jsx; compare before altering. */
+
+.pages-portal-loginpage-static-001.pages-portal-loginpage-static-001 {
+  padding: 1rem 0;
+}
+
+.pages-portal-loginpage-static-002.pages-portal-loginpage-static-002 {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.pages-portal-loginpage-static-003.pages-portal-loginpage-static-003 {
+  width: 100%;
+  justify-content: center;
+}
+
+.pages-portal-loginpage-static-004.pages-portal-loginpage-static-004 {
+  margin-bottom: 0.75rem;
+}
+
+.pages-portal-loginpage-static-005.pages-portal-loginpage-static-005 {
+  margin-bottom: 0.85rem;
+}
+
+.pages-portal-loginpage-static-006.pages-portal-loginpage-static-006 {
+  background: var(--color-ivory);
+  border: 1px solid var(--color-checkout-note-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.pages-portal-loginpage-static-007.pages-portal-loginpage-static-007 {
+  font-weight: 700;
+  color: var(--color-pdp-forest);
+  margin-bottom: 6px;
+}
+
+.pages-portal-loginpage-static-008.pages-portal-loginpage-static-008 {
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.pages-portal-loginpage-static-009.pages-portal-loginpage-static-009 {
+  margin-top: 3px;
+}
+
+.pages-portal-loginpage-static-010.pages-portal-loginpage-static-010 {
+  color: var(--color-legacy-0b3a26);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.pages-portal-loginpage-static-011.pages-portal-loginpage-static-011 {
+  color: var(--color-legacy-b33818);
+}
+
+.pages-portal-loginpage-static-012.pages-portal-loginpage-static-012 {
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+.pages-portal-loginpage-static-013.pages-portal-loginpage-static-013 {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+
+.pages-portal-loginpage-static-014.pages-portal-loginpage-static-014 {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+.pages-portal-loginpage-static-015.pages-portal-loginpage-static-015 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pages-portal-loginpage-static-016.pages-portal-loginpage-static-016 {
+  margin-bottom: 0;
+}
+
+.pages-portal-loginpage-static-017.pages-portal-loginpage-static-017 {
+  border: none;
+  background: transparent;
+  color: var(--color-legacy-c75b39);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.pages-portal-loginpage-static-018.pages-portal-loginpage-static-018 {
+  margin-top: 1rem;
+}

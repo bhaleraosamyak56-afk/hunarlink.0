@@ -158,6 +158,11 @@
   --color-legacy-f7f4ee: #f7f4ee;
   --color-legacy-rgb-714df3b4a8: rgba(159, 42, 15, 0.22);
 
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-rgb-051d3b1a67: rgba(15, 23, 20, 0.58);
+  --color-legacy-eff6ff: #eff6ff;
+  --color-legacy-8f6b43: #8f6b43;
+
   /* Existing semantic aliases keep untouched sections compatible. */
   --bg-ivory: var(--color-ivory);
   --bg-ivory-alt: var(--color-ivory-alt);

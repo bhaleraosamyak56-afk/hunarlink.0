@@ -1,0 +1,121 @@
+/* Exact static styles extracted from components/seller/ListingPassportModal.jsx; compare before altering. */
+
+.components-seller-listingpassportmodal-static-001.components-seller-listingpassportmodal-static-001 {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: var(--color-legacy-rgb-051d3b1a67);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.components-seller-listingpassportmodal-static-002.components-seller-listingpassportmodal-static-002 {
+  width: 100%;
+  max-width: 740px;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.components-seller-listingpassportmodal-static-003.components-seller-listingpassportmodal-static-003 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.components-seller-listingpassportmodal-static-004.components-seller-listingpassportmodal-static-004 {
+  margin: 0;
+  font-family: var(--font-serif, Georgia, serif);
+}
+
+.components-seller-listingpassportmodal-static-005.components-seller-listingpassportmodal-static-005 {
+  color: var(--color-passport-danger-strong);
+  font-size: 0.84rem;
+  margin-bottom: 10px;
+}
+
+.components-seller-listingpassportmodal-static-006.components-seller-listingpassportmodal-static-006 {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--color-passport-metric-bg);
+  margin-bottom: 14px;
+}
+
+.components-seller-listingpassportmodal-static-007.components-seller-listingpassportmodal-static-007 {
+  padding: 6px;
+}
+
+.components-seller-listingpassportmodal-static-008.components-seller-listingpassportmodal-static-008 {
+  width: 96px;
+  height: 96px;
+}
+
+.components-seller-listingpassportmodal-static-009.components-seller-listingpassportmodal-static-009 {
+  flex: 1;
+  min-width: 220px;
+}
+
+.components-seller-listingpassportmodal-static-010.components-seller-listingpassportmodal-static-010 {
+  margin-bottom: 6px;
+}
+
+.components-seller-listingpassportmodal-static-011.components-seller-listingpassportmodal-static-011 {
+  font-family: monospace;
+}
+
+.components-seller-listingpassportmodal-static-012.components-seller-listingpassportmodal-static-012 {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  color: var(--color-pdp-meta);
+}
+
+.components-seller-listingpassportmodal-static-013.components-seller-listingpassportmodal-static-013 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.components-seller-listingpassportmodal-static-014.components-seller-listingpassportmodal-static-014 {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-passport-border);
+  font-size: 0.82rem;
+}
+
+.components-seller-listingpassportmodal-static-015.components-seller-listingpassportmodal-static-015 {
+  flex: 1;
+  min-width: 200px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-passport-border);
+  font-size: 0.82rem;
+}
+
+.components-seller-listingpassportmodal-static-016.components-seller-listingpassportmodal-static-016 {
+  font-size: 0.88rem;
+}
+
+.components-seller-listingpassportmodal-static-017.components-seller-listingpassportmodal-static-017 {
+  font-size: 0.85rem;
+}
+
+.components-seller-listingpassportmodal-static-018.components-seller-listingpassportmodal-static-018 {
+  margin-top: 8px;
+}
+
+.components-seller-listingpassportmodal-static-019.components-seller-listingpassportmodal-static-019 {
+  font-size: 0.75rem;
+  color: var(--color-passport-muted);
+}
+
+.components-seller-listingpassportmodal-static-020.components-seller-listingpassportmodal-static-020 {
+  margin: 0;
+}
+
+.components-seller-listingpassportmodal-static-021.components-seller-listingpassportmodal-static-021 {
+  display: none;
+}

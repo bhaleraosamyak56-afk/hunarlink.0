@@ -33,6 +33,7 @@ import {
   IconUpload,
   IconUser
 } from '../components/LineIcons.jsx';
+import './ProfilePage.inline.css';
 
 const AVATAR_SWATCHES = [
   { hex: '#B4471F', name: 'Kashmiri Terracotta' },
@@ -617,9 +618,8 @@ export default function ProfilePage() {
                   type="file"
                   accept="image/*"
                   aria-label="Upload profile photo"
-                  style={{ display: 'none' }}
                   ref={photoInput}
-                  onChange={uploadAvatar}
+                  onChange={uploadAvatar} className="pages-profilepage-static-001"
                 />
               </label>
             </div>
@@ -681,7 +681,7 @@ export default function ProfilePage() {
           {/* LEFT SIDEBAR RAIL */}
           <aside className="fk-sidebar up-prof-sidebar" aria-label="Profile sections">
             <div className="fk-nav-card up-prof-nav-card">
-              <div className="fk-nav-section" style={{ padding: '6px 0' }}>
+              <div className="fk-nav-section pages-profilepage-static-002" >
                 <Link to="/orders" className="fk-nav-group-link up-prof-orders-link">
                   <span className="up-nav-row-label">
                     <IconPackage size={16} />
@@ -757,7 +757,7 @@ export default function ProfilePage() {
                     <span>DPDP Data &amp; Consents</span>
                   </span>
                 </button>
-                <Link to="/orders" className="fk-nav-item" style={{ textDecoration: 'none' }}>
+                <Link to="/orders" className="fk-nav-item pages-profilepage-static-003" >
                   <span className="up-nav-row-label">
                     <IconSpark size={15} />
                     <span>My Reviews &amp; Ratings</span>
@@ -817,7 +817,7 @@ export default function ProfilePage() {
                 </div>
 
                 <form id="form-personal" onSubmit={submitPersonal}>
-                  <div className="form-row-2" style={{ marginBottom: '16px' }}>
+                  <div className="form-row-2 pages-profilepage-static-004" >
                     <div>
                       <label className="up-label" htmlFor="prof-first">
                         First Name
@@ -847,7 +847,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
 
-                  <div className="form-row-2" style={{ marginBottom: '16px' }}>
+                  <div className="form-row-2 pages-profilepage-static-004" >
                     <div>
                       <span className="up-label" id="prof-gender-label">
                         Your Gender
@@ -890,7 +890,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
 
-                  <div style={{ marginBottom: '18px' }}>
+                  <div className="pages-profilepage-static-005" >
                     <label className="up-label" htmlFor="prof-bio">
                       Collector Bio &amp; Craft Preferences
                     </label>
@@ -966,9 +966,8 @@ export default function ProfilePage() {
                             type="file"
                             accept="image/*"
                             aria-label="Upload profile photo from studio"
-                            style={{ display: 'none' }}
                             ref={avatarInput}
-                            onChange={uploadAvatar}
+                            onChange={uploadAvatar} className="pages-profilepage-static-001"
                           />
                         </label>
                         {profile.avatarPhoto && (
@@ -997,7 +996,7 @@ export default function ProfilePage() {
               {/* Block B & C: Email & Mobile Contact Cards */}
               <div className="up-contact-split">
                 <div className="up-contact-card">
-                  <div className="fk-block-head up-block-head-split" style={{ marginBottom: '10px' }}>
+                  <div className="fk-block-head up-block-head-split pages-profilepage-static-006" >
                     <div>
                       <h2 className="fk-block-title up-title-sm">Email Address</h2>
                       <p className="up-block-sub">Used for GI receipts &amp; security alerts</p>
@@ -1012,7 +1011,7 @@ export default function ProfilePage() {
                     </button>
                   </div>
                   <form id="form-email" onSubmit={submitEmail} className="up-inline-form">
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="pages-profilepage-static-007" >
                       <label className="up-label" htmlFor="prof-email">
                         Primary Email
                       </label>
@@ -1035,7 +1034,7 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="up-contact-card">
-                  <div className="fk-block-head up-block-head-split" style={{ marginBottom: '10px' }}>
+                  <div className="fk-block-head up-block-head-split pages-profilepage-static-006" >
                     <div>
                       <h2 className="fk-block-title up-title-sm">Mobile Number</h2>
                       <p className="up-block-sub">Insured loom dispatch &amp; OTP delivery</p>
@@ -1050,7 +1049,7 @@ export default function ProfilePage() {
                     </button>
                   </div>
                   <form id="form-phone" onSubmit={submitPhone} className="up-inline-form">
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="pages-profilepage-static-007" >
                       <label className="up-label" htmlFor="prof-phone">
                         Phone Number
                       </label>
@@ -1076,7 +1075,7 @@ export default function ProfilePage() {
 
               {/* Block D2: DPDP Privacy Controls & Data Export */}
               <div className="up-dpdp-card" ref={dpdpSectionRef}>
-                <div className="fk-block-head up-block-head-split" style={{ marginBottom: '10px' }}>
+                <div className="fk-block-head up-block-head-split pages-profilepage-static-006" >
                   <div className="up-block-title-wrap">
                     <span className="up-block-icon up-block-icon-emerald">
                       <IconShield size={18} />
@@ -1230,7 +1229,7 @@ export default function ProfilePage() {
 
               {/* Block E: Permanent Account Deletion */}
               <div className="up-danger-card" ref={deleteSectionRef}>
-                <div className="fk-block-head up-block-head-split" style={{ marginBottom: '8px' }}>
+                <div className="fk-block-head up-block-head-split pages-profilepage-static-008" >
                   <div className="up-block-title-wrap">
                     <span className="up-block-icon up-block-icon-danger">
                       <IconAlert size={18} />
@@ -1298,7 +1297,7 @@ export default function ProfilePage() {
                     )}
 
                     {passwordEnabled ? (
-                      <div style={{ marginBottom: '12px' }}>
+                      <div className="pages-profilepage-static-009" >
                         <label className="up-label" htmlFor="delete-current-password">
                           Enter Your Current Password to Confirm *
                         </label>
@@ -1314,7 +1313,7 @@ export default function ProfilePage() {
                         />
                       </div>
                     ) : (
-                      <div style={{ marginBottom: '12px' }}>
+                      <div className="pages-profilepage-static-009" >
                         <p className="up-danger-oauth-note">
                           Your account signs in with Google / Apple (no password set). Request a
                           6-digit verification code sent to <strong>{profile.email}</strong> to
@@ -1366,7 +1365,7 @@ export default function ProfilePage() {
                       </div>
                     )}
 
-                    <div style={{ marginBottom: '14px' }}>
+                    <div className="pages-profilepage-static-010" >
                       <label className="up-label" htmlFor="delete-reason">
                         Reason (Optional)
                       </label>
@@ -1425,7 +1424,7 @@ export default function ProfilePage() {
                   onSubmit={submitAddress}
                 >
                   <h3 className="up-address-form-title">Add a New Delivery Address</h3>
-                  <div className="form-row-2" style={{ marginBottom: '12px' }}>
+                  <div className="form-row-2 pages-profilepage-static-009" >
                     <div>
                       <label className="up-label" htmlFor="addr-name">
                         Receiver Full Name *
@@ -1455,7 +1454,7 @@ export default function ProfilePage() {
                       />
                     </div>
                   </div>
-                  <div className="form-row-2" style={{ marginBottom: '12px' }}>
+                  <div className="form-row-2 pages-profilepage-static-009" >
                     <div>
                       <label className="up-label" htmlFor="addr-pin">
                         Pincode *
@@ -1485,7 +1484,7 @@ export default function ProfilePage() {
                       />
                     </div>
                   </div>
-                  <div style={{ marginBottom: '14px' }}>
+                  <div className="pages-profilepage-static-010" >
                     <label className="up-label" htmlFor="addr-loc">
                       House No., Street, Locality &amp; Landmark *
                     </label>
@@ -1499,7 +1498,7 @@ export default function ProfilePage() {
                       onChange={(e) => setAddrDraft({ ...addrDraft, locality: e.target.value })}
                     />
                   </div>
-                  <div style={{ marginBottom: '16px' }}>
+                  <div className="pages-profilepage-static-004" >
                     <span className="up-label" id="addr-type-label">
                       Address Type
                     </span>
@@ -1528,7 +1527,7 @@ export default function ProfilePage() {
                       ))}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <div className="pages-profilepage-static-011" >
                     <button type="submit" className="btn-orange">
                       Save Address
                     </button>
@@ -1584,19 +1583,15 @@ export default function ProfilePage() {
                         {idx !== 0 && (
                           <button
                             type="button"
-                            className="btn-orange-outline"
-                            style={{ padding: '6px 11px', fontSize: '0.74rem' }}
-                            onClick={() => setDefaultAddress(a.id)}
-                          >
+                            className="btn-orange-outline pages-profilepage-static-012"
+                            onClick={() => setDefaultAddress(a.id)}>
                             Set Default
                           </button>
                         )}
                         <button
                           type="button"
-                          className="btn-link-edit"
-                          style={{ color: 'var(--danger-600)' }}
-                          onClick={() => deleteAddress(a.id)}
-                        >
+                          className="btn-link-edit pages-profilepage-static-013"
+                          onClick={() => deleteAddress(a.id)}>
                           Delete
                         </button>
                       </div>
@@ -1745,25 +1740,19 @@ export default function ProfilePage() {
                       <div className="up-wish-actions">
                         <button
                           type="button"
-                          className="btn-orange"
-                          style={{ padding: '8px 13px', fontSize: '0.76rem' }}
-                          onClick={() => addToCart(p.id, 1)}
-                        >
+                          className="btn-orange pages-profilepage-static-014"
+                          onClick={() => addToCart(p.id, 1)}>
                           Add to Bag
                         </button>
                         <Link
                           to={`/product?id=${encodeURIComponent(p.id)}`}
-                          className="btn-orange-outline"
-                          style={{ padding: '7px 12px', fontSize: '0.75rem' }}
-                        >
+                          className="btn-orange-outline pages-profilepage-static-015">
                           View Craft
                         </Link>
                         <button
                           type="button"
-                          className="btn-link-edit"
-                          style={{ color: 'var(--danger-600)' }}
-                          onClick={() => removeFromWishlist(p.id)}
-                        >
+                          className="btn-link-edit pages-profilepage-static-013"
+                          onClick={() => removeFromWishlist(p.id)}>
                           Remove
                         </button>
                       </div>

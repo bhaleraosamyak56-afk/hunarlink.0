@@ -21,6 +21,7 @@ import { sanitizeInternalRedirect } from '../../utils/safeRedirect.js';
 import { evaluatePassword } from '../../utils/passwordPolicy.js';
 import PasswordChecklist from '../../components/PasswordChecklist.jsx';
 import '../../styles/portal.css';
+import './LoginPage.inline.css';
 
 function GoogleGlyph() {
   return (
@@ -566,7 +567,7 @@ export default function LoginPage() {
 
           <div className="login-right">
             {signedIn ? (
-              <div style={{ padding: '1rem 0' }}>
+              <div className="pages-portal-loginpage-static-001" >
                 <div className="login-head">
                   <h2 className="login-title">You are signed in</h2>
                   <p className="login-sub">
@@ -575,11 +576,10 @@ export default function LoginPage() {
                     {user?.email ? ` (${user.email})` : ''}.
                   </p>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '1.25rem' }}>
+                <div className="pages-portal-loginpage-static-002" >
                   <button
                     type="button"
-                    className="btn-orange"
-                    style={{ width: '100%', justifyContent: 'center' }}
+                    className="btn-orange pages-portal-loginpage-static-003"
                     onClick={() =>
                       navigate(
                         isArtisanSession
@@ -588,8 +588,7 @@ export default function LoginPage() {
                             : '/auth?tab=verify'
                           : nextUrl || '/'
                       )
-                    }
-                  >
+                    }>
                     <IconArrowRight size={15} />
                     {isArtisanSession
                       ? isVerifiedArtisan
@@ -599,10 +598,8 @@ export default function LoginPage() {
                   </button>
                   <button
                     type="button"
-                    className="btn-orange-outline"
-                    style={{ width: '100%', justifyContent: 'center' }}
-                    onClick={signOutHere}
-                  >
+                    className="btn-orange-outline pages-portal-loginpage-static-003"
+                    onClick={signOutHere}>
                     Sign out and switch account
                   </button>
                 </div>
@@ -628,7 +625,7 @@ export default function LoginPage() {
                   </p>
                 </div>
 
-                <div className="seg" role="group" aria-labelledby="mode-label" style={{ marginBottom: '0.75rem' }}>
+                <div className="seg pages-portal-loginpage-static-004" role="group" aria-labelledby="mode-label" >
                   <span className="seg-label" id="mode-label">Action</span>
                   <div className="seg-track">
                     <button
@@ -704,7 +701,7 @@ export default function LoginPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show" role="alert" style={{ marginBottom: '0.85rem' }}>
+                  <div className="login-error show pages-portal-loginpage-static-005" role="alert" >
                     {errMsg}
                   </div>
                 )}
@@ -712,55 +709,42 @@ export default function LoginPage() {
                 {clerk.enabled ? (
                   <div className="login-social-section">
                     {authMode === 'register' && (
-                      <div
-                        style={{
-                          background: '#f7f5ee',
-                          border: '1px solid rgba(20,56,42,0.16)',
-                          borderRadius: '10px',
-                          padding: '12px 14px',
-                          marginBottom: '12px',
-                          fontSize: '0.8rem',
-                          lineHeight: 1.5
-                        }}
-                      >
-                        <div style={{ fontWeight: 700, color: '#14382a', marginBottom: 6 }}>
+                      <div className="pages-portal-loginpage-static-006">
+                        <div className="pages-portal-loginpage-static-007" >
                           DPDP Act 2023 Consent &amp; Age Confirmation
                         </div>
-                        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6, cursor: 'pointer' }}>
+                        <label className="u-row u-row--gap-2 u-row--start pages-portal-loginpage-static-008" >
                           <input
                             type="checkbox"
                             id="reg-dpdp-consent"
                             checked={dpdpConsent}
-                            onChange={(e) => setDpdpConsent(e.target.checked)}
-                            style={{ marginTop: 3 }}
+                            onChange={(e) => setDpdpConsent(e.target.checked)} className="pages-portal-loginpage-static-009"
                           />
                           <span>
                             I agree to HunarLink&apos;s{' '}
-                            <Link to="/privacy" style={{ color: '#0B3A26', fontWeight: 700, textDecoration: 'underline' }}>
+                            <Link to="/privacy" className="pages-portal-loginpage-static-010" >
                               DPDP Privacy Notice
                             </Link>{' '}
-                            for essential account &amp; order processing. <span style={{ color: '#b33818' }}>*</span>
+                            for essential account &amp; order processing. <span className="pages-portal-loginpage-static-011" >*</span>
                           </span>
                         </label>
-                        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 6, cursor: 'pointer' }}>
+                        <label className="u-row u-row--gap-2 u-row--start pages-portal-loginpage-static-008" >
                           <input
                             type="checkbox"
                             id="reg-age-18"
                             checked={ageConfirmed}
-                            onChange={(e) => setAgeConfirmed(e.target.checked)}
-                            style={{ marginTop: 3 }}
+                            onChange={(e) => setAgeConfirmed(e.target.checked)} className="pages-portal-loginpage-static-009"
                           />
                           <span>
-                            I confirm I am 18 years of age or older (DPDP Sec. 9). <span style={{ color: '#b33818' }}>*</span>
+                            I confirm I am 18 years of age or older (DPDP Sec. 9). <span className="pages-portal-loginpage-static-011" >*</span>
                           </span>
                         </label>
-                        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer', opacity: 0.9 }}>
+                        <label className="u-row u-row--gap-2 u-row--start pages-portal-loginpage-static-012" >
                           <input
                             type="checkbox"
                             id="reg-marketing-optin"
                             checked={marketingOptIn}
-                            onChange={(e) => setMarketingOptIn(e.target.checked)}
-                            style={{ marginTop: 3 }}
+                            onChange={(e) => setMarketingOptIn(e.target.checked)} className="pages-portal-loginpage-static-009"
                           />
                           <span>
                             (Optional) Receive seasonal Valley Chronicle craft dispatches. You can withdraw anytime.
@@ -835,23 +819,19 @@ export default function LoginPage() {
                             </div>
                             <button
                               type="submit"
-                              className="btn-orange"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                              disabled={emailBusy}
-                            >
+                              className="btn-orange pages-portal-loginpage-static-013"
+                              disabled={emailBusy}>
                               <IconShield size={15} />
                               {emailBusy ? 'Sending reset code…' : 'Send Password Reset Code'}
                             </button>
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                              className="btn-orange-outline pages-portal-loginpage-static-014"
                               onClick={() => {
                                 setSignInMethod('password');
                                 setForgotStep('request');
                                 setErrMsg('');
-                              }}
-                            >
+                              }}>
                               Back to Sign In
                             </button>
                           </form>
@@ -908,23 +888,19 @@ export default function LoginPage() {
                             </div>
                             <button
                               type="submit"
-                              className="btn-orange"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                              disabled={emailBusy}
-                            >
+                              className="btn-orange pages-portal-loginpage-static-013"
+                              disabled={emailBusy}>
                               <IconCheck size={15} />
                               {emailBusy ? 'Updating password…' : 'Reset Password & Sign In'}
                             </button>
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                              className="btn-orange-outline pages-portal-loginpage-static-014"
                               onClick={() => {
                                 setForgotStep('request');
                                 setCode('');
                                 setErrMsg('');
-                              }}
-                            >
+                              }}>
                               Resend code or change email
                             </button>
                           </form>
@@ -947,8 +923,8 @@ export default function LoginPage() {
                             />
                           </div>
                           <div className="form-field">
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <label className="up-label" htmlFor="clerk-password-input" style={{ marginBottom: 0 }}>
+                            <div className="pages-portal-loginpage-static-015" >
+                              <label className="up-label pages-portal-loginpage-static-016" htmlFor="clerk-password-input" >
                                 Password *
                               </label>
                               <button
@@ -958,18 +934,7 @@ export default function LoginPage() {
                                   setForgotStep('request');
                                   setCode('');
                                   setErrMsg('');
-                                }}
-                                style={{
-                                  border: 'none',
-                                  background: 'transparent',
-                                  color: '#c75b39',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                  padding: 0,
-                                  textDecoration: 'underline'
-                                }}
-                              >
+                                }} className="pages-portal-loginpage-static-017">
                                 Forgot password?
                               </button>
                             </div>
@@ -986,22 +951,18 @@ export default function LoginPage() {
                           </div>
                           <button
                             type="submit"
-                            className="btn-orange"
-                            style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                            disabled={emailBusy}
-                          >
+                            className="btn-orange pages-portal-loginpage-static-013"
+                            disabled={emailBusy}>
                             <IconShield size={15} />
                             {emailBusy ? 'Signing in…' : 'Sign In with Password'}
                           </button>
                           <button
                             type="button"
-                            className="btn-orange-outline"
-                            style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                            className="btn-orange-outline pages-portal-loginpage-static-014"
                             onClick={() => {
                               setSignInMethod('code');
                               setErrMsg('');
-                            }}
-                          >
+                            }}>
                             Sign in with 6-digit email code instead
                           </button>
                         </form>
@@ -1043,10 +1004,8 @@ export default function LoginPage() {
                           )}
                           <button
                             type="submit"
-                            className="btn-orange"
-                            style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                            disabled={emailBusy}
-                          >
+                            className="btn-orange pages-portal-loginpage-static-013"
+                            disabled={emailBusy}>
                             <IconShield size={15} />
                             {emailBusy
                               ? authMode === 'register'
@@ -1059,13 +1018,11 @@ export default function LoginPage() {
                           {authMode === 'signin' && (
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                              className="btn-orange-outline pages-portal-loginpage-static-014"
                               onClick={() => {
                                 setSignInMethod('password');
                                 setErrMsg('');
-                              }}
-                            >
+                              }}>
                               Sign in with Email &amp; Password instead
                             </button>
                           )}
@@ -1110,10 +1067,8 @@ export default function LoginPage() {
                         )}
                         <button
                           type="submit"
-                          className="btn-orange"
-                          style={{ width: '100%', justifyContent: 'center' }}
-                          disabled={emailBusy}
-                        >
+                          className="btn-orange pages-portal-loginpage-static-003"
+                          disabled={emailBusy}>
                           <IconCheck size={15} />
                           {emailBusy
                             ? 'Verifying code…'
@@ -1123,14 +1078,12 @@ export default function LoginPage() {
                         </button>
                         <button
                           type="button"
-                          className="btn-orange-outline"
-                          style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                          className="btn-orange-outline pages-portal-loginpage-static-014"
                           onClick={() => {
                             setEmailStep('input');
                             setCode('');
                             setErrMsg('');
-                          }}
-                        >
+                          }}>
                           Use a different email
                         </button>
                       </form>
@@ -1144,7 +1097,7 @@ export default function LoginPage() {
                 )}
 
                 {role === 'artisan' && (
-                  <p className="login-footer-note" style={{ marginTop: '1rem' }}>
+                  <p className="login-footer-note pages-portal-loginpage-static-018" >
                     {authMode === 'register'
                       ? 'Already registered as an artisan? Switch to Sign In above — existing accounts cannot re-register.'
                       : 'Artisans who have not yet been verified will automatically land on the Verification page first.'}
