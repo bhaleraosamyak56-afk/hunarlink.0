@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addToCartRespectingMinimum } from '../../utils/minOrder.js';
 import { srcSetFor } from '../../data/imageVariants.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../../state/StoreContext.jsx';
@@ -26,6 +27,7 @@ const SLIDE_MS = 12000;
 export default function ArtisansSection() {
   const navigate = useNavigate();
   const { catalogue, artisans: dbArtisans, reviews, addToCart, dbSyncStatus } = useStore();
+  const store = useStore();
 
   const allArtisans = useMemo(
     () => collectArtisans(catalogue, reviews, dbArtisans),
@@ -254,7 +256,7 @@ export default function ArtisansSection() {
                   <button
                     type="button"
                     className="btn-outline-ivory"
-                    onClick={() => addToCart(topProduct.id, 1)}
+                    onClick={() => addToCartRespectingMinimum({ product: topProduct, qty: 1, store })}
                   >
                     Add best-seller to bag
                   </button>

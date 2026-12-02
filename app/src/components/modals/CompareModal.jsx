@@ -1,4 +1,5 @@
 import React from 'react';
+import { addToCartRespectingMinimum } from '../../utils/minOrder.js';
 import { useStore } from '../../state/StoreContext.jsx';
 import { formatINR } from '../../utils/legacy.js';
 import Modal from '../Modal.jsx';
@@ -28,6 +29,7 @@ const ROWS = [
 
 export default function CompareModal() {
   const { closeModal, compareItems, compareList, toggleCompare, addToCart } = useStore();
+  const store = useStore();
 
   return (
     <Modal
@@ -75,7 +77,7 @@ export default function CompareModal() {
                       type="button"
                       className="btn-card-cart"
                       onClick={() => {
-                        addToCart(p.id, 1);
+                        addToCartRespectingMinimum({ product: p, qty: 1, store });
                         closeModal();
                       }}
                     >

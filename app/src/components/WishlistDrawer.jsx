@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../state/StoreContext.jsx';
+import { addToCartRespectingMinimum } from '../utils/minOrder.js';
 import { formatINR, asset } from '../utils/legacy.js';;
 import Drawer, { DrawerHeader } from './Drawer.jsx';
 
@@ -14,6 +15,7 @@ import Drawer, { DrawerHeader } from './Drawer.jsx';
 export default function WishlistDrawer() {
   const navigate = useNavigate();
   const { ui, closeDrawer, wishlistItems, addToCart, toggleWishlist } = useStore();
+  const store = useStore();
   const open = ui.drawer === 'wishlist';
   const count = wishlistItems.length;
   const total = wishlistItems.reduce((sum, p) => sum + p.price, 0);
@@ -87,7 +89,7 @@ export default function WishlistDrawer() {
                       type="button"
                       className="wl-move"
                       onClick={() => {
-                        addToCart(p.id, 1);
+                        addToCartRespectingMinimum({ product: p, qty: 1, store });
                         toggleWishlist(p.id);
                       }}
                     >

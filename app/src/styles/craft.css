@@ -711,6 +711,23 @@ body.drawer-open .compare-floating-bar {
   background-color: var(--forest-100);
 }
 
+.bag-qty-btn:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  background-color: transparent;
+  opacity: 0.55;
+}
+
+/* The floor is stated, not discovered by clicking a dead button. */
+.bag-moq-note {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
 .bag-qty-val {
   min-width: 24px;
   display: grid;

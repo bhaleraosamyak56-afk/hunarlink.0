@@ -15,6 +15,7 @@ import AmbientField from './components/AmbientField.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
 import GiVerifyModal from './components/modals/GiVerifyModal.jsx';
+import MinOrderModal from './components/modals/MinOrderModal.jsx';
 import LoginChoiceModal from './components/modals/LoginChoiceModal.jsx';
 import CompareModal from './components/modals/CompareModal.jsx';
 import OrdersModal from './components/modals/OrdersModal.jsx';
@@ -262,6 +263,7 @@ export default function App() {
       <CompareBar />
       {ui.modal?.type === 'loginChoice' && <LoginChoiceModal />}
       {ui.modal?.type === 'giVerify' && <GiVerifyModal />}
+      {ui.modal?.type === 'minOrder' && <MinOrderModal />}
       {ui.modal?.type === 'compare' && <CompareModal />}
       {ui.modal?.type === 'orders' && <OrdersModal />}
       <Toasts />

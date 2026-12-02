@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../state/StoreContext.jsx';
-import { formatINR, asset } from '../utils/legacy.js';;
+import { formatINR, asset } from '../utils/legacy.js';
+import { minOrderFor, maxOrderFor } from '../utils/minOrder.js';
 import Drawer, { DrawerHeader } from './Drawer.jsx';
 import { ShieldCheck, ArrowRight } from './Icons.jsx';
 
@@ -27,7 +28,8 @@ export default function CartDrawer() {
     saveForLater,
     moveToCart,
     applyCoupon,
-    removeCoupon
+    removeCoupon,
+    toast
   } = useStore();
 
   const [codeInput, setCodeInput] = useState('');
@@ -146,8 +148,27 @@ export default function CartDrawer() {
                     <button
                       type="button"
                       className="bag-qty-btn"
-                      aria-label="Decrease quantity"
-                      onClick={() => setQty(p.id, qty - 1)}
+                      aria-label={
+                        qty <= minOrderFor(p)
+                          ? `Minimum order is ${minOrderFor(p)}`
+                          : 'Decrease quantity'
+                      }
+                      disabled={qty <= minOrderFor(p)}
+                      title={
+                        qty <= minOrderFor(p)
+                          ? `${p.artisan || 'This artisan'} sells in sets of ${minOrderFor(p)}`
+                          : undefined
+                      }
+                      onClick={() => {
+                        const floor = minOrderFor(p);
+                        if (qty - 1 < floor) {
+                          toast(
+                            `${p.artisan || 'This artisan'} sells ${p.title} in sets of ${floor} — ${floor} is the minimum.`
+                          );
+                          return;
+                        }
+                        setQty(p.id, qty - 1);
+                      }}
                     >
                       &minus;
                     </button>
@@ -156,11 +177,16 @@ export default function CartDrawer() {
                       type="button"
                       className="bag-qty-btn"
                       aria-label="Increase quantity"
-                      onClick={() => setQty(p.id, qty + 1)}
+                      onClick={() => setQty(p.id, Math.min(qty + 1, maxOrderFor(p, 500)))}
                     >
                       +
                     </button>
                   </div>
+                  {minOrderFor(p) > 1 ? (
+                    <span className="bag-moq-note">
+                      Sold in sets of {minOrderFor(p)} &mdash; {minOrderFor(p)} is the minimum.
+                    </span>
+                  ) : null}
                   <button type="button" className="wl-remove bag-save" onClick={() => saveForLater(p.id)}>
                     Save for Later
                   </button>
