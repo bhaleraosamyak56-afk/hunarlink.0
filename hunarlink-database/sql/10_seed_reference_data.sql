@@ -110,7 +110,11 @@ INSERT INTO `categories` (`id`, `parent_id`, `code`, `name`, `slug`, `descriptio
   ('50000000-0000-4000-8000-000000000003', NULL, 'SILK_CARPETS', 'Hand-Knotted Carpets',   'hand-knotted-carpets', 'Kashmiri silk-on-silk and wool hand-knotted carpets.', 1, 3, 1),
   ('50000000-0000-4000-8000-000000000004', NULL, 'PAPIER_MACHE', 'Papier-Mache Art',       'papier-mache-art',     'Sakhta and Naqashi lacquered papier-mache craftwork.', 1, 4, 1),
   ('50000000-0000-4000-8000-000000000005', NULL, 'SOZNI',        'Sozni Embroidery',       'sozni-embroidery',     'Fine Kashmiri needlework textiles and stoles.', 1, 5, 1),
-  ('50000000-0000-4000-8000-000000000006', NULL, 'COPPERWARE',   'Copperware & Crewels',   'copperware-crewels',   'Hand-engraved Kandkari copperware and traditional crewel textiles.', 0, 6, 1)
+  ('50000000-0000-4000-8000-000000000006', NULL, 'COPPERWARE',   'Copperware & Crewels',   'copperware-crewels',   'Hand-engraved Kandkari copperware and traditional crewel textiles.', 0, 6, 1),
+  -- Added with the 18 GI-craft catalogue: needle-felted Namda/Gabba/Wagguv and
+  -- the hand-loomed tweed family with chain stitch and crewel embroidery.
+  ('50000000-0000-4000-8000-000000000007', NULL, 'NAMDA',        'Namda, Gabba & Wagguv',  'namda-gabba-wagguv',   'Needle-felted Namda rugs, appliqué Gabba and Wagguv floor covers.', 1, 7, 1),
+  ('50000000-0000-4000-8000-000000000008', NULL, 'TWEED',        'Kashmir Tweed & Crewel', 'kashmir-tweed-crewel', 'Hand-loomed Kashmiri tweed with chain stitch and crewel embroidery.', 1, 8, 1)
 ON DUPLICATE KEY UPDATE
   `name` = VALUES(`name`),
   `description` = VALUES(`description`),
