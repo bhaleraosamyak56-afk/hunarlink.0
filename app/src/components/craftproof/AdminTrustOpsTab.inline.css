@@ -1,0 +1,200 @@
+/* Exact static styles extracted from components/craftproof/AdminTrustOpsTab.jsx; compare before altering. */
+
+.components-craftproof-admintrustopstab-static-001.components-craftproof-admintrustopstab-static-001 {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.components-craftproof-admintrustopstab-static-002.components-craftproof-admintrustopstab-static-002 {
+  padding: 1.25rem;
+}
+
+.components-craftproof-admintrustopstab-static-003.components-craftproof-admintrustopstab-static-003 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 0.85rem;
+}
+
+.components-craftproof-admintrustopstab-static-004.components-craftproof-admintrustopstab-static-004 {
+  margin: 0;
+}
+
+.components-craftproof-admintrustopstab-static-005.components-craftproof-admintrustopstab-static-005 {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  opacity: 0.75;
+}
+
+.components-craftproof-admintrustopstab-static-006.components-craftproof-admintrustopstab-static-006 {
+  display: flex;
+  gap: 8px;
+}
+
+.components-craftproof-admintrustopstab-static-007.components-craftproof-admintrustopstab-static-007 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.components-craftproof-admintrustopstab-static-008.components-craftproof-admintrustopstab-static-008 {
+  padding: 0.85rem;
+  border-radius: 10px;
+  background: var(--color-order-return-card);
+}
+
+.components-craftproof-admintrustopstab-static-009.components-craftproof-admintrustopstab-static-009 {
+  font-size: 0.74rem;
+  opacity: 0.7;
+}
+
+.components-craftproof-admintrustopstab-static-010.components-craftproof-admintrustopstab-static-010 {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.components-craftproof-admintrustopstab-static-011.components-craftproof-admintrustopstab-static-011 {
+  padding: 0.85rem;
+  border-radius: 10px;
+  background: var(--color-order-return-form-bg);
+}
+
+.components-craftproof-admintrustopstab-static-012.components-craftproof-admintrustopstab-static-012 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-legacy-9a3412);
+}
+
+.components-craftproof-admintrustopstab-static-013.components-craftproof-admintrustopstab-static-013 {
+  padding: 0.85rem;
+  border-radius: 10px;
+  background: var(--color-passport-success-bg);
+}
+
+.components-craftproof-admintrustopstab-static-014.components-craftproof-admintrustopstab-static-014 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-passport-success-deep);
+}
+
+.components-craftproof-admintrustopstab-static-015.components-craftproof-admintrustopstab-static-015 {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--color-legacy-f0fdf4);
+  border: 1px solid var(--color-legacy-bbf7d0);
+  font-size: 0.82rem;
+}
+
+.components-craftproof-admintrustopstab-static-016.components-craftproof-admintrustopstab-static-016 {
+  margin-top: 0.75rem;
+}
+
+.components-craftproof-admintrustopstab-static-017.components-craftproof-admintrustopstab-static-017 {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.components-craftproof-admintrustopstab-static-018.components-craftproof-admintrustopstab-static-018 {
+  width: 100%;
+  max-width: 540px;
+  padding: 0.5rem 0.75rem;
+}
+
+.components-craftproof-admintrustopstab-static-019.components-craftproof-admintrustopstab-static-019 {
+  margin-top: 0;
+}
+
+.components-craftproof-admintrustopstab-static-020.components-craftproof-admintrustopstab-static-020 {
+  opacity: 0.7;
+}
+
+.components-craftproof-admintrustopstab-static-021.components-craftproof-admintrustopstab-static-021 {
+  overflow-x: auto;
+}
+
+.components-craftproof-admintrustopstab-static-022.components-craftproof-admintrustopstab-static-022 {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.components-craftproof-admintrustopstab-static-023.components-craftproof-admintrustopstab-static-023 {
+  text-align: left;
+  border-bottom: 1px solid var(--color-legacy-rgb-c7238605a6);
+}
+
+.components-craftproof-admintrustopstab-static-024.components-craftproof-admintrustopstab-static-024 {
+  padding: 0.5rem;
+}
+
+.components-craftproof-admintrustopstab-static-025.components-craftproof-admintrustopstab-static-025 {
+  border-bottom: 1px solid var(--color-legacy-rgb-f863dbfa32);
+}
+
+.components-craftproof-admintrustopstab-static-026.components-craftproof-admintrustopstab-static-026 {
+  padding: 0.5rem;
+  font-family: monospace;
+  font-size: 0.76rem;
+}
+
+.components-craftproof-admintrustopstab-static-027.components-craftproof-admintrustopstab-static-027 {
+  padding: 0.5rem;
+  font-weight: 700;
+}
+
+.components-craftproof-admintrustopstab-static-028.components-craftproof-admintrustopstab-static-028 {
+  font-size: 0.72rem;
+  color: var(--color-passport-danger-strong);
+}
+
+.components-craftproof-admintrustopstab-static-029.components-craftproof-admintrustopstab-static-029 {
+  padding: 0.5rem;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.components-craftproof-admintrustopstab-static-030.components-craftproof-admintrustopstab-static-030 {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.76rem;
+}
+
+.components-craftproof-admintrustopstab-static-031.components-craftproof-admintrustopstab-static-031 {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.components-craftproof-admintrustopstab-static-032.components-craftproof-admintrustopstab-static-032 {
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--color-legacy-rgb-c7238605a6);
+  background: var(--color-order-return-card);
+}
+
+.components-craftproof-admintrustopstab-static-033.components-craftproof-admintrustopstab-static-033 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.components-craftproof-admintrustopstab-static-034.components-craftproof-admintrustopstab-static-034 {
+  font-size: 0.82rem;
+  margin-top: 4px;
+}
+
+.components-craftproof-admintrustopstab-static-035.components-craftproof-admintrustopstab-static-035 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.components-craftproof-admintrustopstab-static-036.components-craftproof-admintrustopstab-static-036 {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.76rem;
+}

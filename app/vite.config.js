@@ -1,5 +1,38 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+
+/* robots.txt, sitemap.xml and 404.html are hand-written but must carry the
+   deployment prefix, and Vite only substitutes %BASE_URL% in index.html —
+   public/ files are copied verbatim. This rewrites those three as they are
+   emitted, so a root deployment and the /hunarlink.0/ Pages deployment both
+   get correct URLs from one source. 404.html matters most: it is the file
+   GitHub Pages serves for every deep link, and a stale prefix in it bounces
+   visitors to a different repository's site. */
+function baseUrlInPublicFiles(base) {
+  const files = ['robots.txt', 'sitemap.xml', '404.html']
+  return {
+    name: 'base-url-in-public-files',
+    apply: 'build',
+    writeBundle(options) {
+      /* Copy and rewrite in the same pass: Vite has not necessarily flushed
+         public/ to disk when this hook runs, so rely on the source file. */
+      const publicDir = path.join(HERE, 'public')
+      const dir = options.dir
+      if (!dir) return
+      for (const file of files) {
+        const source = path.join(publicDir, file)
+        if (!fs.existsSync(source)) continue
+        const text = fs.readFileSync(source, 'utf8').replaceAll('%BASE_URL%', base)
+        fs.writeFileSync(path.join(dir, file), text)
+      }
+    }
+  }
+}
 
 export default defineConfig(({ command, mode }) => {
   const atRoot = mode === 'root'
@@ -22,9 +55,16 @@ export default defineConfig(({ command, mode }) => {
       })
     }
   } : null
+  /* GitHub Pages serves THIS repository at /hunarlink.0/ — the repository
+     name, dots included. It is not /hunarlink/, which is a different
+     repository with its own Pages site; pointing here is a blank page,
+     because every script resolves to a folder that does not exist.
+     `npm run build:root` writes the deployable build to ../dist, and
+     sync-build.ps1 copies it to the repo root that Pages publishes. */
+  const rootBase = adminPreview || isDevServer ? '/' : atRoot ? '/hunarlink.0/' : '/hunarlink/react/'
   return {
-    plugins: [react(), ...(adminPreviewEntry ? [adminPreviewEntry] : [])],
-    base: adminPreview || isDevServer ? '/' : atRoot ? '/hunarlink/' : '/hunarlink/react/',
+    plugins: [react(), baseUrlInPublicFiles(rootBase), ...(adminPreviewEntry ? [adminPreviewEntry] : [])],
+    base: rootBase,
     build: {
       outDir: atRoot ? '../dist' : '../react',
       emptyOutDir: true,
@@ -59,6 +99,7 @@ export default defineConfig(({ command, mode }) => {
       proxy: {
         /* HunarSathi AI Buyer Chatbot (:5050) — matched before /api -> FastAPI (:8000) */
         '/api/chat': { target: 'http://127.0.0.1:5050', changeOrigin: true },
+        '/api/session': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/health': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/warmup': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/reset': { target: 'http://127.0.0.1:5050', changeOrigin: true },

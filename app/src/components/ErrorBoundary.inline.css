@@ -1,0 +1,78 @@
+/* Exact static styles extracted from components/ErrorBoundary.jsx; compare before altering. */
+
+.components-errorboundary-static-001.components-errorboundary-static-001 {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 22px;
+  background: var(--color-ivory);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  color: var(--color-primary-900);
+}
+
+.components-errorboundary-static-002.components-errorboundary-static-002 {
+  max-width: 520px;
+  text-align: center;
+}
+
+.components-errorboundary-static-003.components-errorboundary-static-003 {
+  width: auto;
+  height: 56px;
+  margin-bottom: 26px;
+}
+
+.components-errorboundary-static-004.components-errorboundary-static-004 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.9rem;
+  font-weight: 700;
+  margin: 0 0 12px;
+  color: var(--color-legacy-9a3412);
+}
+
+.components-errorboundary-static-005.components-errorboundary-static-005 {
+  margin: 0 0 26px;
+  line-height: 1.65;
+  color: var(--color-legacy-4a5a52);
+  font-size: 0.95rem;
+}
+
+.components-errorboundary-static-006.components-errorboundary-static-006 {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.components-errorboundary-static-007.components-errorboundary-static-007 {
+  background: var(--color-legacy-0b3a26);
+  color: var(--color-ivory);
+  border: 0;
+  border-radius: 8px;
+  padding: 13px 24px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.components-errorboundary-static-008.components-errorboundary-static-008 {
+  background: transparent;
+  color: var(--color-legacy-0b3a26);
+  border: 1px solid var(--color-legacy-0b3a26);
+  border-radius: 8px;
+  padding: 13px 24px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.components-errorboundary-static-009.components-errorboundary-static-009 {
+  margin-top: 28px;
+  text-align: left;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  background: var(--color-legacy-efece2);
+  padding: 14px;
+  border-radius: 8px;
+  overflow: auto;
+  color: var(--color-legacy-7a2d0e);
+}

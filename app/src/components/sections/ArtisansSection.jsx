@@ -3,12 +3,14 @@ import { srcSetFor } from '../../data/imageVariants.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../../state/StoreContext.jsx';
 import { asset, formatINR } from '../../utils/legacy.js';
+import useReducedMotion from '../../hooks/useReducedMotion.js';
 import {
   artisanProfileHref,
   collectArtisans,
   productProfileHref
 } from '../../utils/artisans.js';
 import { Star } from '../Icons.jsx';
+import '../../styles/artisans-section.css';
 
 /* ==========================================================================
    ArtisansSection — DB-hydrated featured master artisans on a 12-second loop
@@ -39,7 +41,7 @@ export default function ArtisansSection() {
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
   const [inView, setInView] = useState(true);
-  const [reduced, setReduced] = useState(false);
+  const reduced = useReducedMotion();
   const sectionRef = useRef(null);
 
   useEffect(() => {
@@ -47,14 +49,6 @@ export default function ArtisansSection() {
       setIndex(0);
     }
   }, [total, index]);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const apply = () => setReduced(mq.matches);
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, []);
 
   useEffect(() => {
     const node = sectionRef.current;
@@ -142,7 +136,6 @@ export default function ArtisansSection() {
             <span
               key={`${index}-${running}`}
               className={`artisan-progress-fill${running ? ' is-running' : ''}`}
-              style={{ animationDuration: `${SLIDE_MS}ms` }}
             />
           </div>
 
@@ -151,24 +144,30 @@ export default function ArtisansSection() {
             <div className="artisan-portrait-col">
               <Link
                 to={artisanUrl}
-                className="artisan-portrait"
-                style={{ display: 'block', textDecoration: 'none' }}
+                className="artisan-portrait artisan-portrait-link artisan-link-reset"
                 aria-label={`Open ${artisan.name}'s full profile`}
               >
                 <picture>
                   {srcSetFor(portraitImg) && (
-                    <source
-                      type="image/webp"
-                      srcSet={srcSetFor(portraitImg)}
-                      sizes="(max-width: 760px) 100vw, 45vw"
-                    />
+                    <>
+                      <source
+                        type="image/avif"
+                        srcSet={srcSetFor(portraitImg, 'avif')}
+                        sizes="(max-width: 760px) 100vw, 45vw"
+                      />
+                      <source
+                        type="image/webp"
+                        srcSet={srcSetFor(portraitImg)}
+                        sizes="(max-width: 760px) 100vw, 45vw"
+                      />
+                    </>
                   )}
                   <img
                     src={asset(portraitImg)}
                     alt={artisan.name}
                     width="420"
                     height="525"
-                  />
+                  loading="lazy" decoding="async" />
                 </picture>
                 <div className="artisan-portrait-tag">
                   <span className="artisan-since">
@@ -184,7 +183,7 @@ export default function ArtisansSection() {
               <h3 className="artisan-name">
                 <Link
                   to={artisanUrl}
-                  style={{ color: 'inherit', textDecoration: 'none' }}
+                  className="artisan-name-link artisan-link-reset"
                 >
                   {artisan.name}
                 </Link>
@@ -201,11 +200,18 @@ export default function ArtisansSection() {
                   <span className="artisan-product-thumb">
                     <picture>
                       {srcSetFor(topProduct.image) && (
-                        <source
-                          type="image/webp"
-                          srcSet={srcSetFor(topProduct.image)}
-                          sizes="200px"
-                        />
+                        <>
+                          <source
+                            type="image/avif"
+                            srcSet={srcSetFor(topProduct.image, 'avif')}
+                            sizes="200px"
+                          />
+                          <source
+                            type="image/webp"
+                            srcSet={srcSetFor(topProduct.image)}
+                            sizes="200px"
+                          />
+                        </>
                       )}
                       <img
                         src={asset(topProduct.image)}

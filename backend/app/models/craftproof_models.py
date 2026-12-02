@@ -58,6 +58,9 @@ class CraftPassport(Base):
     craft_days_estimated: Mapped[int | None] = mapped_column(Integer, nullable=True)
     artisan_story: Mapped[str | None] = mapped_column(Text, nullable=True)
     fair_craft_breakdown_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    serial_number: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    first_scanned_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    scan_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_public: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
@@ -225,3 +228,29 @@ class DemandArtisanMatch(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utcnow, onupdate=utcnow, nullable=False
     )
+
+
+class CraftUnboxingVerification(Base):
+    __tablename__ = "craft_unboxing_verifications"
+
+    id: Mapped[str] = mapped_column(UUIDChar(), primary_key=True, default=new_uuid)
+    passport_id: Mapped[str] = mapped_column(
+        UUIDChar(), ForeignKey("craft_passports.id"), nullable=False
+    )
+    retail_order_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("retail_orders.id"), nullable=True
+    )
+    verifier_user_id: Mapped[str | None] = mapped_column(
+        UUIDChar(), ForeignKey("users.id"), nullable=True
+    )
+    entered_serial: Mapped[str] = mapped_column(String(64), nullable=False)
+    qr_signature_valid: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    seal_intact: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    unboxing_status: Mapped[str] = mapped_column(
+        String(32), default="VERIFIED_AUTHENTIC", nullable=False
+    )
+    photo_scan_id: Mapped[str | None] = mapped_column(UUIDChar(), nullable=True)
+    buyer_notes: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    verified_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+

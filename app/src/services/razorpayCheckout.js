@@ -56,7 +56,13 @@ export function generateIdempotencyKey(prefix = 'hl') {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}-${crypto.randomUUID()}`;
   }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${prefix}-${hex}`;
+  }
+  throw new Error('Web Crypto CSPRNG is unavailable in this environment.');
 }
 
 /**
@@ -70,6 +76,7 @@ export async function executeServerRetailCheckout({
   items,
   shippingAddress,
   paymentMethod = 'RAZORPAY_STANDARD',
+  couponCode = null,
   authToken,
   buyer = {}
 }) {
@@ -77,14 +84,16 @@ export async function executeServerRetailCheckout({
     throw new Error('Sign in with Clerk to complete server-verified checkout.');
   }
 
-  const order = await createRetailOrder(
-    {
-      items,
-      shipping_address: shippingAddress,
-      payment_method: paymentMethod
-    },
-    authToken
-  );
+  const orderBody = {
+    items,
+    shipping_address: shippingAddress,
+    payment_method: paymentMethod
+  };
+  if (couponCode) {
+    orderBody.coupon_code = couponCode;
+  }
+
+  const order = await createRetailOrder(orderBody, authToken);
 
   if (paymentMethod === 'COD') {
     return {

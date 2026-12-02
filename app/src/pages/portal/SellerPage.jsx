@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import '../../styles/portal.css';
 import PortalScope from '../../components/PortalScope.jsx';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useClerkBridge } from '../../data/clerkConfig.js';
+import { uploadCloudinaryProductImage } from '../../services/cloudinary.js';
 import {
+  deleteSellerStudioListing,
   fetchSellerStudioListings,
   probeBackendHealth,
   publishSellerStudioListing,
-  uploadGuardrailDocument,
+  updateSellerStudioListing,
   validateSellerStudioListing
 } from '../../services/apiClient.js';
 import { formatINR, asset } from '../../utils/legacy.js';
@@ -16,6 +18,8 @@ import { appHref } from '../../utils/href.js';
 import { IconGrid, IconPlus, IconPalette, IconPackage, IconChat, IconHeart, IconX } from '../../components/LineIcons.jsx';
 import ListingPassportModal from '../../components/seller/ListingPassportModal.jsx';
 import ClusterOffersPanel from '../../components/seller/ClusterOffersPanel.jsx';
+import SellerTrustPanel from '../../components/seller/SellerTrustPanel.jsx';
+import './SellerPage.inline.css';
 
 /* ==========================================================================
    SellerPage — artisan workspace (dashboard.html)
@@ -202,6 +206,25 @@ const resolveImg = (src) => {
   return asset(String(src).replace(/^\/+/, ''));
 };
 
+async function optimizeProductPhoto(file) {
+  if (!file?.type || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Choose a JPG, PNG, or WebP image.');
+  }
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This browser could not prepare the image.');
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((value) => value ? resolve(value) : reject(new Error('Image optimization failed.')), 'image/jpeg', 0.84);
+  });
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'craft-photo'}.jpg`, { type: 'image/jpeg' });
+}
+
 const load = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
@@ -230,7 +253,6 @@ export default function SellerPage() {
   const [dbListings, setDbListings] = useState([]);
   const [asigsResult, setAsigsResult] = useState(null);
   const [asigsBusy, setAsigsBusy] = useState(false);
-  const [docScanResult, setDocScanResult] = useState(null);
   const [passportModalListing, setPassportModalListing] = useState(null);
   const [tab, setTab] = useState(() => {
     const req = searchParams.get('tab');
@@ -289,61 +311,6 @@ export default function SellerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seller]);
 
-  async function runAsigsValidationCheck() {
-    if (!backendStatus.online) {
-      setAsigsResult({
-        info: 'FastAPI backend is offline (Static Preview mode). Start uvicorn on :8000 or set VITE_API_BASE_URL to run live server ASIGS guardrails.'
-      });
-      return;
-    }
-    setAsigsBusy(true);
-    setAsigsResult(null);
-    try {
-      const token = clerk?.getToken ? await clerk.getToken() : null;
-      const sku = `HL-${(newForm.guild || 'CRAFT').toUpperCase().slice(0, 6)}-${Date.now().toString().slice(-4)}`;
-      const res = await validateSellerStudioListing(
-        {
-          title: newForm.title || 'Untitled Craft',
-          guild: newForm.guild || 'pashmina',
-          description: newForm.description || '',
-          selling_price: String(Math.max(1, Number(newForm.price) || 1)),
-          compare_at_mrp: newForm.mrp ? String(Number(newForm.mrp)) : null,
-          currency_code: 'INR',
-          stock_quantity: Math.max(0, parseInt(newForm.stock, 10) || 1),
-          min_order_qty: 1,
-          seller_sku: sku
-        },
-        token
-      );
-      setAsigsResult({ response: res });
-    } catch (err) {
-      setAsigsResult({
-        error: err?.message || 'ASIGS check could not complete.',
-        status: err?.status,
-        detail: err?.payload?.detail
-      });
-    } finally {
-      setAsigsBusy(false);
-    }
-  }
-
-  async function handlePrivateDocUpload(file) {
-    if (!file) return;
-    if (!backendStatus.online) {
-      setDocScanResult({
-        error: 'FastAPI backend is offline (Static Preview mode). Connect backend to scan & store private documents.'
-      });
-      return;
-    }
-    try {
-      const token = clerk?.getToken ? await clerk.getToken() : null;
-      const res = await uploadGuardrailDocument(file, 'gi_certificate', token);
-      setDocScanResult({ uploaded: res });
-    } catch (err) {
-      setDocScanResult({ error: err?.message || 'Private document upload rejected.' });
-    }
-  }
-
   /* Overrides and inquiries are maps/arrays owned by the store. These thin
      wrappers keep the call sites below readable while every write still goes
      through a reducer action, so another tab sees it. */
@@ -359,6 +326,7 @@ export default function SellerPage() {
   const [newForm, setNewForm] = useState(BLANK_NEW);
   const [newImage, setNewImage] = useState('assets/products/pashmina_01.jpg');
   const [newPhotoName, setNewPhotoName] = useState('');
+  const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [prodQuery, setProdQuery] = useState('');
   const [orderFilter, setOrderFilter] = useState('all');
 
@@ -476,7 +444,7 @@ export default function SellerPage() {
 
   const newOrderCount = orders.filter((o) => o.isNewForSeller).length;
   const totalRevenue = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-  const liveCount = products.filter((p) => p.status !== 'paused').length;
+  const liveCount = products.filter((p) => p.status === 'live').length;
 
   const initials =
     seller?.badge ||
@@ -513,25 +481,33 @@ export default function SellerPage() {
     navigate('/auth?mode=login&role=artisan');
   }
 
-  /* handleProductImageUpload — downscale to 720px and keep it as a data URL so
-     localStorage does not blow up. */
-  function readPhoto(file, onDone) {
+  /* Compress before upload; live Seller Studio sends the optimized file to
+     Cloudinary, while static preview keeps a local-only data URL. */
+  async function readPhoto(file, onDone) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 720 / img.width);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        onDone(canvas.toDataURL('image/jpeg', 0.82));
-        toast('Product photograph ready!', 'success');
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    setPhotoUploadBusy(true);
+    try {
+      const optimized = await optimizeProductPhoto(file);
+      let imageUrl;
+      if (backendStatus.online) {
+        const token = clerk?.getToken ? await clerk.getToken() : null;
+        if (!token) throw new Error('Sign in again before uploading a product photo.');
+        imageUrl = await uploadCloudinaryProductImage(optimized, token);
+      } else {
+        imageUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Could not read the selected image.'));
+          reader.readAsDataURL(optimized);
+        });
+      }
+      onDone(imageUrl);
+      toast(backendStatus.online ? 'Product photo uploaded to Cloudinary.' : 'Product photo ready for preview.', 'success');
+    } catch (err) {
+      toast(err?.message || 'Could not upload the product photo.', 'error');
+    } finally {
+      setPhotoUploadBusy(false);
+    }
   }
 
   function pickPreset(path, label) {
@@ -593,24 +569,24 @@ export default function SellerPage() {
         setNewPhotoName('');
         setTab('products');
         toast(
-          `Saved to database (${res.business_status || 'PENDING_APPROVAL'}, ASIGS: ${res.outcome}). Approve in Admin Console to go live!`,
+          'Craft submitted! It is now Pending Admin Approval before going live.',
           'success'
         );
         return;
       } catch (err) {
         setAsigsResult({
-          error: err?.message || 'ASIGS blocked this listing.',
+          error: err?.message || 'Please check your craft details before publishing.',
           status: err?.status,
           detail: err?.payload?.detail
         });
-        toast(err?.message || 'ASIGS blocked listing submission — see guardrail details.', 'error');
+        toast(err?.message || 'Could not submit craft — please review the highlighted error.', 'error');
         return;
       } finally {
         setAsigsBusy(false);
       }
     }
 
-    toast('Start the FastAPI backend on :8000 to publish crafts into the live database.', 'error');
+    toast('Unable to connect to HunarLink marketplace service right now. Please try again shortly.', 'error');
   }
 
   function openEdit(product) {
@@ -625,7 +601,7 @@ export default function SellerPage() {
       stock: product.stock ?? 1,
       hours: product.loomHours || 120,
       dimensions: product.dimensions || '',
-      status: product.status === 'paused' ? 'paused' : 'live',
+      status: product.status || 'pending_approval',
       purity: product.purityMetric || '',
       giId: product.giId || '',
       description: product.description || ''
@@ -638,29 +614,81 @@ export default function SellerPage() {
     setEditImage(null);
   }
 
-  function saveEdit(e) {
+  async function saveEdit(e) {
     e.preventDefault();
     const id = editingId;
     const price = parseInt(editForm.price, 10) || 1000;
     const mrpInput = parseInt(editForm.mrp, 10) || price;
+    const mrp = Math.max(price, mrpInput);
     const guild = editForm.guild;
+    const stock = Math.max(0, parseInt(editForm.stock, 10) || 0);
+    const title = editForm.title.trim();
+    const description = editForm.description.trim();
+    const dimensions = editForm.dimensions.trim();
+    const purity = editForm.purity.trim();
+    const isDbListing = (dbListings || []).some((row) => row.listing_id === id);
+
+    if (backendStatus.online && clerk?.getToken) {
+      setAsigsBusy(true);
+      try {
+        const token = await clerk.getToken();
+        const reqStatus = editForm.status === 'paused' ? 'PAUSED' : undefined;
+        const payload = {
+          title,
+          guild: guild || 'pashmina',
+          technique: editForm.technique || null,
+          description: description || title,
+          selling_price: String(price),
+          compare_at_mrp: String(mrp),
+          currency_code: 'INR',
+          stock_quantity: stock,
+          min_order_qty: 1,
+          seller_sku: `HL-EDIT-${Date.now().toString().slice(-5)}`,
+          image_url: editImage && !editImage.startsWith('data:') ? editImage : null,
+          dimensions: dimensions || null,
+          origin_district: seller?.district || 'Srinagar',
+          purity_metric: purity || null,
+          requested_listing_status: reqStatus
+        };
+        if (isDbListing) {
+          const res = await updateSellerStudioListing(id, payload, token);
+          setAsigsResult({ response: res });
+          await refreshStudioDbListings();
+          closeEdit();
+          toast(`Updated "${title}" (${res.business_status || 'PENDING_APPROVAL'}).`, 'success');
+          return;
+        }
+        const check = await validateSellerStudioListing(payload, token);
+        setAsigsResult({ response: check });
+      } catch (err) {
+        setAsigsResult({
+          error: err?.message || 'ASIGS blocked this edit.',
+          status: err?.status,
+          detail: err?.payload?.detail
+        });
+        toast(err?.message || 'ASIGS blocked this edit — prohibited or invalid craft details.', 'error');
+        return;
+      } finally {
+        setAsigsBusy(false);
+      }
+    }
 
     const updates = {
-      title: editForm.title.trim(),
+      title,
       guild,
       technique: GUILD_META[guild]?.techniques.length
         ? editForm.technique || GUILD_META[guild].techniques[0].id
         : '',
       guildLabel: GUILD_META[guild]?.label || guild,
       price,
-      mrp: Math.max(price, mrpInput),
-      stock: Math.max(0, parseInt(editForm.stock, 10) || 0),
+      mrp,
+      stock,
       loomHours: parseInt(editForm.hours, 10) || 120,
-      dimensions: editForm.dimensions.trim(),
+      dimensions,
       status: editForm.status,
-      purityMetric: editForm.purity.trim(),
+      purityMetric: purity,
       giId: editForm.giId.trim(),
-      description: editForm.description.trim(),
+      description,
       image: editImage || GUILD_META[guild].defaultImg,
       updatedAt: new Date().toISOString()
     };
@@ -673,7 +701,7 @@ export default function SellerPage() {
       setOverrides((map) => ({ ...map, [id]: { ...(map[id] || {}), ...updates } }));
     }
     closeEdit();
-    toast(`Customized "${updates.title}" — live on HunarLink!`, 'success');
+    toast(`Updated "${updates.title}".`, 'success');
   }
 
   function adjustStock(id, delta) {
@@ -688,8 +716,19 @@ export default function SellerPage() {
     toast('Stock updated and synced to storefront!', 'success');
   }
 
-  function removeProduct(id) {
+  async function removeProduct(id) {
     if (!window.confirm('Remove this product listing from HunarLink?')) return;
+    const isDbListing = (dbListings || []).some((row) => row.listing_id === id);
+    if (isDbListing && backendStatus.online && clerk?.getToken) {
+      try {
+        const token = await clerk.getToken();
+        await deleteSellerStudioListing(id, token);
+        await refreshStudioDbListings();
+      } catch (err) {
+        toast(err?.message || 'Could not remove listing from database.', 'error');
+        return;
+      }
+    }
     removeProductFromStore(id);
     toast('Listing removed from HunarLink catalog.');
   }
@@ -745,8 +784,8 @@ export default function SellerPage() {
       shippingFee: 0,
       total: prod.price,
       artisanPayout: prod.price,
-      paymentMethod: 'UPI Verified Escrow',
-      paymentStatus: 'Paid (Escrow Protected)',
+      paymentMethod: 'Razorpay UPI Checkout',
+      paymentStatus: 'Paid (Razorpay Standard Checkout)',
       address: `${b.name}, ${b.locality}, ${b.city} - ${b.pincode}`,
       stage: 1,
       sellerNote: '',
@@ -817,20 +856,21 @@ export default function SellerPage() {
             src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
             alt=""
             className="gate-emblem-mark"
+            width="50"
             height="58"
-          />
-          <h2 className="gate-title">Artisan Verification Required</h2>
+          loading="eager" decoding="async" />
+          <h1 className="gate-title">Artisan Verification Required</h1>
           <p className="gate-desc">
             The HunarLink Seller Workspace is exclusively available to logged-in and verified Kashmiri
             artisans. Please sign in or complete your GI / Standard seller registration to list crafts,
             customize product details, and receive real-time customer orders.
           </p>
           <div className="gate-actions">
-            <a href={appHref('/auth?mode=login&role=artisan')} className="btn-forest" style={{ width: '100%' }}>Sign In as Verified Artisan →
+            <a href={appHref('/auth?mode=login&role=artisan')} className="btn-forest pages-portal-sellerpage-static-001" >Sign In as Verified Artisan →
             </a>
-            <a href={appHref('/auth?mode=register&role=artisan')} className="btn-gold" style={{ width: '100%' }}>Complete Seller Registration &amp; Verification
+            <a href={appHref('/auth?mode=register&role=artisan')} className="btn-gold pages-portal-sellerpage-static-001" >Complete Seller Registration &amp; Verification
             </a>
-            <a href={appHref('/')} className="btn-outline" style={{ width: '100%' }}>
+            <a href={appHref('/')} className="btn-outline pages-portal-sellerpage-static-001" >
               ← Back to HunarLink Marketplace
             </a>
           </div>
@@ -851,8 +891,9 @@ export default function SellerPage() {
                 src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
                 alt=""
                 className="up-emblem-mark"
+                width="33"
                 height="38"
-              />
+              loading="eager" decoding="async" />
               <div>
                 <div className="sidebar-brand-title">HunarLink</div>
                 <div className="sidebar-brand-sub">Artisan Seller Portal</div>
@@ -928,6 +969,14 @@ export default function SellerPage() {
 
           <div className="sidebar-footer">
             <a href={appHref('/')} className="btn-outline sidebar-storefront-link">Live Storefront ↗</a>
+            <Link to="/profile" className="btn-outline sidebar-storefront-link">
+              Account &amp; Privacy
+            </Link>
+            <Link
+              to="/profile?action=delete"
+              className="btn-outline sidebar-storefront-link pages-portal-sellerpage-static-002">
+              Delete Artisan Account
+            </Link>
             <button type="button" className="btn-outline" onClick={logout}>Sign Out</button>
           </div>
         </aside>
@@ -987,16 +1036,14 @@ export default function SellerPage() {
                     )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="pages-portal-sellerpage-static-003" >
                   <button type="button" className="btn-gold" onClick={() => switchTab('list')}>
                     ＋ List a Craft Now
                   </button>
                   <button
                     type="button"
-                    className="btn-outline"
-                    style={{ background: 'rgba(255,255,255,0.12)', color: '#FFF', borderColor: 'rgba(255,255,255,0.3)' }}
-                    onClick={() => switchTab('orders')}
-                  >
+                    className="btn-outline pages-portal-sellerpage-static-004"
+                    onClick={() => switchTab('orders')}>
                     View Orders →
                   </button>
                 </div>
@@ -1053,7 +1100,7 @@ export default function SellerPage() {
                 </div>
                 <div id="overview-latest-orders">
                   {orders.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '28px', color: 'var(--text-500)', fontSize: '0.86rem' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-005" >
                       No orders received yet. When a user orders on HunarLink, complete customer and item details
                       appear here instantly!
                     </div>
@@ -1064,29 +1111,22 @@ export default function SellerPage() {
                       const stageLbl = TRACKING_STAGES[(o.stage || 1) - 1] || TRACKING_STAGES[0];
                       return (
                         <div
-                          key={o.id}
-                          style={{
-                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                            gap: '14px', flexWrap: 'wrap', padding: '14px',
-                            background: 'var(--ivory-bg)', border: '1px solid var(--border-light)',
-                            borderRadius: '12px', marginBottom: '10px'
-                          }}
-                        >
+                          key={o.id} className="pages-portal-sellerpage-static-006">
                           <div>
-                            <div style={{ fontWeight: 800, color: 'var(--forest-950)', fontSize: '0.92rem' }}>
+                            <div className="pages-portal-sellerpage-static-007" >
                               {o.id}
                               {o.isNewForSeller && (
-                                <span className="status-chip new-order" style={{ marginLeft: '6px' }}>
+                                <span className="status-chip new-order pages-portal-sellerpage-static-008" >
                                   NEW ORDER
                                 </span>
                               )}
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-700)', marginTop: '2px' }}>
+                            <div className="pages-portal-sellerpage-static-009" >
                               <strong>Buyer:</strong> {buyerName} • {(o.items || []).length} item(s) •{' '}
                               <strong>{formatINR(o.total)}</strong>
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-500)', marginTop: '2px' }}>
-                              {o.date || 'Recent'} • {o.paymentMethod || 'Escrow'} • Stage: {stageLbl}
+                            <div className="u-muted pages-portal-sellerpage-static-010" >
+                              {o.date || 'Recent'} • {o.paymentMethod || 'Razorpay Checkout'} • Stage: {stageLbl}
                             </div>
                           </div>
                           <button type="button" className="btn-forest" onClick={() => switchTab('orders')}>
@@ -1106,7 +1146,7 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">List a New Craft on HunarLink</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Published products appear immediately on the live HunarLink storefront &amp; product detail pages.
                     </p>
                   </div>
@@ -1163,7 +1203,7 @@ export default function SellerPage() {
                     )}
                   </div>
 
-                  <div className="form-grid-3" style={{ marginTop: '14px' }}>
+                  <div className="form-grid-3 pages-portal-sellerpage-static-012" >
                     <div className="field-group">
                       <label className="field-label" htmlFor="np-price">Selling Price (₹) *</label>
                       <input
@@ -1195,7 +1235,7 @@ export default function SellerPage() {
                     </div>
                   </div>
 
-                  <div className="form-grid-3" style={{ marginTop: '14px' }}>
+                  <div className="form-grid-3 pages-portal-sellerpage-static-012" >
                     <div className="field-group">
                       <label className="field-label" htmlFor="np-hours">Crafting / Loom Hours *</label>
                       <input
@@ -1233,7 +1273,7 @@ export default function SellerPage() {
                     </div>
                   </div>
 
-                  <div className="form-grid-2" style={{ marginTop: '14px' }}>
+                  <div className="form-grid-2 pages-portal-sellerpage-static-012" >
                     <div className="field-group">
                       <label className="field-label" htmlFor="np-purity">Material Purity &amp; Craft Specification *</label>
                       <input
@@ -1255,9 +1295,9 @@ export default function SellerPage() {
                     </div>
                   </div>
 
-                  <div className="field-group full" style={{ marginTop: '16px' }}>
-                    <label className="field-label">Product Photograph (Select Preset or Upload Custom Photo) *</label>
-                    <div className="image-preset-grid" id="np-image-presets">
+                  <div className="field-group full pages-portal-sellerpage-static-013" >
+                    <span className="field-label" id="np-photo-label">Product Photograph (Select Preset or Upload Custom Photo) *</span>
+                    <div className="image-preset-grid" id="np-image-presets" aria-labelledby="np-photo-label">
                       {IMAGE_PRESETS.map((p) => (
                         <button
                           type="button"
@@ -1266,40 +1306,44 @@ export default function SellerPage() {
                           data-path={p.path}
                           onClick={() => pickPreset(p.path, p.label)}
                         >
-                          <img src={resolveImg(p.path)} alt={p.label} />
+                          <img src={resolveImg(p.path)} alt={p.label} width="160" height="120" loading="lazy" decoding="async" />
                           <span>{p.label}</span>
                         </button>
                       ))}
                     </div>
                     <div className="custom-photo-upload-row">
-                      <label className="btn-outline" style={{ cursor: 'pointer' }}>Upload Product Image
+                      <label className="btn-outline pages-portal-sellerpage-static-014" >Upload Product Image
                         <input
-                          type="file" id="np-photo-file" accept="image/*" style={{ display: 'none' }}
+                          type="file" id="np-photo-file" accept="image/jpeg,image/png,image/webp"
                           ref={fileRef}
+                          disabled={photoUploadBusy}
                           onChange={(e) => {
                             const file = e.target.files && e.target.files[0];
-                            readPhoto(file, (dataUrl) => {
-                              setNewImage(dataUrl);
+                            void readPhoto(file, (imageUrl) => {
+                              setNewImage(imageUrl);
                               setNewPhotoName(file.name);
                             });
                             e.target.value = '';
-                          }}
+                          }} className="pages-portal-sellerpage-static-015"
                         />
                       </label>
                       <img
                         id="np-custom-preview"
                         className="upload-preview-thumb"
                         style={{ display: newPhotoName ? 'block' : 'none' }}
-                        src={newImage.startsWith('data:') ? newImage : undefined}
-                        alt="Uploaded craft preview"
-                      />
-                      <span className="field-hint" id="np-photo-status">
-                        {newPhotoName ? `Uploaded custom craft photo: ${newPhotoName}` : 'Selected: Heritage craft gallery photo'}
+                        src={newPhotoName ? resolveImg(newImage) : undefined}
+                        alt="Uploaded craft preview" width="78" height="58" loading="eager" decoding="async" />
+                      <span className="field-hint" id="np-photo-status" aria-live="polite">
+                        {photoUploadBusy
+                          ? 'Optimizing and uploading photo…'
+                          : newPhotoName
+                          ? `Uploaded custom craft photo: ${newPhotoName}`
+                          : 'Selected: Heritage craft gallery photo'}
                       </span>
                     </div>
                   </div>
 
-                  <div className="field-group full" style={{ marginTop: '16px' }}>
+                  <div className="field-group full pages-portal-sellerpage-static-013" >
                     <label className="field-label" htmlFor="np-description">Craft Story &amp; Detailed Product Description *</label>
                     <textarea
                       id="np-description" className="field-textarea" required
@@ -1309,81 +1353,34 @@ export default function SellerPage() {
                     ></textarea>
                   </div>
 
-                  <div
-                    style={{
-                      marginTop: '18px',
-                      padding: '14px',
-                      borderRadius: '10px',
-                      background: 'var(--bg-ivory, #f8f5ef)',
-                      border: '1px solid var(--border-light, #e2dbcc)'
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                      <div>
-                        <strong style={{ fontSize: '0.86rem' }}>ASIGS Server Guardrail Pre-Check</strong>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-500)' }}>
-                          {backendStatus.online
-                            ? '● FastAPI ASIGS connected (/api/v1/seller/listings/validate & /guardrails/documents/upload)'
-                            : '○ Static Preview Mode — local publishing stays active; connect FastAPI for live server ASIGS enforcement'}
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn-outline"
-                          disabled={asigsBusy}
-                          onClick={runAsigsValidationCheck}
-                        >
-                          {asigsBusy ? 'Checking ASIGS…' : 'Run ASIGS Server Check'}
-                        </button>
-                        <label className="btn-outline" style={{ cursor: 'pointer' }}>
-                          Scan Private GI/KYC Doc
-                          <input
-                            type="file"
-                            accept=".pdf,.jpg,.jpeg,.png,.webp"
-                            style={{ display: 'none' }}
-                            onChange={(e) => {
-                              const f = e.target.files && e.target.files[0];
-                              handlePrivateDocUpload(f);
-                              e.target.value = '';
-                            }}
-                          />
-                        </label>
-                      </div>
+                  {asigsResult?.error && (
+                    <div
+                      role="alert" className="pages-portal-sellerpage-static-016">
+                      <strong>Please check your listing details:</strong>{' '}
+                      {asigsResult.error}
+                      {asigsResult.status === 401 && ' Please sign in again to continue.'}
+                      {Array.isArray(asigsResult.detail?.field_errors) && asigsResult.detail.field_errors.length > 1 && (
+                        <ul className="pages-portal-sellerpage-static-017" >
+                          {asigsResult.detail.field_errors.map((fe, idx) => (
+                            <li key={`${fe.rule_code}-${idx}`}>{fe.message}</li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
+                  )}
 
-                    {asigsResult?.info && (
-                      <p style={{ marginTop: '10px', fontSize: '0.78rem', color: '#5f5646' }}>{asigsResult.info}</p>
-                    )}
-                    {asigsResult?.error && (
-                      <div style={{ marginTop: '10px', fontSize: '0.78rem', color: '#8f2424' }}>
-                        <strong>Server Response (HTTP {asigsResult.status || '—'}):</strong> {asigsResult.error}
-                        {asigsResult.status === 401 && ' — Sign in with Clerk to send a verified Bearer JWT.'}
-                      </div>
-                    )}
-                    {asigsResult?.response && (
-                      <div style={{ marginTop: '10px', fontSize: '0.78rem' }}>
-                        <strong>Outcome:</strong> <code>{asigsResult.response.outcome}</code>
-                        {' · '}
-                        <strong>Correlation ID:</strong> <code>{asigsResult.response.correlation_id}</code>
-                        {asigsResult.response.triggered_rule_codes?.length > 0 && (
-                          <div style={{ marginTop: '4px' }}>
-                            <strong>Rules:</strong> {asigsResult.response.triggered_rule_codes.join(', ')}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {docScanResult?.error && (
-                      <div style={{ marginTop: '8px', fontSize: '0.78rem', color: '#8f2424' }}>{docScanResult.error}</div>
-                    )}
-                    {docScanResult?.uploaded && (
-                      <div style={{ marginTop: '8px', fontSize: '0.78rem', color: '#124e33' }}>
-                        Private upload stored (<code>{docScanResult.uploaded.scan_status}</code> · {docScanResult.uploaded.detected_mime_type} · SHA-256 <code>{docScanResult.uploaded.sha256_hash.slice(0, 12)}…</code>)
-                      </div>
-                    )}
-                  </div>
+                  {Array.isArray(asigsResult?.response?.warnings) && asigsResult.response.warnings.length > 0 && (
+                    <div className="pages-portal-sellerpage-static-018">
+                      <strong>Listing submitted for review:</strong>
+                      <ul className="pages-portal-sellerpage-static-017" >
+                        {asigsResult.response.warnings.map((w, idx) => (
+                          <li key={`${w.rule_code}-${idx}`}>{w.message}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
-                  <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+                  <div className="pages-portal-sellerpage-static-019" >
                     <button
                       type="reset"
                       className="btn-outline"
@@ -1391,11 +1388,14 @@ export default function SellerPage() {
                         setNewForm(BLANK_NEW);
                         setNewImage(GUILD_META[BLANK_NEW.guild].defaultImg);
                         setNewPhotoName('');
+                        setAsigsResult(null);
                       }}
                     >
                       Clear Form
                     </button>
-                    <button type="submit" className="btn-forest">Publish Product Live on HunarLink →</button>
+                    <button type="submit" className="btn-forest" disabled={asigsBusy || photoUploadBusy}>
+                      {photoUploadBusy ? 'Uploading Photo…' : asigsBusy ? 'Submitting…' : 'Publish Product Live on HunarLink →'}
+                    </button>
                   </div>
                 </form>
               </div>
@@ -1407,15 +1407,14 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">My Listed Crafts — Customize Any Detail</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Edit pricing, stock, descriptions, photos, dimensions, GI specs, or pause listings anytime.
                       Changes reflect immediately on HunarLink.
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <div className="pages-portal-sellerpage-static-020" >
                     <input
-                      type="text" id="seller-prod-search" aria-label="Search my crafts" className="field-input"
-                      style={{ width: '220px', padding: '8px 12px' }}
+                      type="text" id="seller-prod-search" aria-label="Search my crafts" className="field-input pages-portal-sellerpage-static-021"
                       placeholder="Search my crafts..."
                       value={prodQuery}
                       onChange={(e) => setProdQuery(e.target.value)}
@@ -1426,10 +1425,10 @@ export default function SellerPage() {
 
                 <div className="seller-products-grid" id="seller-products-grid">
                   {filteredProducts.length === 0 ? (
-                    <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '38px 16px', color: 'var(--text-500)' }}>
-                      <div style={{ marginBottom: '8px', color: 'var(--forest-700)' }}><IconPalette size={30} /></div>
-                      <strong style={{ color: 'var(--forest-950)' }}>No crafts listed yet</strong>
-                      <p style={{ fontSize: '0.82rem', margin: '6px 0 14px' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-022" >
+                      <div className="pages-portal-sellerpage-static-023" ><IconPalette size={30} /></div>
+                      <strong className="pages-portal-sellerpage-static-024" >No crafts listed yet</strong>
+                      <p className="pages-portal-sellerpage-static-025" >
                         Publish your first Kashmiri craft to make it available to HunarLink buyers worldwide.
                       </p>
                       <button type="button" className="btn-gold" onClick={() => switchTab('list')}>
@@ -1438,7 +1437,14 @@ export default function SellerPage() {
                     </div>
                   ) : (
                     filteredProducts.map((p) => {
-                      const paused = p.status === 'paused';
+                      const statusChip =
+                        p.status === 'live'
+                          ? { cls: 'live', label: '● Live' }
+                          : p.status === 'paused'
+                          ? { cls: 'paused', label: '⏸ Paused' }
+                          : p.status === 'rejected'
+                          ? { cls: 'rejected', label: '✕ Rejected' }
+                          : { cls: 'pending', label: '⏳ Pending Approval' };
                       const discPct = p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
                       const wishCount = wishlist.includes(p.id) ? 1 : 0;
                       const soldCount = orders.reduce(
@@ -1453,11 +1459,11 @@ export default function SellerPage() {
                         <article className="seller-product-card" key={p.id}>
                           <div>
                             <div className="sp-img-wrap">
-                              <img src={resolveImg(p.image)} alt={p.title} />
+                              <img src={resolveImg(p.image)} alt={p.title} width="400" height="250" loading="lazy" decoding="async" />
                               <div className="sp-badges">
                                 <span className="status-chip gi">{p.giId || 'GI-VERIFIED'}</span>
-                                <span className={`status-chip ${paused ? 'paused' : 'live'}`}>
-                                  {paused ? '⏸ Paused' : '● Live'}
+                                <span className={`status-chip ${statusChip.cls}`}>
+                                  {statusChip.label}
                                 </span>
                               </div>
                             </div>
@@ -1471,12 +1477,12 @@ export default function SellerPage() {
                                 <span className="sp-price">{formatINR(p.price)}</span>
                                 {p.mrp > p.price && <span className="sp-mrp">{formatINR(p.mrp)}</span>}
                                 {discPct > 0 && (
-                                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--success-600)' }}>
+                                  <span className="pages-portal-sellerpage-static-026" >
                                     {discPct}% OFF
                                   </span>
                                 )}
                               </div>
-                              <p style={{ fontSize: '0.76rem', color: 'var(--text-500)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                              <p className="u-muted pages-portal-sellerpage-static-027" >
                                 {p.description}
                               </p>
                               <div className="sp-metrics-strip">
@@ -1533,18 +1539,16 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">Customer Orders — Complete Information &amp; Fulfillment</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Every order placed by buyers on HunarLink arrives here with full customer contact, shipping
                       address, payment status, GI items, and live tracking controls.
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <div className="pages-portal-sellerpage-static-020" >
                     <select
-                      id="order-stage-filter" aria-label="Filter orders by stage" className="field-select"
-                      style={{ width: 'auto', padding: '8px 12px' }}
+                      id="order-stage-filter" aria-label="Filter orders by stage" className="field-select pages-portal-sellerpage-static-028"
                       value={orderFilter}
-                      onChange={(e) => setOrderFilter(e.target.value)}
-                    >
+                      onChange={(e) => setOrderFilter(e.target.value)}>
                       <option value="all">All Orders</option>
                       <option value="active">Active / In Progress</option>
                       <option value="delivered">Delivered (Stage 5)</option>
@@ -1554,10 +1558,10 @@ export default function SellerPage() {
 
                 <div id="orders-container">
                   {visibleOrders.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-500)' }}>
-                      <div style={{ marginBottom: '8px', color: 'var(--forest-700)' }}><IconPackage size={32} /></div>
-                      <strong style={{ color: 'var(--forest-950)' }}>No matching orders yet</strong>
-                      <p style={{ fontSize: '0.82rem', margin: '6px 0 0' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-029" >
+                      <div className="pages-portal-sellerpage-static-023" ><IconPackage size={32} /></div>
+                      <strong className="pages-portal-sellerpage-static-024" >No matching orders yet</strong>
+                      <p className="pages-portal-sellerpage-static-030" >
                         When a buyer places a verified order on HunarLink, complete customer, shipping,
                         payment, and item details will appear here automatically.
                       </p>
@@ -1583,7 +1587,7 @@ export default function SellerPage() {
                                 {o.isNewForSeller ? ' • NEW' : ''}
                               </div>
                             </div>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <div className="pages-portal-sellerpage-static-031" >
                               <span className="status-chip live">
                                 {TRACKING_STAGES[stage - 1] || TRACKING_STAGES[0]}
                               </span>
@@ -1611,8 +1615,8 @@ export default function SellerPage() {
                                   {i.giId ? ` • ${i.giId}` : ''}
                                 </div>
                               ))}
-                              <div className="oc-line">Method: {o.paymentMethod || 'UPI Verified Escrow'}</div>
-                              <div className="oc-line">Status: {o.paymentStatus || 'Paid (Escrow Protected)'}</div>
+                              <div className="oc-line">Method: {o.paymentMethod || 'Razorpay Standard Checkout'}</div>
+                              <div className="oc-line">Status: {o.paymentStatus || 'Paid (Razorpay Checkout)'}</div>
                               <div className="oc-line"><strong>Total: {formatINR(o.total)}</strong></div>
                               <div className="oc-line">Your payout: {formatINR(o.artisanPayout || o.total)}</div>
                             </div>
@@ -1637,6 +1641,7 @@ export default function SellerPage() {
                           <div className="oc-note-row">
                             <input
                               type="text"
+                              aria-label="Dispatch note for the buyer"
                               className="field-input"
                               placeholder="Add a dispatch note for the buyer (courier, AWB, timing)..."
                               value={notes[o.id] ?? o.sellerNote ?? ''}
@@ -1654,6 +1659,8 @@ export default function SellerPage() {
                   )}
                 </div>
               </div>
+
+              <SellerTrustPanel toast={toast} />
             </section>
 
             {/* TAB 5: RESPONSES */}
@@ -1665,14 +1672,14 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">Product Performance &amp; Buyer Responses</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Track wishlist saves, active shopping bag interest, and reply directly to customer reviews and
                       product questions.
                     </p>
                   </div>
                 </div>
 
-                <div className="kpi-grid" id="engagement-kpi-grid" style={{ marginBottom: '20px' }}>
+                <div className="kpi-grid pages-portal-sellerpage-static-032" id="engagement-kpi-grid" >
                   <div className="kpi-card">
                     <div className="kpi-top">
                       <span className="kpi-label">Wishlist Saves</span>
@@ -1705,7 +1712,7 @@ export default function SellerPage() {
 
                 <div id="responses-list">
                   {responses.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-500)', fontSize: '0.85rem' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-033" >
                       No buyer responses yet. Reviews and questions from collectors will appear here.
                     </div>
                   ) : (
@@ -1797,7 +1804,7 @@ export default function SellerPage() {
                   )}
                 </div>
 
-                <div className="form-grid-3" style={{ marginTop: '12px' }}>
+                <div className="form-grid-3 pages-portal-sellerpage-static-034" >
                   <div className="field-group">
                     <label className="field-label" htmlFor="edit-price">Selling Price (₹) *</label>
                     <input
@@ -1824,7 +1831,7 @@ export default function SellerPage() {
                   </div>
                 </div>
 
-                <div className="form-grid-3" style={{ marginTop: '12px' }}>
+                <div className="form-grid-3 pages-portal-sellerpage-static-034" >
                   <div className="field-group">
                     <label className="field-label" htmlFor="edit-hours">Loom / Carving Hours</label>
                     <input
@@ -1846,15 +1853,24 @@ export default function SellerPage() {
                     <select
                       id="edit-status" className="field-select"
                       value={editForm.status}
+                      disabled={editForm.status === 'pending_approval' || editForm.status === 'rejected'}
                       onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
                     >
-                      <option value="live">Active (Live on HunarLink)</option>
-                      <option value="paused">Paused (Hidden from Store)</option>
+                      {(editForm.status === 'live' || editForm.status === 'paused') ? (
+                        <>
+                          <option value="live">Active (Live on HunarLink)</option>
+                          <option value="paused">Paused (Hidden from Store)</option>
+                        </>
+                      ) : editForm.status === 'rejected' ? (
+                        <option value="rejected">Rejected by Moderation</option>
+                      ) : (
+                        <option value="pending_approval">Pending Admin Approval</option>
+                      )}
                     </select>
                   </div>
                 </div>
 
-                <div className="form-grid-2" style={{ marginTop: '12px' }}>
+                <div className="form-grid-2 pages-portal-sellerpage-static-034" >
                   <div className="field-group">
                     <label className="field-label" htmlFor="edit-purity">Material Purity Specification</label>
                     <input
@@ -1873,25 +1889,26 @@ export default function SellerPage() {
                   </div>
                 </div>
 
-                <div className="field-group full" style={{ marginTop: '12px' }}>
-                  <label className="field-label">Update Product Photograph</label>
-                  <div className="custom-photo-upload-row" style={{ marginTop: '2px' }}>
-                    <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" />
-                    <label className="btn-outline" style={{ cursor: 'pointer' }}>Change Photo
+                <div className="field-group full pages-portal-sellerpage-static-034" >
+                  <span className="field-label" id="edit-photo-label">Update Product Photograph</span>
+                  <div className="custom-photo-upload-row pages-portal-sellerpage-static-035" >
+                    <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" width="78" height="58" loading="eager" decoding="async" />
+                    <label className="btn-outline pages-portal-sellerpage-static-014" >Change Photo
                       <input
-                        type="file" id="edit-photo-file" accept="image/*" style={{ display: 'none' }}
+                        type="file" id="edit-photo-file" accept="image/jpeg,image/png,image/webp"
                         ref={editFileRef}
+                        disabled={photoUploadBusy}
                         onChange={(e) => {
                           const file = e.target.files && e.target.files[0];
-                          readPhoto(file, (dataUrl) => setEditImage(dataUrl));
+                          void readPhoto(file, (imageUrl) => setEditImage(imageUrl));
                           e.target.value = '';
-                        }}
+                        }} className="pages-portal-sellerpage-static-015"
                       />
                     </label>
                   </div>
                 </div>
 
-                <div className="field-group full" style={{ marginTop: '12px' }}>
+                <div className="field-group full pages-portal-sellerpage-static-034" >
                   <label className="field-label" htmlFor="edit-description">Product Description &amp; Craft Story *</label>
                   <textarea
                     id="edit-description" className="field-textarea" required
@@ -1900,9 +1917,11 @@ export default function SellerPage() {
                   ></textarea>
                 </div>
 
-                <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <div className="pages-portal-sellerpage-static-036" >
                   <button type="button" className="btn-outline" onClick={closeEdit}>Cancel</button>
-                  <button type="submit" className="btn-forest">Save Customized Details →</button>
+                  <button type="submit" className="btn-forest" disabled={asigsBusy || photoUploadBusy}>
+                    {photoUploadBusy ? 'Uploading Photo…' : asigsBusy ? 'Saving…' : 'Save Customized Details →'}
+                  </button>
                 </div>
               </form>
             )}

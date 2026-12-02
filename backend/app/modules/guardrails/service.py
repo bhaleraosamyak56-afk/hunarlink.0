@@ -532,7 +532,12 @@ def upload_private_document(
     settings: Settings,
     correlation_id: str,
 ) -> FileUploadResponse:
-    scanner = MalwareScanner(mode=settings.malware_scanner_mode)
+    scanner = MalwareScanner(
+        mode=settings.malware_scanner_mode,
+        host=settings.malware_scanner_host,
+        port=settings.malware_scanner_port,
+        timeout_seconds=settings.malware_scanner_timeout_seconds,
+    )
     stored = validate_and_store_private_document(
         original_filename=original_filename,
         payload=payload,
@@ -623,6 +628,9 @@ def retrieve_private_document(
     principal: AuthenticatedPrincipal,
     scan_id: str,
     settings: Settings,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+    correlation_id: str | None = None,
 ) -> tuple[FileSecurityScan, Path]:
     scan_row = repository.get_file_scan(db, scan_id)
     if scan_row is None:
@@ -638,10 +646,35 @@ def retrieve_private_document(
     if scan_row.scan_status == "INFECTED":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Quarantined document cannot be downloaded.")
 
+    scanner_active = settings.malware_scanner_mode.strip().lower() in ("clamav", "clamd")
+    enforce_clean = settings.is_production or settings.require_clean_scan_for_download or scanner_active
+    if enforce_clean and scan_row.scan_status != "CLEAN":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Document has not cleared malware scanning (status: {scan_row.scan_status}); download blocked until CLEAN.",
+        )
+
     resolved_root = settings.private_storage_path.resolve()
     file_path = (resolved_root / scan_row.storage_key).resolve()
     if resolved_root not in file_path.parents or not file_path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Stored file not found.")
+
+    record_audit_log(
+        db,
+        actor_user_id=principal.user_id,
+        actor_role="ADMIN" if principal.is_active_admin else "USER",
+        action="KYC_DOCUMENT_VIEWED",
+        target_type="file_security_scans",
+        target_id=scan_row.id,
+        correlation_id=correlation_id or str(uuid.uuid4()),
+        new_values={
+            "owner_scope": scan_row.owner_scope,
+            "uploader_user_id": scan_row.uploader_user_id,
+        },
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    db.commit()
     return scan_row, file_path
 
 

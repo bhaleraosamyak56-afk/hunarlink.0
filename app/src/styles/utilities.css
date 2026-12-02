@@ -1,0 +1,135 @@
+/* Exact shared spacing repeated on PassportPage.
+   `utilities.css` loads before the page and portal sheets, so a single-class
+   utility loses an equal-specificity tie to any later `.card`-style rule
+   (`.section-card` in the seller workspace sets 22px). Doubling the class puts
+   this at (0,2,0), which wins without `!important`. */
+.u-mb-18.u-mb-18 {
+  margin-bottom: var(--space-4-5);
+}
+
+/* Shared layout primitives. Defined now for review; not yet applied across sections. */
+.u-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.u-stack--compact {
+  gap: var(--space-2);
+}
+
+.u-stack--loose {
+  gap: var(--space-6);
+}
+
+.u-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.u-row--between {
+  justify-content: space-between;
+}
+
+.u-row--gap-2 {
+  gap: 8px;
+}
+
+.u-row--gap-4 {
+  gap: 16px;
+}
+
+.u-row--wrap {
+  flex-wrap: wrap;
+}
+
+.u-row--start {
+  align-items: flex-start;
+}
+
+.u-card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Exact legacy checkout card treatments retained as explicit variants. */
+.u-card--checkout-step {
+  padding: var(--space-4-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-ivory);
+  box-shadow: none;
+}
+
+.u-card--checkout-address {
+  padding: var(--space-3-5);
+  border: 0;
+  border-radius: var(--radius-checkout-address);
+  background: var(--bg-ivory);
+  box-shadow: none;
+}
+
+.u-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-primary-900);
+  background: var(--color-primary-50);
+  font-size: var(--font-size-badge);
+  line-height: 1.2;
+}
+
+.u-badge--accent {
+  border-color: var(--color-accent-500);
+  color: var(--color-primary-950);
+  background: var(--color-accent-100);
+}
+
+.u-muted {
+  color: var(--color-text-500);
+}
+
+.u-caption {
+  color: var(--color-text-500);
+  font-size: var(--font-size-caption);
+  opacity: 0.7;
+}
+
+.u-table-cell {
+  padding: var(--space-table-cell);
+}
+
+.u-form-control {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-900);
+  background: var(--color-surface);
+}
+
+.u-section-heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.u-section-heading__title {
+  margin: 0;
+  color: var(--color-primary-900);
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading-sm);
+  line-height: 1.2;
+}
+
+.u-section-heading__description {
+  max-width: 60ch;
+  color: var(--color-text-500);
+}

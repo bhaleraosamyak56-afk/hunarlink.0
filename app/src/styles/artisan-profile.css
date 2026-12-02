@@ -49,11 +49,14 @@
   color: var(--heading-color);
 }
 
-.ap-back-link {
+/* Sits inside `.ap-breadcrumbs`, whose `a` rule (0,1,1) would otherwise win
+   the colour. Qualifying by the crumb bar puts this at (0,2,0) instead of
+   reaching for `!important`. */
+.ap-breadcrumbs .ap-back-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--forest-900) !important;
+  color: var(--forest-900);
   font-weight: 700;
 }
 
@@ -1000,4 +1003,16 @@
   .ap-form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* Exact static loading-state styles extracted from ArtisanProfilePage.jsx. */
+.ap-loading-state {
+  padding-block: 5rem;
+  text-align: center;
+}
+
+.ap-loading-copy {
+  margin-top: 0.5rem;
+  opacity: 0.76;
 }

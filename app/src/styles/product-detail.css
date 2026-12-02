@@ -1,0 +1,114 @@
+/* Exact static styles extracted from ProductPage.jsx. */
+.pdp-state-panel {
+  padding: var(--space-20) 0;
+  text-align: center;
+}
+
+.pdp-state-copy {
+  opacity: 0.75;
+  font-size: var(--font-size-pdp-loading);
+}
+
+.pdp-not-found-title {
+  margin-bottom: 12px;
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading-md);
+}
+
+.pdp-not-found-copy {
+  margin-bottom: 20px;
+  opacity: 0.75;
+}
+
+.pdp-passport-section {
+  margin: 28px 0 12px;
+}
+
+.cp-card.pdp-passport-card {
+  border-color: var(--color-pdp-passport-border);
+}
+
+.pdp-passport-copy {
+  flex: 1;
+  min-width: 260px;
+}
+
+.pdp-passport-title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 1.25rem;
+}
+
+.pdp-passport-tags-row {
+  margin-bottom: 8px;
+}
+
+.pdp-passport-meta {
+  color: var(--color-pdp-meta);
+  font-size: var(--font-size-pdp-meta);
+}
+
+.pdp-passport-code,
+.pdp-qr-code {
+  font-family: monospace;
+}
+
+.pdp-fairness-summary {
+  margin: 0 0 var(--space-2-5);
+  color: var(--color-pdp-body);
+  font-size: var(--font-size-pdp-copy);
+}
+
+.pdp-qr-link,
+.pdp-no-underline {
+  text-decoration: none;
+}
+
+.cp-qr-box .pdp-qr-image {
+  width: 96px;
+  height: 96px;
+}
+
+.pdp-qr-code {
+  color: var(--color-pdp-forest);
+  font-size: var(--font-size-pdp-caption);
+  font-weight: 700;
+}
+
+.pdp-signin-review-copy {
+  color: var(--color-pdp-copy);
+  font-size: var(--font-size-body-sm);
+  font-weight: 600;
+}
+
+.pdp-anonymous-toggle {
+  margin: 4px 0 10px;
+  color: var(--color-pdp-copy);
+  cursor: pointer;
+  font-size: var(--font-size-pdp-small);
+}
+
+.pdp-review-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2-5);
+}
+
+.pdp-review-loading-copy {
+  margin: 0;
+  color: var(--color-pdp-muted);
+  font-size: var(--font-size-pdp-review-loading);
+}
+
+.pdp-review-item--full {
+  max-width: 100%;
+}
+
+.pdp-review-body--muted {
+  color: var(--color-pdp-muted);
+}
+
+.pdp-suggestions-copy {
+  color: var(--color-pdp-secondary);
+  font-size: var(--font-size-pdp-small);
+}

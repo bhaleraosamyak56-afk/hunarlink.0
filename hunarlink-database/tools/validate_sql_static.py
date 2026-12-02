@@ -23,7 +23,10 @@ import sqlglot
 from sqlglot import exp
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+REPO_ROOT = ROOT.parent
 SQL_DIR = ROOT / "sql"
+BACKEND_DIR = REPO_ROOT / "backend"
+ALEMBIC_DIR = BACKEND_DIR / "alembic" / "versions"
 
 EXPECTED_96_TABLES = [
     # A. Identity and Admin access (10)
@@ -79,6 +82,27 @@ DDL_FILES = [
     "08_promotions_notifications_and_admin_operations.sql",
 ]
 
+EXTENSION_DDL_FILES = [
+    "14_craftproof_and_demand_bridge.sql",
+    "15_role_registration_and_login_views.sql",
+    "16_dpdp_consents_and_privacy_controls.sql",
+    "17_security_preferences_and_mfa.sql",
+]
+
+EXPECTED_EXTENSION_TABLES = [
+    # 14. CraftProof & Demand Bridge (8)
+    "craft_passports", "craft_product_claims", "craft_claim_evidence",
+    "craft_verification_events", "artisan_capabilities",
+    "buyer_demand_requests", "demand_artisan_matches",
+    "craft_unboxing_verifications",
+    # 15. Login audit logs (1)
+    "user_login_logs",
+    # 16. DPDP consents (1)
+    "user_consents",
+    # 17. Option A preferences & admin security state (2)
+    "user_preferences", "admin_security_state",
+]
+
 INSTALL_FILES = [
     "00_create_database.sql",
     *DDL_FILES,
@@ -101,31 +125,20 @@ def strip_comments(sql: str) -> str:
     return re.sub(r"--[^\n]*", "", sql)
 
 
-def main() -> int:
-    errors: list[str] = []
-    tables: OrderedDict[str, dict] = OrderedDict()
-    total_fks = 0
-    total_checks = 0
-    total_generated = 0
-
-    # 1. PostgreSQL syntax ban across all SQL files
-    for path in sorted(SQL_DIR.glob("*.sql")):
-        cleaned = strip_comments(path.read_text(encoding="utf-8"))
-        for pattern, label in PG_FORBIDDEN:
-            if re.search(pattern, cleaned, re.IGNORECASE):
-                errors.append(f"{path.name}: forbidden {label} detected")
-
-    # 2. Parse DDL files in strict execution order
-    for fname in DDL_FILES:
+def _audit_ddl_files(
+    filenames: list[str],
+    *,
+    target_tables: OrderedDict[str, dict],
+    ref_lookup: OrderedDict[str, dict],
+    errors: list[str],
+    counters: dict[str, int],
+) -> None:
+    for fname in filenames:
         path = SQL_DIR / fname
-        raw = path.read_text(encoding="utf-8")
-        try:
-            statements = sqlglot.parse(raw, read="mysql")
-        except Exception as exc:
-            errors.append(f"{fname}: sqlglot parse failed: {exc}")
+        if not path.exists():
+            errors.append(f"{fname}: SQL file not found")
             continue
-
-        # Raw CREATE TABLE block audit (for exact charset/collation/engine check)
+        raw = path.read_text(encoding="utf-8")
         raw_blocks = re.findall(
             r"CREATE TABLE IF NOT EXISTS `([a-z0-9_]+)`\s*\((.*?)\)\s*ENGINE=([^;]+);",
             raw,
@@ -133,12 +146,25 @@ def main() -> int:
         )
         raw_map = {tname: (body, opts) for tname, body, opts in raw_blocks}
 
+        parse_source = raw
+        if "DEALLOCATE PREPARE" in raw.upper():
+            # sqlglot does not parse MySQL prepared-statement guards; parse CREATE TABLE blocks directly.
+            parse_source = "\n".join(
+                f"CREATE TABLE IF NOT EXISTS `{tname}` ({body}) ENGINE={opts};"
+                for tname, body, opts in raw_blocks
+            )
+        try:
+            statements = sqlglot.parse(parse_source, read="mysql") if parse_source.strip() else []
+        except Exception as exc:
+            errors.append(f"{fname}: sqlglot parse failed: {exc}")
+            continue
+
         for stmt in statements:
             if not isinstance(stmt, exp.Create) or stmt.args.get("kind") != "TABLE":
                 continue
             schema_node = stmt.this
             tname = schema_node.this.name
-            if tname in tables:
+            if tname in ref_lookup:
                 errors.append(f"{fname}: duplicate table `{tname}`")
                 continue
 
@@ -164,7 +190,7 @@ def main() -> int:
                     if re.search(r"\b(FLOAT|DOUBLE)\b", cdef, re.IGNORECASE):
                         errors.append(f"{fname}: `{tname}`.`{cname}` uses forbidden FLOAT/DOUBLE")
                     if "GENERATED ALWAYS AS" in cdef.upper():
-                        total_generated += 1
+                        counters["generated"] += 1
                     col_types[cname] = cdef
                     cols.append({"name": cname, "definition": cdef})
                     continue
@@ -177,40 +203,70 @@ def main() -> int:
                 if m_fk:
                     fk_name, src_col, ref_tbl, ref_col = m_fk.groups()
                     fk_list.append((fk_name, src_col, ref_tbl, ref_col))
-                    total_fks += 1
+                    counters["fks"] += 1
                     continue
 
                 if re.match(r"^CONSTRAINT\s+`[a-z0-9_]+`\s+CHECK\b", s, re.IGNORECASE):
-                    total_checks += 1
+                    counters["checks"] += 1
 
-            tables[tname] = {
+            entry = {
                 "file": fname,
                 "columns": cols,
                 "col_types": col_types,
                 "fks": fk_list,
             }
+            target_tables[tname] = entry
+            ref_lookup[tname] = entry
 
             # Strict forward-reference & FK UUID type/collation verification
             for fk_name, src_col, ref_tbl, ref_col in fk_list:
-                if ref_tbl not in tables:
+                if ref_tbl not in ref_lookup:
                     errors.append(
                         f"{fname}: `{tname}`.`{fk_name}` references `{ref_tbl}` BEFORE it is created!"
                     )
                 else:
-                    if ref_col not in tables[ref_tbl]["col_types"]:
+                    if ref_col not in ref_lookup[ref_tbl]["col_types"]:
                         errors.append(
                             f"{fname}: `{tname}`.`{fk_name}` references missing column `{ref_tbl}`.`{ref_col}`"
                         )
                     else:
                         src_def = col_types.get(src_col, "")
-                        ref_def = tables[ref_tbl]["col_types"][ref_col]
+                        ref_def = ref_lookup[ref_tbl]["col_types"][ref_col]
                         if "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin" in ref_def:
                             if "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin" not in src_def:
                                 errors.append(
                                     f"{fname}: `{tname}`.`{src_col}` FK type/collation mismatch against `{ref_tbl}`.`{ref_col}`"
                                 )
 
-    # 3. Verify exact 96-table match
+
+def main() -> int:
+    errors: list[str] = []
+    tables: OrderedDict[str, dict] = OrderedDict()
+    ext_tables: OrderedDict[str, dict] = OrderedDict()
+    all_tables: OrderedDict[str, dict] = OrderedDict()
+    counters = {"fks": 0, "checks": 0, "generated": 0}
+    ext_counters = {"fks": 0, "checks": 0, "generated": 0}
+
+    # 1. PostgreSQL syntax ban across all SQL files
+    for path in sorted(SQL_DIR.glob("*.sql")):
+        cleaned = strip_comments(path.read_text(encoding="utf-8"))
+        for pattern, label in PG_FORBIDDEN:
+            if re.search(pattern, cleaned, re.IGNORECASE):
+                errors.append(f"{path.name}: forbidden {label} detected")
+
+    # 2. Parse baseline 96-table DDL files in strict execution order
+    _audit_ddl_files(
+        DDL_FILES,
+        target_tables=tables,
+        ref_lookup=all_tables,
+        errors=errors,
+        counters=counters,
+    )
+    total_fks = counters["fks"]
+    total_checks = counters["checks"]
+    total_generated = counters["generated"]
+
+    # 3. Verify exact 96-table baseline match
     found_set = set(tables.keys())
     expected_set = set(EXPECTED_96_TABLES)
     missing = sorted(expected_set - found_set)
@@ -219,6 +275,23 @@ def main() -> int:
         errors.append(f"Missing expected tables ({len(missing)}): {missing}")
     if extra:
         errors.append(f"Unexpected extra tables ({len(extra)}): {extra}")
+
+    # 3b. Parse additive extension DDL files (sql/14..17) against full table lookup
+    _audit_ddl_files(
+        EXTENSION_DDL_FILES,
+        target_tables=ext_tables,
+        ref_lookup=all_tables,
+        errors=errors,
+        counters=ext_counters,
+    )
+    found_ext = set(ext_tables.keys())
+    expected_ext = set(EXPECTED_EXTENSION_TABLES)
+    missing_ext = sorted(expected_ext - found_ext)
+    extra_ext = sorted(found_ext - expected_ext)
+    if missing_ext:
+        errors.append(f"Missing expected extension tables ({len(missing_ext)}): {missing_ext}")
+    if extra_ext:
+        errors.append(f"Unexpected extra extension tables ({len(extra_ext)}): {extra_ext}")
 
     # 4. Verify objects in 09 and no fake identities in 10
     sql09 = (SQL_DIR / "09_mysql_indexes_triggers_views_procedures.sql").read_text(encoding="utf-8")
@@ -232,6 +305,77 @@ def main() -> int:
     for forbidden_seed in ("users", "admin_profiles", "seller_profiles", "dealer_profiles", "supplier_profiles", "gi_reference_records"):
         if re.search(rf"INSERT\s+(?:IGNORE\s+)?INTO\s+`?{forbidden_seed}`?", sql10, re.IGNORECASE):
             errors.append(f"10_seed_reference_data.sql: must NOT seed `{forbidden_seed}`!")
+
+    # 4b. Parse ALTER TABLE ... ADD COLUMN in 09 and sql/14..17 so column-level parity sees dynamic columns
+    sql_alter_cols: dict[str, dict[str, str]] = {}
+    for fname in ["09_mysql_indexes_triggers_views_procedures.sql", *EXTENSION_DDL_FILES]:
+        fpath = SQL_DIR / fname
+        if not fpath.exists():
+            continue
+        raw_text = fpath.read_text(encoding="utf-8")
+        for tname, cname, ctype in re.findall(
+            r"ALTER TABLE\s+`([a-z0-9_]+)`\s+ADD COLUMN\s+(?:IF NOT EXISTS\s+)?`([a-z0-9_]+)`\s+([^\n;,]+)",
+            raw_text,
+            flags=re.IGNORECASE,
+        ):
+            sql_alter_cols.setdefault(tname, {})[cname] = ctype.strip()
+
+    # 4c. Verify PII-masked reporting views exist in sql/15
+    sql15 = (SQL_DIR / "15_role_registration_and_login_views.sql").read_text(encoding="utf-8")
+    sql15_views = re.findall(r"CREATE OR REPLACE VIEW `([a-z0-9_]+)`", sql15)
+    required_masked_views = {
+        "vw_masked_buyers",
+        "vw_masked_artisans",
+        "vw_masked_admins",
+        "vw_masked_wholesale_accounts",
+    }
+    missing_masked = sorted(required_masked_views - set(sql15_views))
+    if missing_masked:
+        errors.append(f"15_role_registration_and_login_views.sql: missing PII-masked views: {missing_masked}")
+
+    # 4d. SQL <-> Alembic <-> SQLAlchemy ORM schema drift check
+    alembic_cols: dict[str, set[str]] = {}
+    if ALEMBIC_DIR.exists():
+        for ap in sorted(ALEMBIC_DIR.glob("*.py")):
+            atxt = ap.read_text(encoding="utf-8")
+            for m in re.finditer(r'op\.create_table\(\s*"([a-z0-9_]+)"(.*?)\n\s*\)', atxt, flags=re.DOTALL):
+                tname = m.group(1)
+                cols = set(re.findall(r'sa\.Column\(\s*"([a-z0-9_]+)"', m.group(2)))
+                alembic_cols.setdefault(tname, set()).update(cols)
+            for tname, cname in re.findall(
+                r'op\.add_column\(\s*"([a-z0-9_]+)"\s*,\s*sa\.Column\(\s*"([a-z0-9_]+)"',
+                atxt,
+            ):
+                alembic_cols.setdefault(tname, set()).add(cname)
+
+    orm_tables_checked = 0
+    if (BACKEND_DIR / "app" / "models" / "base.py").exists():
+        if str(BACKEND_DIR) not in sys.path:
+            sys.path.insert(0, str(BACKEND_DIR))
+        from app.models.base import Base  # noqa: E402
+        import app.models.core_models  # noqa: E402, F401
+        import app.models.guardrail_models  # noqa: E402, F401
+        import app.models.craftproof_models  # noqa: E402, F401
+
+        for tname, tbl in sorted(Base.metadata.tables.items()):
+            orm_tables_checked += 1
+            sql_col_map = dict(all_tables.get(tname, {}).get("col_types", {}))
+            sql_col_map.update(sql_alter_cols.get(tname, {}))
+            combined_cols = set(sql_col_map.keys()) | alembic_cols.get(tname, set())
+            if not combined_cols:
+                errors.append(f"ORM Drift: table `{tname}` exists in SQLAlchemy models but not in SQL DDL or Alembic!")
+                continue
+            orm_col_names = {c.name for c in tbl.columns}
+            missing_cols = sorted(orm_col_names - combined_cols)
+            if missing_cols:
+                errors.append(f"ORM Drift: table `{tname}` has columns {missing_cols} missing from SQL DDL & Alembic!")
+            for col in tbl.columns:
+                if hasattr(col.type, "length") and col.type.length and col.name in sql_col_map:
+                    m_len = re.match(r"VARCHAR\((\d+)\)", sql_col_map[col.name], re.IGNORECASE)
+                    if m_len and int(m_len.group(1)) != int(col.type.length):
+                        errors.append(
+                            f"ORM Drift: `{tname}`.`{col.name}` length mismatch (ORM={col.type.length}, SQL={m_len.group(1)})"
+                        )
 
     if errors:
         print("VALIDATION FAILED:")
@@ -297,10 +441,15 @@ def main() -> int:
 
     print("STATIC MYSQL 8.4 LTS VALIDATION PASSED!")
     print(f"  Base tables verified : {len(tables)} / 96 (100% match)")
+    print(
+        f"  Extension tables     : {len(ext_tables)} / {len(EXPECTED_EXTENSION_TABLES)} "
+        f"(sql/14..17, {ext_counters['fks']} FKs, {ext_counters['checks']} CHECKs)"
+    )
     print(f"  Foreign keys verified: {total_fks} (0 forward-ref errors, 0 charset/collation mismatches)")
     print(f"  CHECK constraints    : {total_checks}")
     print(f"  Generated columns    : {total_generated}")
-    print(f"  Views verified       : {len(views)} -> {views}")
+    print(f"  Views verified       : {len(views)} (sql/09) + {len(sql15_views)} (sql/15 incl. 4 PII-masked)")
+    print(f"  ORM schema parity    : {orm_tables_checked} SQLAlchemy tables verified (0 missing, 0 length mismatches)")
     print(f"  Triggers verified    : {len(triggers)} -> {triggers}")
     print(f"  Procedures verified  : {len(procs)} -> {procs}")
     print(f"  Built single installer: hunarlink_mysql_full_install.sql")

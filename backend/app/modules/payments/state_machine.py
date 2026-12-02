@@ -11,16 +11,16 @@ Critical HunarLink invariants:
 from __future__ import annotations
 
 PAYMENT_TRANSITIONS: dict[str, set[str]] = {
-    "INITIATED": {"ORDER_CREATED", "FAILED", "RECONCILIATION_REQUIRED", "CANCELLED"},
+    "CREATED": {"ORDER_CREATED", "FAILED", "RECONCILIATION_REQUIRED", "CANCELLED"},
     "ORDER_CREATED": {
-        "PENDING_VERIFICATION",
+        "CHECKOUT_OPENED",
         "AUTHORIZED",
         "CAPTURED",
         "FAILED",
         "CANCELLED",
         "RECONCILIATION_REQUIRED",
     },
-    "PENDING_VERIFICATION": {"AUTHORIZED", "CAPTURED", "FAILED", "RECONCILIATION_REQUIRED"},
+    "CHECKOUT_OPENED": {"AUTHORIZED", "CAPTURED", "FAILED", "RECONCILIATION_REQUIRED"},
     "AUTHORIZED": {"CAPTURED", "FAILED", "CANCELLED", "RECONCILIATION_REQUIRED"},
     "RECONCILIATION_REQUIRED": {"ORDER_CREATED", "AUTHORIZED", "CAPTURED", "FAILED", "CANCELLED"},
     "FAILED": {"ORDER_CREATED", "CAPTURED"},  # retry or late verified capture
@@ -42,9 +42,9 @@ def can_transition_payment(current_status: str, next_status: str) -> bool:
 def is_out_of_order_downgrade(current_status: str, incoming_status: str) -> bool:
     """Return True if an older event (e.g., FAILED/AUTHORIZED) tries to downgrade CAPTURED+."""
     if current_status in CAPTURED_OR_POST_CAPTURE and incoming_status in {
-        "INITIATED",
+        "CREATED",
         "ORDER_CREATED",
-        "PENDING_VERIFICATION",
+        "CHECKOUT_OPENED",
         "AUTHORIZED",
         "FAILED",
         "CANCELLED",

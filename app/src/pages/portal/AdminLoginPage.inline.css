@@ -1,0 +1,36 @@
+/* Exact static styles extracted from pages/portal/AdminLoginPage.jsx; compare before altering. */
+
+.pages-portal-adminloginpage-static-001.pages-portal-adminloginpage-static-001 {
+  margin-bottom: 0;
+}
+
+.pages-portal-adminloginpage-static-002.pages-portal-adminloginpage-static-002 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pages-portal-adminloginpage-static-003.pages-portal-adminloginpage-static-003 {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--color-legacy-8f6b43);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pages-portal-adminloginpage-static-004.pages-portal-adminloginpage-static-004 {
+  text-align: right;
+  margin-bottom: 0.75rem;
+}
+
+.pages-portal-adminloginpage-static-005.pages-portal-adminloginpage-static-005 {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--color-legacy-8f6b43);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}

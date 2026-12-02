@@ -9,6 +9,7 @@ import {
 import { adminPasswordLogin, canAttemptBackend } from '../../services/apiClient.js';
 import { srcSetFor } from '../../data/imageVariants.js';
 import '../../styles/admin-login.css';
+import './AdminLoginPage.inline.css';
 
 /* ==========================================================================
    AdminLoginPage — Dedicated Allowlisted Email + Password Admin Sign-In
@@ -25,6 +26,8 @@ export default function AdminLoginPage({
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [mfaPrompted, setMfaPrompted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -48,13 +51,24 @@ export default function AdminLoginPage({
 
     setSubmitting(true);
     try {
-      const result = await adminPasswordLogin({ email: trimmedEmail, password });
+      const result = await adminPasswordLogin({
+        email: trimmedEmail,
+        password,
+        totpCode: totpCode.trim() || null
+      });
       setPassword('');
+      setTotpCode('');
       if (onAuthenticated) {
         await onAuthenticated(result);
       }
     } catch (err) {
-      setError(err?.message || 'Invalid administrator email or password.');
+      const msg = err?.message || 'Invalid administrator email or password.';
+      if (/MFA_REQUIRED/i.test(msg)) {
+        setMfaPrompted(true);
+        setError('Two-factor authentication is enabled. Enter the 6-digit code from your authenticator app.');
+      } else {
+        setError(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -66,7 +80,7 @@ export default function AdminLoginPage({
       <header className="admin-login-topbar">
         <div className="admin-login-topbar-inner">
           <Link to="/" className="admin-login-brand" aria-label="HunarLink storefront">
-            <img src={`${import.meta.env.BASE_URL}img/brand/logo.svg`} alt="" />
+            <img src={`${import.meta.env.BASE_URL}img/brand/logo.svg`} alt="" width="39" height="39" loading="eager" decoding="async" />
             <span>
               <strong>HunarLink</strong>
               <small>ADMIN CONSOLE</small>
@@ -82,14 +96,25 @@ export default function AdminLoginPage({
         <div className="admin-login-backdrop" aria-hidden="true">
           <picture>
             {srcSetFor('img/artisan-loom-light.jpg') && (
-              <source
-                type="image/webp"
-                srcSet={srcSetFor('img/artisan-loom-light.jpg')}
-                sizes="100vw"
-              />
+              <>
+                <source
+                  type="image/avif"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif')}
+                  sizes="100vw"
+                />
+                <source
+                  type="image/webp"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg')}
+                  sizes="100vw"
+                />
+              </>
             )}
             <img
               src={`${import.meta.env.BASE_URL}img/artisan-loom-light.jpg`}
+              srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif') || undefined}
+              sizes="100vw"
+              width="1774"
+              height="887"
               alt=""
               loading="eager"
               decoding="async"
@@ -133,7 +158,7 @@ export default function AdminLoginPage({
 
           <div className="admin-login-form-panel">
             {checking ? (
-              <div className="admin-login-form-heading" style={{ marginBottom: 0 }}>
+              <div className="admin-login-form-heading pages-portal-adminloginpage-static-001" >
                 <p className="admin-login-eyebrow">VERIFYING SESSION</p>
                 <h2>Checking Admin Access&hellip;</h2>
                 <p>
@@ -174,27 +199,11 @@ export default function AdminLoginPage({
                   </div>
 
                   <div className="admin-login-field">
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
-                      }}
-                    >
+                    <div className="pages-portal-adminloginpage-static-002">
                       <label htmlFor="admin-password">Password</label>
                       <button
                         type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        style={{
-                          background: 'none',
-                          border: 0,
-                          padding: 0,
-                          color: '#8f6b43',
-                          fontSize: '10px',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
+                        onClick={() => setShowPassword((v) => !v)} className="pages-portal-adminloginpage-static-003">
                         {showPassword ? 'Hide' : 'Show'}
                       </button>
                     </div>
@@ -210,6 +219,34 @@ export default function AdminLoginPage({
                       required
                     />
                   </div>
+
+                  {mfaPrompted ? (
+                    <div className="admin-login-field">
+                      <label htmlFor="admin-totp">6-Digit Authenticator Code (TOTP)</label>
+                      <input
+                        id="admin-totp"
+                        name="totp_code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={8}
+                        placeholder="123456"
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value)}
+                        disabled={submitting}
+                        autoFocus
+                        required
+                      />
+                    </div>
+                  ) : (
+                    <div className="pages-portal-adminloginpage-static-004" >
+                      <button
+                        type="button"
+                        onClick={() => setMfaPrompted(true)} className="pages-portal-adminloginpage-static-005">
+                        Have 2FA enabled? Enter authenticator code
+                      </button>
+                    </div>
+                  )}
 
                   <button
                     type="submit"

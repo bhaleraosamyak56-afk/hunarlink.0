@@ -263,11 +263,18 @@ export default function ProductGallery({ product, thumbs, wished, onToggleWish }
 
         <picture>
           {srcSetFor(src) && (
-            <source
-              type="image/webp"
-              srcSet={srcSetFor(src)}
-              sizes="(max-width: 900px) 100vw, 60vw"
-            />
+            <>
+              <source
+                type="image/avif"
+                srcSet={srcSetFor(src, 'avif')}
+                sizes="(max-width: 900px) 100vw, 60vw"
+              />
+              <source
+                type="image/webp"
+                srcSet={srcSetFor(src)}
+                sizes="(max-width: 900px) 100vw, 60vw"
+              />
+            </>
           )}
           <img
             id="pdp-main-image"
@@ -277,6 +284,11 @@ export default function ProductGallery({ product, thumbs, wished, onToggleWish }
             className="pdp-hero-img"
             width="840"
             height="1120"
+            /* The PDP hero is the largest paint on the page, so it is eager
+               and high priority rather than left to the browser default. */
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
           />
         </picture>
 
@@ -316,11 +328,18 @@ export default function ProductGallery({ product, thumbs, wished, onToggleWish }
           >
             <picture>
               {srcSetFor(t.img) && (
-                <source
-                  type="image/webp"
-                  srcSet={srcSetFor(t.img)}
-                  sizes="160px"
-                />
+                <>
+                  <source
+                    type="image/avif"
+                    srcSet={srcSetFor(t.img, 'avif')}
+                    sizes="160px"
+                  />
+                  <source
+                    type="image/webp"
+                    srcSet={srcSetFor(t.img)}
+                    sizes="160px"
+                  />
+                </>
               )}
               <img
                 loading="lazy"

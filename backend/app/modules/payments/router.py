@@ -11,7 +11,7 @@ from app.core.auth import (
 )
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.security import SlidingWindowRateLimiter
+from app.core.security import SlidingWindowRateLimiter, get_client_ip
 from app.integrations.razorpay.client import OfficialRazorpayClient, RazorpayGatewayProtocol
 from app.modules.payments import repository, service
 from app.modules.payments.schemas import (
@@ -37,7 +37,8 @@ def _corr_id(request: Request) -> str:
 
 
 def _enforce_rate_limit(request: Request, principal: AuthenticatedPrincipal) -> None:
-    key = f"pay:{principal.user_id}:{request.client.host if request.client else 'unknown'}"
+    client_ip = get_client_ip(request, trust_proxy=get_settings().trust_proxy_headers)
+    key = f"pay:{principal.user_id}:{client_ip}"
     allowed, retry_after = payment_rate_limiter.allow(key)
     if not allowed:
         raise HTTPException(

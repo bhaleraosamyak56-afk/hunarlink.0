@@ -18,20 +18,38 @@ from app.models.core_models import (
 )
 
 
-def get_payment(db: Session, payment_id: str) -> Payment | None:
-    return db.scalar(select(Payment).where(Payment.id == payment_id))
+def get_payment(db: Session, payment_id: str, *, for_update: bool = False) -> Payment | None:
+    stmt = select(Payment).where(Payment.id == payment_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalar(stmt)
 
 
-def get_payment_by_idempotency(db: Session, idempotency_key: str) -> Payment | None:
-    return db.scalar(select(Payment).where(Payment.idempotency_key == idempotency_key))
+def get_payment_by_idempotency(
+    db: Session, idempotency_key: str, *, for_update: bool = False
+) -> Payment | None:
+    stmt = select(Payment).where(Payment.idempotency_key == idempotency_key)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalar(stmt)
 
 
-def get_payment_by_provider_order(db: Session, provider_order_id: str) -> Payment | None:
-    return db.scalar(select(Payment).where(Payment.provider_order_id == provider_order_id))
+def get_payment_by_provider_order(
+    db: Session, provider_order_id: str, *, for_update: bool = False
+) -> Payment | None:
+    stmt = select(Payment).where(Payment.provider_order_id == provider_order_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalar(stmt)
 
 
-def get_payment_by_provider_payment(db: Session, provider_payment_id: str) -> Payment | None:
-    return db.scalar(select(Payment).where(Payment.provider_payment_id == provider_payment_id))
+def get_payment_by_provider_payment(
+    db: Session, provider_payment_id: str, *, for_update: bool = False
+) -> Payment | None:
+    stmt = select(Payment).where(Payment.provider_payment_id == provider_payment_id)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return db.scalar(stmt)
 
 
 def get_existing_order_payment(
@@ -39,6 +57,7 @@ def get_existing_order_payment(
     *,
     payment_purpose: str,
     order_id: str,
+    for_update: bool = False,
 ) -> Payment | None:
     stmt = select(Payment).where(Payment.payment_purpose == payment_purpose)
     if payment_purpose == "RETAIL_ORDER":
@@ -49,7 +68,7 @@ def get_existing_order_payment(
         Payment.payment_status.in_(
             [
                 "ORDER_CREATED",
-                "PENDING_VERIFICATION",
+                "CHECKOUT_OPENED",
                 "AUTHORIZED",
                 "CAPTURED",
                 "PARTIALLY_REFUNDED",
@@ -58,6 +77,8 @@ def get_existing_order_payment(
             ]
         )
     ).order_by(Payment.created_at.desc())
+    if for_update:
+        stmt = stmt.with_for_update()
     return db.scalar(stmt)
 
 
@@ -111,17 +132,25 @@ def sum_active_and_processed_refunds(db: Session, payment_id: str) -> Decimal:
     total = db.scalar(
         select(func.coalesce(func.sum(Refund.amount), Decimal("0.00"))).where(
             Refund.payment_id == payment_id,
-            Refund.refund_status.in_(["REQUESTED", "INITIATED", "PROCESSING", "PROCESSED"]),
+            Refund.refund_status.in_(["REQUESTED", "PENDING_PROVIDER", "PROCESSED"]),
         )
     )
     return Decimal(total or Decimal("0.00")).quantize(Decimal("0.01"))
 
 
-def get_order_for_payment(db: Session, payment: Payment) -> RetailOrder | WholesaleOrder | None:
+def get_order_for_payment(
+    db: Session, payment: Payment, *, for_update: bool = False
+) -> RetailOrder | WholesaleOrder | None:
     if payment.payment_purpose == "RETAIL_ORDER" and payment.retail_order_id:
-        return db.scalar(select(RetailOrder).where(RetailOrder.id == payment.retail_order_id))
+        stmt = select(RetailOrder).where(RetailOrder.id == payment.retail_order_id)
+        if for_update:
+            stmt = stmt.with_for_update()
+        return db.scalar(stmt)
     if payment.payment_purpose == "WHOLESALE_ORDER" and payment.wholesale_order_id:
-        return db.scalar(select(WholesaleOrder).where(WholesaleOrder.id == payment.wholesale_order_id))
+        stmt = select(WholesaleOrder).where(WholesaleOrder.id == payment.wholesale_order_id)
+        if for_update:
+            stmt = stmt.with_for_update()
+        return db.scalar(stmt)
     return None
 
 

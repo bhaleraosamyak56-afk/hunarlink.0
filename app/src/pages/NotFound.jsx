@@ -47,8 +47,9 @@ export default function NotFound() {
           src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
           alt=""
           className="nf-mark"
+          width="52"
           height="60"
-        />
+        loading="eager" decoding="async" />
         <p className="nf-code">Error 404</p>
         <h1 className="nf-title">This page isn&apos;t part of the guild</h1>
         <p className="nf-lede">

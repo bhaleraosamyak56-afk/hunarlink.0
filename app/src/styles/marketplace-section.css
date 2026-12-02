@@ -1,0 +1,33 @@
+/* Static presentation rules extracted from MarketplaceSection.jsx. */
+.marketplace-active-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.marketplace-empty-state {
+  grid-column: 1 / -1;
+  padding: var(--space-10-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.marketplace-empty-title {
+  margin-bottom: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--font-size-heading-sm);
+}
+
+.marketplace-empty-description {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-500);
+  font-size: var(--font-size-body-sm);
+}
+
+.marketplace-recently-viewed {
+  margin-top: var(--space-12);
+  padding-top: var(--space-9);
+  border-top: 1px solid var(--color-border);
+}

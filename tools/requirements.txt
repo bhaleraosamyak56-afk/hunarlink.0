@@ -1,5 +1,16 @@
-# The verification tools drive a real browser, so they need Playwright and
-# its Chromium build:
+# The browser-driven checks (check_routes.py, check_a11y.py, audit_migration.py)
+# drive a real Chromium through Python Playwright.
+#
+#   cd app && npm run build:root          # build dist/ first
 #   pip install -r tools/requirements.txt
-#   playwright install chromium
+#   playwright install chromium           # ~150 MB, one time
+#   npm run serve --prefix app            # serves dist/ on :8123 in another shell
+#   npm run check:routes --prefix app
+#   npm run check:a11y   --prefix app
+#   npm run audit        --prefix app
+#
+# The static checks need none of this and run in under a second:
+#   npm run check:markup     --prefix app   # JSX landmarks / labels / alt / headings
+#   npm run check:contrast   --prefix app   # WCAG AA on the palette
+#   npm run check:specificity --prefix app  # selector conflicts
 playwright>=1.40

@@ -9,31 +9,99 @@ Wires together:
 """
 from __future__ import annotations
 
+import asyncio
+from contextlib import asynccontextmanager
 import logging
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.database import get_db
+from app.core.database import get_db, get_session_factory
 from app.core.security import CorrelationAndHeadersMiddleware
 from app.modules.auth.router import router as auth_router
+from app.modules.auth.webhook_router import clerk_webhook_router
 from app.modules.craftproof.router import router as craftproof_router
 from app.modules.demand_bridge.router import router as demand_bridge_router
 from app.modules.guardrails.router import router as guardrails_router
+from app.modules.media.cloudinary import router as cloudinary_media_router
 from app.modules.payments.router import router as payments_router
 from app.modules.payments.webhook_router import webhook_router as razorpay_webhook_router
 from app.modules.storefront.router import router as storefront_router
+from app.modules.trust.router import router as trust_router
 
 logger = logging.getLogger("hunarlink.backend")
 
 
+def _build_lifespan(settings: Settings):
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI):
+        task = None
+        if settings.retention_scheduler_enabled:
+            async def _retention_loop() -> None:
+                from pathlib import Path
+                import sys
+
+                backend_root = Path(__file__).resolve().parents[1]
+                if str(backend_root) not in sys.path:
+                    sys.path.insert(0, str(backend_root))
+                from scripts.retention_purge import run_retention_purge
+
+                interval = max(3600, int(settings.retention_purge_interval_hours) * 3600)
+                while True:
+                    try:
+                        session_factory = get_session_factory()
+                        with session_factory() as session:
+                            lock_acquired = True
+                            is_mysql = session.bind is not None and session.bind.dialect.name == "mysql"
+                            if is_mysql:
+                                lock_acquired = bool(
+                                    session.execute(
+                                        text("SELECT GET_LOCK('hunarlink_retention_purge', 0)")
+                                    ).scalar()
+                                )
+                            if lock_acquired:
+                                try:
+                                    summary = run_retention_purge(session, execute=True)
+                                    session.commit()
+                                    logger.info("Scheduled DPDP retention purge completed: %s", summary)
+                                finally:
+                                    if is_mysql:
+                                        try:
+                                            session.execute(
+                                                text("SELECT RELEASE_LOCK('hunarlink_retention_purge')")
+                                            )
+                                            session.commit()
+                                        except Exception:
+                                            pass
+                            else:
+                                logger.debug("Skipping scheduled retention purge; another worker holds lock.")
+                    except Exception:
+                        logger.warning("Scheduled DPDP retention purge failed.", exc_info=True)
+                    await asyncio.sleep(interval)
+
+            task = asyncio.create_task(_retention_loop())
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
+    return _lifespan
+
+
 def create_app(settings_override: Settings | None = None) -> FastAPI:
     settings = settings_override or get_settings()
+    settings.validate_production_readiness()
 
     application = FastAPI(
         title=settings.app_name,
@@ -41,14 +109,26 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         docs_url="/docs" if settings.app_env != "production" else None,
         redoc_url="/redoc" if settings.app_env != "production" else None,
         openapi_url="/openapi.json" if settings.app_env != "production" else None,
+        lifespan=_build_lifespan(settings),
     )
 
     if settings_override is not None:
         application.dependency_overrides[get_settings] = lambda: settings_override
 
+    is_prod = settings.app_env.strip().lower() == "production"
+    allowed_hosts = list(settings.trusted_hosts_list or ["localhost", "127.0.0.1", "testserver"])
+    if not is_prod and "*.e2b.app" not in allowed_hosts:
+        allowed_hosts.append("*.e2b.app")
+    if "*" not in allowed_hosts:
+        application.add_middleware(
+            TrustedHostMiddleware,
+            allowed_hosts=allowed_hosts,
+        )
+
     application.add_middleware(
         CorrelationAndHeadersMiddleware,
         allow_dev_iframe=(settings.app_env == "development"),
+        is_production=is_prod,
     )
     application.add_middleware(
         CORSMiddleware,
@@ -128,12 +208,15 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(auth_router, prefix=settings.api_v1_prefix)
+    application.include_router(clerk_webhook_router, prefix=settings.api_v1_prefix)
     application.include_router(storefront_router, prefix=settings.api_v1_prefix)
     application.include_router(guardrails_router, prefix=settings.api_v1_prefix)
+    application.include_router(cloudinary_media_router, prefix=settings.api_v1_prefix)
     application.include_router(payments_router, prefix=settings.api_v1_prefix)
     application.include_router(razorpay_webhook_router, prefix=settings.api_v1_prefix)
     application.include_router(craftproof_router, prefix=settings.api_v1_prefix)
     application.include_router(demand_bridge_router, prefix=settings.api_v1_prefix)
+    application.include_router(trust_router, prefix=settings.api_v1_prefix)
 
     return application
 

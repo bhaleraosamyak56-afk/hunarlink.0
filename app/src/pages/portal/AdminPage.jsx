@@ -7,8 +7,12 @@ import {
   canAttemptBackend,
   decideAdminArtisanApplication,
   decideAdminGuardrailCase,
+  deleteAdminListing,
+  deleteAdminUser,
+  disableAdminMfa,
   fetchAdminGuardrailCases,
   fetchAdminGuardrailRules,
+  fetchAdminMfaStatus,
   fetchAdminOverview,
   fetchAdminPayments,
   fetchAdminPaymentWebhooks,
@@ -16,12 +20,18 @@ import {
   fetchGuardrailDocumentBlobUrl,
   fetchMyAuthProfile,
   initiateAdminRefund,
+  logoutAdminSession,
+  logoutAllAdminSessions,
   moderateAdminListing,
-  verifyAdminSeller
+  setupAdminMfa,
+  verifyAdminMfa,
+  verifyAdminSeller,
+  broadcastSessionRevocation
 } from '../../services/apiClient.js';
 import { generateIdempotencyKey } from '../../services/razorpayCheckout.js';
 import AdminLoginPage from './AdminLoginPage.jsx';
 import AdminCraftProofTab from '../../components/craftproof/AdminCraftProofTab.jsx';
+import AdminTrustOpsTab from '../../components/craftproof/AdminTrustOpsTab.jsx';
 import {
   IconGrid,
   IconUsers,
@@ -29,8 +39,11 @@ import {
   IconPackage,
   IconReceipt,
   IconShield,
-  IconLogout
+  IconLogout,
+  IconSearchScan,
+  IconX
 } from '../../components/LineIcons.jsx';
+import './AdminPage.inline.css';
 
 /* ==========================================================================
    AdminPage — Dedicated DB-Verified Email + Password Administrator Console
@@ -50,7 +63,9 @@ const TABS = [
   { id: 'orders', label: 'Retail Orders', icon: <IconPackage size={15} /> },
   { id: 'payments', label: 'Payments & Refunds', icon: <IconReceipt size={15} /> },
   { id: 'guardrails', label: 'ASIGS Guardrails', icon: <IconShield size={15} /> },
-  { id: 'craftproof', label: 'CraftProof Claims', icon: <IconShield size={15} /> }
+  { id: 'craftproof', label: 'CraftProof Claims', icon: <IconShield size={15} /> },
+  { id: 'trust', label: 'Escrow, Returns & BI', icon: <IconShield size={15} /> },
+  { id: 'security', label: 'Security & 2FA', icon: <IconShield size={15} /> }
 ];
 
 const inr = (n) =>
@@ -85,10 +100,17 @@ export default function AdminPage() {
     profile: null
   }));
   const [tab, setTab] = useState('overview');
+  const [roleFilter, setRoleFilter] = useState('buyers');
+  const [activityFilter, setActivityFilter] = useState('registered');
+  const [userSearch, setUserSearch] = useState('');
+  const [sellerSearch, setSellerSearch] = useState('');
   const [loading, setLoading] = useState(false);
-  const [revealedHashes, setRevealedHashes] = useState({});
   const [cardPreviewModal, setCardPreviewModal] = useState(null);
   const [busyAppId, setBusyAppId] = useState(null);
+  const [deleteConfirmUser, setDeleteConfirmUser] = useState(null);
+  const [deleteConfirmReason, setDeleteConfirmReason] = useState('');
+  const [deleteConfirmError, setDeleteConfirmError] = useState('');
+  const [busyDeleteUserId, setBusyDeleteUserId] = useState(null);
   const [data, setData] = useState({
     overview: null,
     payments: [],
@@ -249,6 +271,63 @@ export default function AdminPage() {
     }
   }
 
+  async function handleDeleteListing(listing) {
+    if (!listing) return;
+    const confirmed = window.confirm(
+      `Delete "${listing.title}" (${listing.sku}) from the database?\n\n` +
+        'Unpurchased listings are permanently removed from the database. Listings linked to existing customer orders are archived to preserve order receipts.'
+    );
+    if (!confirmed) return;
+    try {
+      const res = await deleteAdminListing(listing.id, adminToken);
+      if (res?.deleted_from_db) {
+        toast(`Deleted "${listing.title}" from the database.`, 'success');
+      } else {
+        toast(`Archived "${listing.title}" (linked to historical orders).`, 'success');
+      }
+      loadLiveAdminData(adminToken);
+    } catch (err) {
+      toast(err?.message || 'Could not delete craft listing.', 'error');
+    }
+  }
+
+  async function handleConfirmDeleteUser() {
+    if (!deleteConfirmUser) return;
+    setDeleteConfirmError('');
+    setBusyDeleteUserId(deleteConfirmUser.user_id);
+    try {
+      const res = await deleteAdminUser(
+        deleteConfirmUser.user_id,
+        {
+          reason:
+            deleteConfirmReason.trim() ||
+            `Removed from Admin Console by ${authState.email || 'admin'}`
+        },
+        adminToken
+      );
+      broadcastSessionRevocation({
+        userId: deleteConfirmUser.user_id,
+        clerkUserId: deleteConfirmUser.clerk_user_id,
+        email: deleteConfirmUser.email
+      });
+      toast(
+        res?.message ||
+          `Deleted ${deleteConfirmUser.email} from HunarLink DB${res?.clerk_deleted ? ' & Clerk' : ''}.`,
+        'success'
+      );
+      setDeleteConfirmUser(null);
+      setDeleteConfirmReason('');
+      setDeleteConfirmError('');
+      await loadLiveAdminData(adminToken);
+    } catch (err) {
+      const msg = err?.message || 'Could not delete user.';
+      setDeleteConfirmError(msg);
+      toast(msg, 'error');
+    } finally {
+      setBusyDeleteUserId(null);
+    }
+  }
+
   async function handleViewArtisanCard(appItem) {
     if (!appItem?.artisan_card_scan_id) {
       toast('No Artisan Card file is attached to this application.', 'error');
@@ -363,20 +442,24 @@ export default function AdminPage() {
               src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
               alt=""
               className="up-emblem-mark"
+              width="33"
               height="38"
-            />
+            loading="eager" decoding="async" />
             <div>
               <div className="up-brand-title">HunarLink Admin</div>
               <div className="up-brand-sub">Live Database &amp; RBAC Console</div>
             </div>
           </Link>
           <nav className="up-nav-links">
-            <span style={{ fontSize: '0.82rem', opacity: 0.78 }}>{authState.email}</span>
+            <span className="pages-portal-adminpage-static-001" >{authState.email}</span>
             <Link to="/" className="up-nav-pill">Storefront</Link>
             <button
               type="button"
               className="up-nav-pill up-nav-signout"
-              onClick={() => {
+              onClick={async () => {
+                if (adminToken) {
+                  await logoutAdminSession(adminToken).catch(() => {});
+                }
                 clearAdminSession(null);
                 navigate('/', { replace: true });
               }}
@@ -387,8 +470,12 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <main className="up-container" id="main-content" style={{ paddingBlock: '1.75rem 3.5rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.5rem' }}>
+      <main className="up-container pages-portal-adminpage-static-002" id="main-content" >
+        {/* The console had no h1 at all, so screen-reader users got no page
+            name and the heading outline started at h2. Visually hidden: the
+            header already names the console. */}
+        <h1 className="sr-only">HunarLink Admin Console</h1>
+        <div className="pages-portal-adminpage-static-003" >
           {TABS.map((t) => {
             const pendingCount =
               t.id === 'applications' ? Number(ov.counts?.pending_applications || 0) : 0;
@@ -406,155 +493,406 @@ export default function AdminPage() {
           })}
           <button
             type="button"
-            className="btn-orange-outline"
-            style={{ marginLeft: 'auto' }}
+            className="btn-orange-outline pages-portal-adminpage-static-004"
             onClick={() => loadLiveAdminData(adminToken)}
-            disabled={loading}
-          >
+            disabled={loading}>
             {loading ? 'Refreshing…' : 'Refresh Live DB'}
           </button>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.5rem'
-          }}
-        >
-          <div className="fk-panel-card" style={{ padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.78rem', opacity: 0.7 }}>AUTHORIZED ADMINS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>{ov.counts?.admins ?? 0}</div>
+        <div className="pages-portal-adminpage-static-005">
+          <div className="fk-panel-card pages-portal-adminpage-static-006" >
+            <div className="pages-portal-adminpage-static-007" >AUTHORIZED ADMINS</div>
+            <div className="pages-portal-adminpage-static-008" >{ov.counts?.admins ?? 0}</div>
           </div>
-          <div className="fk-panel-card" style={{ padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.78rem', opacity: 0.7 }}>USERS IN DB</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>{ov.counts?.users ?? 0}</div>
+          <div className="fk-panel-card pages-portal-adminpage-static-006" >
+            <div className="pages-portal-adminpage-static-007" >USERS IN DB</div>
+            <div className="pages-portal-adminpage-static-008" >{ov.counts?.users ?? 0}</div>
           </div>
           <div
-            className="fk-panel-card"
-            style={{
-              padding: '1rem 1.25rem',
-              cursor: 'pointer',
-              border:
+            className="fk-panel-card pages-portal-adminpage-static-009"
+            style={{ border:
                 (ov.counts?.pending_applications ?? 0) > 0
-                  ? '1px solid rgba(199, 91, 57, 0.45)'
-                  : undefined
-            }}
-            onClick={() => setTab('applications')}
-          >
-            <div style={{ fontSize: '0.78rem', opacity: 0.7 }}>PENDING ARTISAN CARDS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700, color: '#a34121' }}>
+                  ? '1px solid var(--color-legacy-rgb-3c7ca85092)'
+                  : undefined }}
+            onClick={() => setTab('applications')}>
+            <div className="pages-portal-adminpage-static-007" >PENDING ARTISAN CARDS</div>
+            <div className="pages-portal-adminpage-static-010" >
               {ov.counts?.pending_applications ?? 0}
             </div>
           </div>
-          <div className="fk-panel-card" style={{ padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.78rem', opacity: 0.7 }}>ARTISAN PROFILES</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>{ov.counts?.sellers ?? 0}</div>
+          <div className="fk-panel-card pages-portal-adminpage-static-006" >
+            <div className="pages-portal-adminpage-static-007" >ARTISAN PROFILES</div>
+            <div className="pages-portal-adminpage-static-008" >{ov.counts?.sellers ?? 0}</div>
           </div>
-          <div className="fk-panel-card" style={{ padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.78rem', opacity: 0.7 }}>ACTIVE LISTINGS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>{ov.counts?.listings ?? 0}</div>
+          <div className="fk-panel-card pages-portal-adminpage-static-006" >
+            <div className="pages-portal-adminpage-static-007" >ACTIVE LISTINGS</div>
+            <div className="pages-portal-adminpage-static-008" >{ov.counts?.listings ?? 0}</div>
           </div>
-          <div className="fk-panel-card" style={{ padding: '1rem 1.25rem' }}>
-            <div style={{ fontSize: '0.78rem', opacity: 0.7 }}>RETAIL ORDERS</div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 700 }}>{ov.counts?.orders ?? 0}</div>
+          <div className="fk-panel-card pages-portal-adminpage-static-006" >
+            <div className="pages-portal-adminpage-static-007" >RETAIL ORDERS</div>
+            <div className="pages-portal-adminpage-static-008" >{ov.counts?.orders ?? 0}</div>
           </div>
         </div>
 
-        {tab === 'overview' && (
-          <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-            <h2 style={{ marginBottom: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <IconUsers size={18} /> Registered Users (Live DB)
-            </h2>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                    <th style={{ padding: '0.55rem' }}>Name</th>
-                    <th style={{ padding: '0.55rem' }}>Email</th>
-                    <th style={{ padding: '0.55rem' }}>Identity ID</th>
-                    <th style={{ padding: '0.55rem' }}>Onboarding Stage</th>
-                    <th style={{ padding: '0.55rem' }}>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(ov.users || []).map((u) => (
-                    <tr key={u.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                      <td style={{ padding: '0.55rem', fontWeight: 600 }}>{u.name}</td>
-                      <td style={{ padding: '0.55rem' }}>{u.email}</td>
-                      <td style={{ padding: '0.55rem', fontFamily: 'monospace', fontSize: '0.78rem' }}>{u.clerk_user_id}</td>
-                      <td style={{ padding: '0.55rem', fontSize: '0.78rem' }}>
-                        {u.onboarding_state === 'ADMIN' ? (
-                          <span
-                            style={{
-                              display: 'inline-block',
-                              padding: '0.16rem 0.52rem',
-                              borderRadius: '999px',
-                              background: 'rgba(20, 62, 48, 0.12)',
-                              color: '#143e30',
-                              fontWeight: 700,
-                              letterSpacing: '0.03em'
-                            }}
-                          >
-                            ADMIN
-                          </span>
-                        ) : u.onboarding_state === 'STEP_1_ONLY_NO_CARD_YET' ? (
-                          <span style={{ color: '#8a5300', fontWeight: 600 }}>
-                            Step 1 Signed In (Awaiting Card Upload on /auth?tab=verify)
-                          </span>
-                        ) : u.onboarding_state === 'SUBMITTED' ? (
-                          <span style={{ color: '#a34121', fontWeight: 600 }}>
-                            Pending Admin Review
-                          </span>
-                        ) : u.onboarding_state === 'APPROVED' ? (
-                          <span style={{ color: '#1b6d3f', fontWeight: 600 }}>
-                            Verified Artisan
-                          </span>
-                        ) : (
-                          <span style={{ opacity: 0.7 }}>{u.onboarding_state || 'BUYER'}</span>
-                        )}
-                      </td>
-                      <td style={{ padding: '0.55rem' }}>{u.account_status}</td>
-                    </tr>
+        {tab === 'overview' && (() => {
+          const roleDir = ov.role_directory || {};
+          const roleTabs = [
+            { id: 'buyers', label: 'Buyers (CUSTOMER)', data: roleDir.buyers },
+            { id: 'artisans', label: 'Artisans (DIRECT_SELLER)', data: roleDir.artisans },
+            { id: 'wholesale', label: 'Wholesale / Dealers', data: roleDir.wholesale },
+            { id: 'admins', label: 'Admins (ADMIN)', data: roleDir.admins }
+          ];
+          const searchQ = userSearch.trim().toLowerCase();
+          const matchesUserQuery = (u) => {
+            if (!searchQ) return true;
+            return [
+              u.name,
+              u.email,
+              u.phone,
+              u.store_name,
+              u.role_code,
+              u.user_id,
+              u.clerk_user_id,
+              u.verification_status,
+              u.account_status
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase()
+              .includes(searchQ);
+          };
+
+          const combinedGroup = {
+            label: 'All Roles',
+            counts: {
+              registered: roleTabs.reduce((acc, rt) => acc + (rt.data?.counts?.registered ?? 0), 0),
+              logged_in: roleTabs.reduce((acc, rt) => acc + (rt.data?.counts?.logged_in ?? 0), 0),
+              never_logged_in: roleTabs.reduce((acc, rt) => acc + (rt.data?.counts?.never_logged_in ?? 0), 0),
+              total_login_events: roleTabs.reduce((acc, rt) => acc + (rt.data?.counts?.total_login_events ?? 0), 0)
+            },
+            registered: roleTabs.flatMap((rt) => rt.data?.registered || []),
+            logged_in: roleTabs.flatMap((rt) => rt.data?.logged_in || []),
+            never_logged_in: roleTabs.flatMap((rt) => rt.data?.never_logged_in || [])
+          };
+
+          const activeGroup =
+            roleFilter === 'all'
+              ? combinedGroup
+              : roleDir[roleFilter] || {
+                  label: 'Users',
+                  counts: { registered: 0, logged_in: 0, never_logged_in: 0, total_login_events: 0 },
+                  registered: [],
+                  logged_in: [],
+                  never_logged_in: []
+                };
+
+          const getRoleRowsForActivity = (group) =>
+            activityFilter === 'logged_in'
+              ? group?.logged_in || []
+              : activityFilter === 'never_logged_in'
+                ? group?.never_logged_in || []
+                : group?.registered || [];
+
+          const rawSelectedRows = getRoleRowsForActivity(activeGroup);
+          const selectedRows = rawSelectedRows.filter(matchesUserQuery);
+          const totalAllRoleMatches = searchQ
+            ? getRoleRowsForActivity(combinedGroup).filter(matchesUserQuery).length
+            : combinedGroup.counts.registered;
+
+          const roleCodeSetByFilter = {
+            buyers: new Set(['CUSTOMER']),
+            artisans: new Set(['DIRECT_SELLER']),
+            wholesale: new Set(['WHOLESALE_BUYER', 'DEALER', 'SUPPLIER']),
+            admins: new Set(['ADMIN'])
+          };
+          const filteredAuthEvents = (ov.recent_auth_events || []).filter((ev) => {
+            const allowed = roleFilter === 'all' ? null : roleCodeSetByFilter[roleFilter];
+            if (allowed && !allowed.has(ev.role_code)) return false;
+            if (!searchQ) return true;
+            return [ev.name, ev.email, ev.role_code, ev.auth_method, ev.ip_address, ev.user_id]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase()
+              .includes(searchQ);
+          });
+
+          return (
+            <section className="fk-panel-card pages-portal-adminpage-static-011" >
+              <div className="pages-portal-adminpage-static-012" >
+                <div>
+                  <h2 className="pages-portal-adminpage-static-013" >
+                    <IconUsers size={18} /> Registered vs Logged-In Users by Role (Live DB)
+                  </h2>
+                  <p className="pages-portal-adminpage-static-014" >
+                    Separated directly from <code>users</code>, <code>user_role_assignments</code>, and{' '}
+                    <code>user_login_logs</code> with strict role isolation.
+                  </p>
+                </div>
+                <div className="pages-portal-adminpage-static-015" >
+                  <div>
+                    Total Logged-In Accounts: {ov.counts?.logged_in_users ?? 0} / {ov.counts?.users ?? 0}
+                  </div>
+                  {(ov.counts?.deactivated_users ?? 0) > 0 && (
+                    <div className="pages-portal-adminpage-static-016" >
+                      Deleted / Anonymized Records Preserved for Orders &amp; Audit: {ov.counts.deactivated_users}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Search bar across users & roles */}
+              <div className="pages-portal-adminpage-static-017">
+                <div className="pages-portal-adminpage-static-018">
+                  <span className="pages-portal-adminpage-static-019">
+                    <IconSearchScan size={16} />
+                  </span>
+                  <input
+                    id="admin-user-search"
+                    type="search"
+                    className="up-input pages-portal-adminpage-static-020"
+                    aria-label="Search users by name, email, store name, phone, or ID"
+                    placeholder="Search user by name, email, store name, phone, or ID…"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    style={{ paddingRight: userSearch ? '2.2rem' : '0.85rem' }}
+                  />
+                  {userSearch && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setUserSearch('')} className="pages-portal-adminpage-static-021">
+                      <IconX size={14} />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className={`${roleFilter === 'all' ? 'btn-orange' : 'btn-orange-outline'} pages-portal-adminpage-static-022`}
+                  onClick={() => setRoleFilter(roleFilter === 'all' ? 'buyers' : 'all')}>
+                  {roleFilter === 'all'
+                    ? `All Roles (${combinedGroup.counts.registered})`
+                    : `Search All Roles (${combinedGroup.counts.registered})`}
+                </button>
+              </div>
+
+              {/* Per-role summary cards */}
+              <div className="pages-portal-adminpage-static-023">
+                {roleTabs.map((rt) => {
+                  const counts = rt.data?.counts || { registered: 0, logged_in: 0, never_logged_in: 0 };
+                  const isActive = roleFilter === rt.id;
+                  const roleMatches = searchQ
+                    ? getRoleRowsForActivity(rt.data).filter(matchesUserQuery).length
+                    : null;
+                  return (
+                    <button
+                      key={rt.id}
+                      type="button"
+                      onClick={() => setRoleFilter(rt.id)}
+                      className="pages-portal-adminpage-static-024" style={{ background: isActive ? 'var(--color-legacy-rgb-e99af49631)' : 'var(--color-order-return-card)', border: isActive ? '1.5px solid var(--color-legacy-143e30)' : '1px solid var(--color-legacy-rgb-c7238605a6)' }}>
+                      <div className="pages-portal-adminpage-static-025" >{rt.label}</div>
+                      <div className="pages-portal-adminpage-static-026" >
+                        <span><strong>{counts.registered}</strong> Registered</span>
+                        <span className="pages-portal-adminpage-static-027" ><strong>{counts.logged_in}</strong> Logged In</span>
+                      </div>
+                      {roleMatches !== null && (
+                        <div
+                          className="pages-portal-adminpage-static-028" style={{ color: roleMatches > 0 ? 'var(--color-legacy-a34121)' : 'var(--color-legacy-rgb-17ab3dd1ab)' }}>
+                          {roleMatches} {roleMatches === 1 ? 'match' : 'matches'}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Activity split selector */}
+              <div className="pages-portal-adminpage-static-029" >
+                <div className="pages-portal-adminpage-static-030" >
+                  {[
+                    { id: 'registered', label: `All Registered (${activeGroup.counts?.registered ?? 0})` },
+                    { id: 'logged_in', label: `Logged-In Users (${activeGroup.counts?.logged_in ?? 0})` },
+                    { id: 'never_logged_in', label: `Registered Only / Never Logged In (${activeGroup.counts?.never_logged_in ?? 0})` },
+                    { id: 'events', label: `Login & Registration Logs (${filteredAuthEvents.length})` }
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`${activityFilter === f.id ? 'btn-orange' : 'btn-orange-outline'} pages-portal-adminpage-static-031`}
+                      onClick={() => setActivityFilter(f.id)}>
+                      {f.label}
+                    </button>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+                </div>
+                {searchQ && activityFilter !== 'events' && (
+                  <div className="pages-portal-adminpage-static-032" >
+                    Showing <strong>{selectedRows.length}</strong> of {rawSelectedRows.length} in{' '}
+                    <strong>{activeGroup.label}</strong>
+                  </div>
+                )}
+              </div>
+
+              {activityFilter === 'events' ? (
+                filteredAuthEvents.length === 0 ? (
+                  <p className="pages-portal-adminpage-static-033" >
+                    {searchQ
+                      ? `No login or registration logs matched "${userSearch.trim()}".`
+                      : 'No registration or login events recorded for this role yet.'}
+                  </p>
+                ) : (
+                  <div className="pages-portal-adminpage-static-034" >
+                    <table className="pages-portal-adminpage-static-035" >
+                      <thead>
+                        <tr className="pages-portal-adminpage-static-036" >
+                          <th className="pages-portal-adminpage-static-037" >Event</th>
+                          <th className="pages-portal-adminpage-static-037" >User</th>
+                          <th className="pages-portal-adminpage-static-037" >Role</th>
+                          <th className="pages-portal-adminpage-static-037" >Method</th>
+                          <th className="pages-portal-adminpage-static-037" >IP</th>
+                          <th className="pages-portal-adminpage-static-037" >Timestamp</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredAuthEvents.map((ev) => (
+                          <tr key={ev.id} className="pages-portal-adminpage-static-038" >
+                            <td className="pages-portal-adminpage-static-039" >
+                              <span
+                                className="pages-portal-adminpage-static-040" style={{ background: ev.auth_event_type === 'LOGIN' ? 'var(--color-legacy-rgb-b826169a48)' : 'var(--color-legacy-rgb-d955c59842)', color: ev.auth_event_type === 'LOGIN' ? 'var(--color-legacy-1b6d3f)' : 'var(--color-legacy-a34121)' }}>
+                                {ev.auth_event_type}
+                              </span>
+                            </td>
+                            <td className="pages-portal-adminpage-static-037" >
+                              <div className="pages-portal-adminpage-static-041" >{ev.name}</div>
+                              <div className="pages-portal-adminpage-static-042" >{ev.email}</div>
+                            </td>
+                            <td className="pages-portal-adminpage-static-043" >{ev.role_code}</td>
+                            <td className="pages-portal-adminpage-static-044" >{ev.auth_method}</td>
+                            <td className="pages-portal-adminpage-static-045" >{ev.ip_address || '—'}</td>
+                            <td className="pages-portal-adminpage-static-044" >
+                              {ev.created_at ? new Date(ev.created_at).toLocaleString() : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              ) : selectedRows.length === 0 ? (
+                <div className="pages-portal-adminpage-static-046" >
+                  <p className="pages-portal-adminpage-static-047" style={{ marginBottom: searchQ && roleFilter !== 'all' && totalAllRoleMatches > 0 ? '0.6rem' : 0 }}>
+                    {searchQ
+                      ? `No users matched "${userSearch.trim()}" in ${activeGroup.label}.`
+                      : 'No users in this role & login status category yet.'}
+                  </p>
+                  {searchQ && roleFilter !== 'all' && totalAllRoleMatches > 0 && (
+                    <button
+                      type="button"
+                      className="btn-orange-outline pages-portal-adminpage-static-048"
+                      onClick={() => setRoleFilter('all')}>
+                      Show {totalAllRoleMatches} matching {totalAllRoleMatches === 1 ? 'user' : 'users'} across All Roles
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="pages-portal-adminpage-static-034" >
+                  <table className="pages-portal-adminpage-static-049" >
+                    <thead>
+                      <tr className="pages-portal-adminpage-static-036" >
+                        <th className="pages-portal-adminpage-static-037" >Name</th>
+                        <th className="pages-portal-adminpage-static-037" >Email</th>
+                        <th className="pages-portal-adminpage-static-037" >Role</th>
+                        <th className="pages-portal-adminpage-static-037" >Login Status</th>
+                        <th className="pages-portal-adminpage-static-037" >Last Login</th>
+                        <th className="pages-portal-adminpage-static-037" >Registered</th>
+                        <th className="pages-portal-adminpage-static-037" >Account</th>
+                        <th className="pages-portal-adminpage-static-037" >Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedRows.map((u) => (
+                        <tr key={`${u.user_id}-${u.role_code}`} className="pages-portal-adminpage-static-038" >
+                          <td className="pages-portal-adminpage-static-050" >
+                            <div>{u.name}</div>
+                            {u.store_name && (
+                              <div className="pages-portal-adminpage-static-051" >
+                                {u.store_name} ({u.verification_status})
+                              </div>
+                            )}
+                          </td>
+                          <td className="pages-portal-adminpage-static-037" >{u.email}</td>
+                          <td className="pages-portal-adminpage-static-045" >
+                            <div>{u.account_role || u.role_code}</div>
+                            {u.account_role && u.role_code && u.account_role !== u.role_code && (
+                              <div className="pages-portal-adminpage-static-052" >{u.role_code}</div>
+                            )}
+                          </td>
+                          <td className="pages-portal-adminpage-static-053" >
+                            {u.has_logged_in ? (
+                              <span className="pages-portal-adminpage-static-054" >
+                                Logged In ({u.login_count}x)
+                              </span>
+                            ) : (
+                              <span className="pages-portal-adminpage-static-055" >
+                                Registered Only
+                              </span>
+                            )}
+                          </td>
+                          <td className="pages-portal-adminpage-static-044" >
+                            {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'Never'}
+                          </td>
+                          <td className="pages-portal-adminpage-static-044" >
+                            {u.registered_at ? new Date(u.registered_at).toLocaleDateString() : '—'}
+                          </td>
+                          <td className="pages-portal-adminpage-static-037" >{u.account_status}</td>
+                          <td className="pages-portal-adminpage-static-037" >
+                            {u.role_code === 'ADMIN' ? (
+                              <span className="pages-portal-adminpage-static-056" >Protected</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-orange-outline pages-portal-adminpage-static-057"
+                                disabled={busyDeleteUserId === u.user_id}
+                                onClick={() => {
+                                  setDeleteConfirmReason('');
+                                  setDeleteConfirmError('');
+                                  setDeleteConfirmUser(u);
+                                }}>
+                                Delete (DB + Clerk)
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {tab === 'applications' && (
-          <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-            <h2 style={{ marginBottom: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <section className="fk-panel-card pages-portal-adminpage-static-011" >
+            <h2 className="pages-portal-adminpage-static-058" >
               <IconShield size={18} /> Artisan Verification Queue (<code>seller_verification_applications</code>)
             </h2>
-            <p style={{ fontSize: '0.85rem', opacity: 0.78, marginBottom: '1.1rem' }}>
+            <p className="pages-portal-adminpage-static-059" >
               Every Standard Artisan (with Artisan Card image) or GI Certified registration stays staged
               in the database as <code>SUBMITTED / DRAFT</code> until verified here. Clicking{' '}
               <strong>Verify &amp; Push Live</strong> promotes their <code>seller_profiles</code> record to{' '}
               <code>APPROVED / ACTIVE</code> and publishes their unique workshop URL (<code>/artisan?id=&lt;uuid&gt;</code>).
             </p>
             {(ov.incomplete_artisan_signups || []).length > 0 && (
-              <div
-                style={{
-                  marginBottom: '1rem',
-                  padding: '0.8rem 1rem',
-                  borderRadius: '10px',
-                  background: 'rgba(138, 83, 0, 0.08)',
-                  border: '1px solid rgba(138, 83, 0, 0.25)',
-                  fontSize: '0.82rem'
-                }}
-              >
-                <div style={{ fontWeight: 700, color: '#7a4900', marginBottom: '0.3rem' }}>
+              <div className="pages-portal-adminpage-static-060">
+                <div className="pages-portal-adminpage-static-061" >
                   Step 1 Signed-In Artisans Awaiting Step 2 Card Submission ({ov.incomplete_artisan_signups.length})
                 </div>
-                <div style={{ opacity: 0.85, marginBottom: '0.45rem' }}>
+                <div className="pages-portal-adminpage-static-062" >
                   These accounts completed Step 1 login on <code>/login</code>, so they appear in{' '}
                   <code>users</code>, and will appear in this verification queue as soon as they submit their
                   Workshop &amp; Artisan Card on <code>/auth?tab=verify</code>:
                 </div>
-                <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                <ul className="pages-portal-adminpage-static-063" >
                   {ov.incomplete_artisan_signups.map((inc) => (
                     <li key={inc.user_id}>
                       <strong>{inc.name}</strong> ({inc.email})
@@ -564,19 +902,19 @@ export default function AdminPage() {
               </div>
             )}
             {(ov.artisan_applications || []).length === 0 ? (
-              <p style={{ opacity: 0.7 }}>No artisan verification applications in the database yet.</p>
+              <p className="pages-portal-adminpage-static-033" >No artisan verification applications in the database yet.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+              <div className="pages-portal-adminpage-static-034" >
+                <table className="pages-portal-adminpage-static-035" >
                   <thead>
-                    <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                      <th style={{ padding: '0.55rem' }}>App #</th>
-                      <th style={{ padding: '0.55rem' }}>Workshop &amp; Artisan</th>
-                      <th style={{ padding: '0.55rem' }}>Craft &amp; District</th>
-                      <th style={{ padding: '0.55rem' }}>Track / GI</th>
-                      <th style={{ padding: '0.55rem' }}>Artisan Card</th>
-                      <th style={{ padding: '0.55rem' }}>DB Status</th>
-                      <th style={{ padding: '0.55rem' }}>Admin Verification</th>
+                    <tr className="pages-portal-adminpage-static-036" >
+                      <th className="pages-portal-adminpage-static-037" >App #</th>
+                      <th className="pages-portal-adminpage-static-037" >Workshop &amp; Artisan</th>
+                      <th className="pages-portal-adminpage-static-037" >Craft &amp; District</th>
+                      <th className="pages-portal-adminpage-static-037" >Track / GI</th>
+                      <th className="pages-portal-adminpage-static-037" >Artisan Card</th>
+                      <th className="pages-portal-adminpage-static-037" >DB Status</th>
+                      <th className="pages-portal-adminpage-static-037" >Admin Verification</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -587,87 +925,75 @@ export default function AdminPage() {
                       return (
                         <tr
                           key={appItem.id}
-                          style={{
-                            borderBottom: '1px solid rgba(0,0,0,0.06)',
-                            background: isPending ? 'rgba(199, 91, 57, 0.05)' : undefined
-                          }}
-                        >
-                          <td style={{ padding: '0.55rem', fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                          className="pages-portal-adminpage-static-038" style={{ background: isPending ? 'var(--color-legacy-rgb-7f33b9ebaa)' : undefined }}>
+                          <td className="pages-portal-adminpage-static-043" >
                             <div>{appItem.application_number}</div>
-                            <div style={{ fontSize: '0.7rem', opacity: 0.65 }}>
+                            <div className="pages-portal-adminpage-static-064" >
                               {appItem.seller_profile_id?.slice(0, 8)}…
                             </div>
                           </td>
-                          <td style={{ padding: '0.55rem' }}>
-                            <div style={{ fontWeight: 600 }}>{appItem.store_name}</div>
-                            <div style={{ fontSize: '0.78rem', opacity: 0.78 }}>
+                          <td className="pages-portal-adminpage-static-037" >
+                            <div className="pages-portal-adminpage-static-041" >{appItem.store_name}</div>
+                            <div className="pages-portal-adminpage-static-065" >
                               {appItem.artisan_name}
                               {appItem.artisan_email ? ` • ${appItem.artisan_email}` : ''}
                               {appItem.artisan_phone ? ` • ${appItem.artisan_phone}` : ''}
                             </div>
                           </td>
-                          <td style={{ padding: '0.55rem' }}>
+                          <td className="pages-portal-adminpage-static-037" >
                             <div>{appItem.craft_specialty || '—'}</div>
-                            <div style={{ fontSize: '0.78rem', opacity: 0.75 }}>
+                            <div className="pages-portal-adminpage-static-066" >
                               {appItem.workshop_district || '—'}
                             </div>
                           </td>
-                          <td style={{ padding: '0.55rem' }}>
-                            <span style={{ fontWeight: 600 }}>
+                          <td className="pages-portal-adminpage-static-037" >
+                            <span className="pages-portal-adminpage-static-041" >
                               {appItem.verification_path === 'GI' ? 'GI Certified' : 'Standard Artisan'}
                             </span>
                             {appItem.claimed_gi_code && (
-                              <div style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
+                              <div className="pages-portal-adminpage-static-067" >
                                 {appItem.claimed_gi_code}
                               </div>
                             )}
                           </td>
-                          <td style={{ padding: '0.55rem' }}>
+                          <td className="pages-portal-adminpage-static-037" >
                             {appItem.artisan_card_scan_id ? (
                               <button
                                 type="button"
-                                className="btn-orange-outline"
-                                style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                                onClick={() => handleViewArtisanCard(appItem)}
-                              >
+                                className="btn-orange-outline pages-portal-adminpage-static-068"
+                                onClick={() => handleViewArtisanCard(appItem)}>
                                 View Artisan Card
                               </button>
                             ) : (
-                              <span style={{ fontSize: '0.76rem', opacity: 0.6 }}>No card file</span>
+                              <span className="pages-portal-adminpage-static-069" >No card file</span>
                             )}
                           </td>
-                          <td style={{ padding: '0.55rem', fontWeight: 600 }}>
+                          <td className="pages-portal-adminpage-static-050" >
                             <div>{appItem.application_status}</div>
                             {appItem.application_status === 'APPROVED' && (
                               <Link
-                                to={`/artisan?id=${encodeURIComponent(appItem.seller_profile_id)}`}
-                                style={{ fontSize: '0.74rem', color: '#a34121', textDecoration: 'underline' }}
-                              >
+                                to={`/artisan?id=${encodeURIComponent(appItem.seller_profile_id)}`} className="pages-portal-adminpage-static-070">
                                 Open Live Profile →
                               </Link>
                             )}
                           </td>
-                          <td style={{ padding: '0.55rem' }}>
-                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <td className="pages-portal-adminpage-static-037" >
+                            <div className="pages-portal-adminpage-static-071" >
                               {appItem.application_status !== 'APPROVED' && (
                                 <button
                                   type="button"
-                                  className="btn-orange"
-                                  style={{ padding: '0.28rem 0.65rem', fontSize: '0.75rem' }}
+                                  className="btn-orange pages-portal-adminpage-static-072"
                                   disabled={busyAppId === appItem.id}
-                                  onClick={() => handleDecideArtisanApplication(appItem, 'APPROVE')}
-                                >
+                                  onClick={() => handleDecideArtisanApplication(appItem, 'APPROVE')}>
                                   Verify &amp; Push Live
                                 </button>
                               )}
                               {appItem.application_status !== 'REJECTED' && (
                                 <button
                                   type="button"
-                                  className="btn-orange-outline"
-                                  style={{ padding: '0.28rem 0.65rem', fontSize: '0.75rem' }}
+                                  className="btn-orange-outline pages-portal-adminpage-static-072"
                                   disabled={busyAppId === appItem.id}
-                                  onClick={() => handleDecideArtisanApplication(appItem, 'REJECT')}
-                                >
+                                  onClick={() => handleDecideArtisanApplication(appItem, 'REJECT')}>
                                   Reject
                                 </button>
                               )}
@@ -684,112 +1010,142 @@ export default function AdminPage() {
         )}
 
         {tab === 'admins' && (
-          <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-            <h2 style={{ marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <section className="fk-panel-card pages-portal-adminpage-static-011" >
+            <h2 className="pages-portal-adminpage-static-073" >
               <IconShield size={18} /> Authorized Admin Accounts (<code>admin_credentials</code> Table)
             </h2>
-            <p style={{ fontSize: '0.85rem', opacity: 0.78, marginBottom: '1rem' }}>
+            <p className="pages-portal-adminpage-static-074" >
               Only active accounts listed in the <code>admin_credentials</code> database table can
               sign in at <code>/admin</code>. Passwords are stored securely as salted{' '}
               <code>PBKDF2-HMAC-SHA256</code> hashes (390,000 iterations) &mdash; never plaintext.
             </p>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+            <div className="pages-portal-adminpage-static-034" >
+              <table className="pages-portal-adminpage-static-035" >
                 <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                    <th style={{ padding: '0.55rem' }}>Admin Name</th>
-                    <th style={{ padding: '0.55rem' }}>Authorized Email</th>
-                    <th style={{ padding: '0.55rem' }}>Stored Password Credential (DB Hash)</th>
-                    <th style={{ padding: '0.55rem' }}>Status</th>
-                    <th style={{ padding: '0.55rem' }}>Last Login</th>
+                  <tr className="pages-portal-adminpage-static-036" >
+                    <th className="pages-portal-adminpage-static-037" >Admin Name</th>
+                    <th className="pages-portal-adminpage-static-037" >Authorized Email</th>
+                    <th className="pages-portal-adminpage-static-037" >Credential Protection</th>
+                    <th className="pages-portal-adminpage-static-037" >Status</th>
+                    <th className="pages-portal-adminpage-static-037" >Last Login</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(ov.admin_credentials || []).map((a) => {
-                    const shown = Boolean(revealedHashes[a.id]);
-                    const maskedHash = a.password_hash
-                      ? `${a.password_hash.slice(0, 22)}••••••••••••`
-                      : '—';
-                    return (
-                      <tr key={a.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                        <td style={{ padding: '0.55rem', fontWeight: 600 }}>{a.name}</td>
-                        <td style={{ padding: '0.55rem', fontWeight: 600 }}>{a.email}</td>
-                        <td style={{ padding: '0.55rem', fontFamily: 'monospace', fontSize: '0.76rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                            <span style={{ wordBreak: 'break-all' }}>
-                              {shown ? a.password_hash : maskedHash}
-                            </span>
-                            <button
-                              type="button"
-                              className="btn-orange-outline"
-                              style={{ padding: '0.2rem 0.5rem', fontSize: '0.72rem' }}
-                              onClick={() =>
-                                setRevealedHashes((prev) => ({ ...prev, [a.id]: !prev[a.id] }))
-                              }
-                            >
-                              {shown ? 'Hide Hash' : 'Show DB Hash'}
-                            </button>
-                          </div>
-                        </td>
-                        <td style={{ padding: '0.55rem', fontWeight: 600 }}>
-                          {a.is_active ? 'ACTIVE' : 'REVOKED'}
-                        </td>
-                        <td style={{ padding: '0.55rem', fontSize: '0.8rem' }}>
-                          {a.last_login_at ? new Date(a.last_login_at).toLocaleString() : 'Never'}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {(ov.admin_credentials || []).map((a) => (
+                    <tr key={a.id} className="pages-portal-adminpage-static-038" >
+                      <td className="pages-portal-adminpage-static-050" >{a.name}</td>
+                      <td className="pages-portal-adminpage-static-050" >{a.email}</td>
+                      <td className="pages-portal-adminpage-static-044" >
+                        <span className="pages-portal-adminpage-static-075">
+                          {a.password_configured !== false
+                            ? `Configured (${a.hash_algorithm || 'PBKDF2-SHA256'})`
+                            : 'Not Configured'}
+                        </span>
+                      </td>
+                      <td className="pages-portal-adminpage-static-050" >
+                        {a.is_active ? 'ACTIVE' : 'REVOKED'}
+                      </td>
+                      <td className="pages-portal-adminpage-static-044" >
+                        {a.last_login_at ? new Date(a.last_login_at).toLocaleString() : 'Never'}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-            <p style={{ fontSize: '0.8rem', opacity: 0.72, marginTop: '1rem' }}>
+            <p className="pages-portal-adminpage-static-076" >
               Provision, rotate passwords, or revoke accounts directly on your database server with:{' '}
               <code>python backend/scripts/create_admin_account.py --email &quot;...&quot; --password &quot;...&quot; --name &quot;...&quot;</code>
             </p>
           </section>
         )}
 
-        {tab === 'sellers' && (
-          <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-            <h2 style={{ marginBottom: '0.9rem' }}>Artisan Profiles &amp; Listings (Live DB)</h2>
-            <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+        {tab === 'sellers' && (() => {
+          const sq = sellerSearch.trim().toLowerCase();
+          const filteredSellers = (ov.sellers || []).filter((s) => {
+            if (!sq) return true;
+            return [s.store_name, s.workshop_district, s.craft_specialty, s.claimed_gi_code, s.verification_status, s.profile_status, s.id]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase()
+              .includes(sq);
+          });
+          const filteredListings = (ov.listings || []).filter((l) => {
+            if (!sq) return true;
+            return [l.sku, l.title, l.status, l.id]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase()
+              .includes(sq);
+          });
+
+          return (
+          <section className="fk-panel-card pages-portal-adminpage-static-011" >
+            <div className="pages-portal-adminpage-static-077" >
+              <h2 className="pages-portal-adminpage-static-078" >Artisan Profiles &amp; Listings (Live DB)</h2>
+              <div className="pages-portal-adminpage-static-079" >
+                <span className="pages-portal-adminpage-static-019" >
+                  <IconSearchScan size={16} />
+                </span>
+                <input
+                  id="admin-seller-search"
+                  type="search"
+                  className="up-input pages-portal-adminpage-static-020"
+                  aria-label="Search artisan workshops, districts, GI codes, or listing SKUs"
+                  placeholder="Search workshop, district, GI code, or SKU…"
+                  value={sellerSearch}
+                  onChange={(e) => setSellerSearch(e.target.value)}
+                  style={{ paddingRight: sellerSearch ? '2.2rem' : '0.85rem' }}
+                />
+                {sellerSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear artisan search"
+                    onClick={() => setSellerSearch('')} className="pages-portal-adminpage-static-021">
+                    <IconX size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="pages-portal-adminpage-static-080" >
+              <table className="pages-portal-adminpage-static-081" >
                 <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                    <th style={{ padding: '0.55rem' }}>Workshop</th>
-                    <th style={{ padding: '0.55rem' }}>District</th>
-                    <th style={{ padding: '0.55rem' }}>Path / GI</th>
-                    <th style={{ padding: '0.55rem' }}>Status</th>
-                    <th style={{ padding: '0.55rem' }}>Verification</th>
+                  <tr className="pages-portal-adminpage-static-036" >
+                    <th className="pages-portal-adminpage-static-037" >Workshop</th>
+                    <th className="pages-portal-adminpage-static-037" >District</th>
+                    <th className="pages-portal-adminpage-static-037" >Path / GI</th>
+                    <th className="pages-portal-adminpage-static-037" >Status</th>
+                    <th className="pages-portal-adminpage-static-037" >Verification</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(ov.sellers || []).map((s) => (
-                    <tr key={s.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                      <td style={{ padding: '0.55rem', fontWeight: 600 }}>{s.store_name}</td>
-                      <td style={{ padding: '0.55rem' }}>{s.workshop_district || '—'}</td>
-                      <td style={{ padding: '0.55rem' }}>{s.verification_path} {s.claimed_gi_code ? `(${s.claimed_gi_code})` : ''}</td>
-                      <td style={{ padding: '0.55rem' }}>{s.verification_status} / {s.profile_status}</td>
-                      <td style={{ padding: '0.55rem' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  {filteredSellers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="pages-portal-adminpage-static-082" >
+                        No artisan workshops matched &ldquo;{sellerSearch.trim()}&rdquo;.
+                      </td>
+                    </tr>
+                  ) : filteredSellers.map((s) => (
+                    <tr key={s.id} className="pages-portal-adminpage-static-038" >
+                      <td className="pages-portal-adminpage-static-050" >{s.store_name}</td>
+                      <td className="pages-portal-adminpage-static-037" >{s.workshop_district || '—'}</td>
+                      <td className="pages-portal-adminpage-static-037" >{s.verification_path} {s.claimed_gi_code ? `(${s.claimed_gi_code})` : ''}</td>
+                      <td className="pages-portal-adminpage-static-037" >{s.verification_status} / {s.profile_status}</td>
+                      <td className="pages-portal-adminpage-static-037" >
+                        <div className="pages-portal-adminpage-static-071" >
                           {s.verification_status !== 'APPROVED' && (
                             <button
                               type="button"
-                              className="btn-orange"
-                              style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                              onClick={() => handleVerifySeller(s.id, 'APPROVED')}
-                            >
+                              className="btn-orange pages-portal-adminpage-static-068"
+                              onClick={() => handleVerifySeller(s.id, 'APPROVED')}>
                               Approve Artisan
                             </button>
                           )}
                           {s.verification_status !== 'REJECTED' && (
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                              onClick={() => handleVerifySeller(s.id, 'REJECTED')}
-                            >
+                              className="btn-orange-outline pages-portal-adminpage-static-068"
+                              onClick={() => handleVerifySeller(s.id, 'REJECTED')}>
                               Reject
                             </button>
                           )}
@@ -800,57 +1156,63 @@ export default function AdminPage() {
                 </tbody>
               </table>
             </div>
-            <h3 style={{ marginBottom: '0.65rem' }}>Craft Listings (Approve / Moderate Live DB)</h3>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+            <h3 className="pages-portal-adminpage-static-083" >Craft Listings (Approve / Moderate Live DB)</h3>
+            <div className="pages-portal-adminpage-static-034" >
+              <table className="pages-portal-adminpage-static-081" >
                 <thead>
-                  <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                    <th style={{ padding: '0.55rem' }}>SKU</th>
-                    <th style={{ padding: '0.55rem' }}>Title</th>
-                    <th style={{ padding: '0.55rem' }}>Price</th>
-                    <th style={{ padding: '0.55rem' }}>Status</th>
-                    <th style={{ padding: '0.55rem' }}>Moderation</th>
+                  <tr className="pages-portal-adminpage-static-036" >
+                    <th className="pages-portal-adminpage-static-037" >SKU</th>
+                    <th className="pages-portal-adminpage-static-037" >Title</th>
+                    <th className="pages-portal-adminpage-static-037" >Price</th>
+                    <th className="pages-portal-adminpage-static-037" >Status</th>
+                    <th className="pages-portal-adminpage-static-037" >Moderation</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(ov.listings || []).map((l) => (
-                    <tr key={l.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                      <td style={{ padding: '0.55rem', fontFamily: 'monospace' }}>{l.sku}</td>
-                      <td style={{ padding: '0.55rem' }}>{l.title}</td>
-                      <td style={{ padding: '0.55rem' }}>{inr(l.price)}</td>
-                      <td style={{ padding: '0.55rem', fontWeight: 600 }}>{l.status}</td>
-                      <td style={{ padding: '0.55rem' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  {filteredListings.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="pages-portal-adminpage-static-082" >
+                        No craft listings matched &ldquo;{sellerSearch.trim()}&rdquo;.
+                      </td>
+                    </tr>
+                  ) : filteredListings.map((l) => (
+                    <tr key={l.id} className="pages-portal-adminpage-static-038" >
+                      <td className="pages-portal-adminpage-static-084" >{l.sku}</td>
+                      <td className="pages-portal-adminpage-static-037" >{l.title}</td>
+                      <td className="pages-portal-adminpage-static-037" >{inr(l.price)}</td>
+                      <td className="pages-portal-adminpage-static-050" >{l.status}</td>
+                      <td className="pages-portal-adminpage-static-037" >
+                        <div className="pages-portal-adminpage-static-071" >
                           {l.status !== 'ACTIVE' && (
                             <button
                               type="button"
-                              className="btn-orange"
-                              style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                              onClick={() => handleModerateListing(l.id, 'ACTIVE')}
-                            >
+                              className="btn-orange pages-portal-adminpage-static-068"
+                              onClick={() => handleModerateListing(l.id, 'ACTIVE')}>
                               Approve Live
                             </button>
                           )}
                           {l.status === 'ACTIVE' && (
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                              onClick={() => handleModerateListing(l.id, 'PAUSED')}
-                            >
+                              className="btn-orange-outline pages-portal-adminpage-static-068"
+                              onClick={() => handleModerateListing(l.id, 'PAUSED')}>
                               Pause
                             </button>
                           )}
                           {l.status !== 'REJECTED' && (
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }}
-                              onClick={() => handleModerateListing(l.id, 'REJECTED')}
-                            >
+                              className="btn-orange-outline pages-portal-adminpage-static-068"
+                              onClick={() => handleModerateListing(l.id, 'REJECTED')}>
                               Reject
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className="btn-orange-outline pages-portal-adminpage-static-085"
+                            onClick={() => handleDeleteListing(l)}>
+                            Delete from DB
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -859,33 +1221,34 @@ export default function AdminPage() {
               </table>
             </div>
           </section>
-        )}
+          );
+        })()}
 
         {tab === 'orders' && (
-          <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-            <h2 style={{ marginBottom: '0.9rem' }}>Retail Orders (Live DB)</h2>
+          <section className="fk-panel-card pages-portal-adminpage-static-011" >
+            <h2 className="pages-portal-adminpage-static-086" >Retail Orders (Live DB)</h2>
             {(ov.orders || []).length === 0 ? (
-              <p style={{ opacity: 0.7 }}>No retail orders placed in the database yet.</p>
+              <p className="pages-portal-adminpage-static-033" >No retail orders placed in the database yet.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+              <div className="pages-portal-adminpage-static-034" >
+                <table className="pages-portal-adminpage-static-081" >
                   <thead>
-                    <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                      <th style={{ padding: '0.55rem' }}>Order #</th>
-                      <th style={{ padding: '0.55rem' }}>Total</th>
-                      <th style={{ padding: '0.55rem' }}>Method</th>
-                      <th style={{ padding: '0.55rem' }}>Payment</th>
-                      <th style={{ padding: '0.55rem' }}>Fulfilment</th>
+                    <tr className="pages-portal-adminpage-static-036" >
+                      <th className="pages-portal-adminpage-static-037" >Order #</th>
+                      <th className="pages-portal-adminpage-static-037" >Total</th>
+                      <th className="pages-portal-adminpage-static-037" >Method</th>
+                      <th className="pages-portal-adminpage-static-037" >Payment</th>
+                      <th className="pages-portal-adminpage-static-037" >Fulfilment</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(ov.orders || []).map((o) => (
-                      <tr key={o.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                        <td style={{ padding: '0.55rem', fontFamily: 'monospace' }}>{o.order_number}</td>
-                        <td style={{ padding: '0.55rem' }}>{inr(o.total_amount)}</td>
-                        <td style={{ padding: '0.55rem' }}>{o.payment_method}</td>
-                        <td style={{ padding: '0.55rem' }}>{o.payment_status}</td>
-                        <td style={{ padding: '0.55rem' }}>{o.fulfilment_status}</td>
+                      <tr key={o.id} className="pages-portal-adminpage-static-038" >
+                        <td className="pages-portal-adminpage-static-084" >{o.order_number}</td>
+                        <td className="pages-portal-adminpage-static-037" >{inr(o.total_amount)}</td>
+                        <td className="pages-portal-adminpage-static-037" >{o.payment_method}</td>
+                        <td className="pages-portal-adminpage-static-037" >{o.payment_status}</td>
+                        <td className="pages-portal-adminpage-static-037" >{o.fulfilment_status}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -896,49 +1259,47 @@ export default function AdminPage() {
         )}
 
         {tab === 'payments' && (
-          <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-            <h2 style={{ marginBottom: '0.9rem' }}>Razorpay Payments &amp; Refunds (Live DB)</h2>
+          <section className="fk-panel-card pages-portal-adminpage-static-011" >
+            <h2 className="pages-portal-adminpage-static-086" >Razorpay Payments &amp; Refunds (Live DB)</h2>
             {data.payments.length === 0 ? (
-              <p style={{ opacity: 0.7, marginBottom: '1.25rem' }}>
+              <p className="pages-portal-adminpage-static-087" >
                 No Razorpay payment records in the database yet.
               </p>
             ) : (
-              <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+              <div className="pages-portal-adminpage-static-080" >
+                <table className="pages-portal-adminpage-static-035" >
                   <thead>
-                    <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                      <th style={{ padding: '0.55rem' }}>Reference</th>
-                      <th style={{ padding: '0.55rem' }}>Provider Payment</th>
-                      <th style={{ padding: '0.55rem' }}>Amount / Captured</th>
-                      <th style={{ padding: '0.55rem' }}>Refunded</th>
-                      <th style={{ padding: '0.55rem' }}>Status</th>
-                      <th style={{ padding: '0.55rem' }}>Action</th>
+                    <tr className="pages-portal-adminpage-static-036" >
+                      <th className="pages-portal-adminpage-static-037" >Reference</th>
+                      <th className="pages-portal-adminpage-static-037" >Provider Payment</th>
+                      <th className="pages-portal-adminpage-static-037" >Amount / Captured</th>
+                      <th className="pages-portal-adminpage-static-037" >Refunded</th>
+                      <th className="pages-portal-adminpage-static-037" >Status</th>
+                      <th className="pages-portal-adminpage-static-037" >Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.payments.map((p) => {
                       const pStatus = p.payment_status || p.status || '—';
                       return (
-                        <tr key={p.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                          <td style={{ padding: '0.55rem', fontFamily: 'monospace', fontSize: '0.78rem' }}>
+                        <tr key={p.id} className="pages-portal-adminpage-static-038" >
+                          <td className="pages-portal-adminpage-static-043" >
                             {p.payment_reference || p.id}
                           </td>
-                          <td style={{ padding: '0.55rem', fontFamily: 'monospace', fontSize: '0.76rem' }}>
+                          <td className="pages-portal-adminpage-static-045" >
                             {p.provider_payment_id || p.provider_order_id || '—'}
                           </td>
-                          <td style={{ padding: '0.55rem' }}>
+                          <td className="pages-portal-adminpage-static-037" >
                             {inr(p.amount)} / {inr(p.captured_amount)}
                           </td>
-                          <td style={{ padding: '0.55rem' }}>{inr(p.refunded_amount)}</td>
-                          <td style={{ padding: '0.55rem', fontWeight: 600 }}>{pStatus}</td>
-                          <td style={{ padding: '0.55rem' }}>
+                          <td className="pages-portal-adminpage-static-037" >{inr(p.refunded_amount)}</td>
+                          <td className="pages-portal-adminpage-static-050" >{pStatus}</td>
+                          <td className="pages-portal-adminpage-static-037" >
                             {pStatus === 'CAPTURED' && (
                               <button
                                 type="button"
-                                className="btn-orange-outline"
-                                style={{ padding: '0.3rem 0.65rem', fontSize: '0.78rem' }}
-                                onClick={() => handleRefund(p)}
-                              >
+                                className="btn-orange-outline pages-portal-adminpage-static-088"
+                                onClick={() => handleRefund(p)}>
                                 Full Refund
                               </button>
                             )}
@@ -951,33 +1312,33 @@ export default function AdminPage() {
               </div>
             )}
 
-            <h3 style={{ marginBottom: '0.65rem' }}>Refund Ledger ({data.refunds.length})</h3>
+            <h3 className="pages-portal-adminpage-static-083" >Refund Ledger ({data.refunds.length})</h3>
             {data.refunds.length === 0 ? (
-              <p style={{ opacity: 0.7, marginBottom: '1.25rem', fontSize: '0.86rem' }}>
+              <p className="pages-portal-adminpage-static-089" >
                 No refunds initiated yet.
               </p>
             ) : (
-              <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+              <div className="pages-portal-adminpage-static-080" >
+                <table className="pages-portal-adminpage-static-090" >
                   <thead>
-                    <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                      <th style={{ padding: '0.5rem' }}>Refund Ref</th>
-                      <th style={{ padding: '0.5rem' }}>Type</th>
-                      <th style={{ padding: '0.5rem' }}>Amount</th>
-                      <th style={{ padding: '0.5rem' }}>Status</th>
-                      <th style={{ padding: '0.5rem' }}>Reason</th>
+                    <tr className="pages-portal-adminpage-static-036" >
+                      <th className="pages-portal-adminpage-static-091" >Refund Ref</th>
+                      <th className="pages-portal-adminpage-static-091" >Type</th>
+                      <th className="pages-portal-adminpage-static-091" >Amount</th>
+                      <th className="pages-portal-adminpage-static-091" >Status</th>
+                      <th className="pages-portal-adminpage-static-091" >Reason</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.refunds.map((r) => (
-                      <tr key={r.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                        <td style={{ padding: '0.5rem', fontFamily: 'monospace', fontSize: '0.76rem' }}>
+                      <tr key={r.id} className="pages-portal-adminpage-static-038" >
+                        <td className="pages-portal-adminpage-static-092" >
                           {r.refund_reference}
                         </td>
-                        <td style={{ padding: '0.5rem' }}>{r.refund_type}</td>
-                        <td style={{ padding: '0.5rem' }}>{inr(r.amount)}</td>
-                        <td style={{ padding: '0.5rem', fontWeight: 600 }}>{r.refund_status}</td>
-                        <td style={{ padding: '0.5rem' }}>{r.reason}</td>
+                        <td className="pages-portal-adminpage-static-091" >{r.refund_type}</td>
+                        <td className="pages-portal-adminpage-static-091" >{inr(r.amount)}</td>
+                        <td className="pages-portal-adminpage-static-093" >{r.refund_status}</td>
+                        <td className="pages-portal-adminpage-static-091" >{r.reason}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -985,29 +1346,29 @@ export default function AdminPage() {
               </div>
             )}
 
-            <h3 style={{ marginBottom: '0.65rem' }}>Razorpay Webhook Events ({data.webhooks.length})</h3>
+            <h3 className="pages-portal-adminpage-static-083" >Razorpay Webhook Events ({data.webhooks.length})</h3>
             {data.webhooks.length === 0 ? (
-              <p style={{ opacity: 0.7, fontSize: '0.86rem' }}>No webhook deliveries recorded yet.</p>
+              <p className="pages-portal-adminpage-static-094" >No webhook deliveries recorded yet.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+              <div className="pages-portal-adminpage-static-034" >
+                <table className="pages-portal-adminpage-static-095" >
                   <thead>
-                    <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                      <th style={{ padding: '0.5rem' }}>Event ID</th>
-                      <th style={{ padding: '0.5rem' }}>Type</th>
-                      <th style={{ padding: '0.5rem' }}>HMAC Verified</th>
-                      <th style={{ padding: '0.5rem' }}>Status</th>
+                    <tr className="pages-portal-adminpage-static-036" >
+                      <th className="pages-portal-adminpage-static-091" >Event ID</th>
+                      <th className="pages-portal-adminpage-static-091" >Type</th>
+                      <th className="pages-portal-adminpage-static-091" >HMAC Verified</th>
+                      <th className="pages-portal-adminpage-static-091" >Status</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.webhooks.map((w) => (
-                      <tr key={w.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                        <td style={{ padding: '0.5rem', fontFamily: 'monospace', fontSize: '0.76rem' }}>
+                      <tr key={w.id} className="pages-portal-adminpage-static-038" >
+                        <td className="pages-portal-adminpage-static-092" >
                           {w.provider_event_id}
                         </td>
-                        <td style={{ padding: '0.5rem' }}>{w.event_type}</td>
-                        <td style={{ padding: '0.5rem' }}>{w.signature_verified ? 'YES' : 'NO'}</td>
-                        <td style={{ padding: '0.5rem' }}>{w.processing_status}</td>
+                        <td className="pages-portal-adminpage-static-091" >{w.event_type}</td>
+                        <td className="pages-portal-adminpage-static-091" >{w.signature_verified ? 'YES' : 'NO'}</td>
+                        <td className="pages-portal-adminpage-static-091" >{w.processing_status}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1018,33 +1379,22 @@ export default function AdminPage() {
         )}
 
         {tab === 'guardrails' && (
-          <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-            <h2 style={{ marginBottom: '0.9rem' }}>ASIGS Guardrail Review Queue (Live DB)</h2>
+          <section className="fk-panel-card pages-portal-adminpage-static-011" >
+            <h2 className="pages-portal-adminpage-static-086" >ASIGS Guardrail Review Queue (Live DB)</h2>
             {data.cases.length === 0 ? (
-              <p style={{ opacity: 0.7, marginBottom: '1.5rem' }}>
+              <p className="pages-portal-adminpage-static-096" >
                 No guardrail cases pending review.
               </p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.5rem' }}>
+              <div className="pages-portal-adminpage-static-097" >
                 {data.cases.map((c) => (
                   <div
-                    key={c.id}
-                    style={{
-                      border: '1px solid rgba(0,0,0,0.1)',
-                      borderRadius: '10px',
-                      padding: '0.9rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '1rem',
-                      flexWrap: 'wrap'
-                    }}
-                  >
+                    key={c.id} className="pages-portal-adminpage-static-098">
                     <div>
                       <div>
                         <strong>{c.case_number}</strong> &middot; {c.workflow_name} ({c.target_type})
                       </div>
-                      <div style={{ fontSize: '0.82rem', opacity: 0.78, marginTop: '0.2rem' }}>
+                      <div className="pages-portal-adminpage-static-099" >
                         Outcome: <strong>{c.guardrail_outcome}</strong> &middot; Case:{' '}
                         <strong>{c.case_status}</strong>
                         {Array.isArray(c.reason_codes) && c.reason_codes.length > 0 && (
@@ -1052,27 +1402,23 @@ export default function AdminPage() {
                         )}
                       </div>
                       {c.decision_reason && (
-                        <div style={{ fontSize: '0.8rem', opacity: 0.72, marginTop: '0.2rem' }}>
+                        <div className="pages-portal-adminpage-static-100" >
                           Decision note: {c.decision_reason}
                         </div>
                       )}
                     </div>
                     {c.case_status === 'OPEN' && (
-                      <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <div className="pages-portal-adminpage-static-101" >
                         <button
                           type="button"
-                          className="btn-orange"
-                          style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem' }}
-                          onClick={() => handleCaseDecision(c.id, 'APPROVE')}
-                        >
+                          className="btn-orange pages-portal-adminpage-static-102"
+                          onClick={() => handleCaseDecision(c.id, 'APPROVE')}>
                           Approve
                         </button>
                         <button
                           type="button"
-                          className="btn-orange-outline"
-                          style={{ padding: '0.35rem 0.7rem', fontSize: '0.78rem' }}
-                          onClick={() => handleCaseDecision(c.id, 'REJECT')}
-                        >
+                          className="btn-orange-outline pages-portal-adminpage-static-102"
+                          onClick={() => handleCaseDecision(c.id, 'REJECT')}>
                           Reject
                         </button>
                       </div>
@@ -1082,29 +1428,29 @@ export default function AdminPage() {
               </div>
             )}
 
-            <h3 style={{ marginBottom: '0.65rem' }}>Active ASIGS Guardrail Rules ({data.rules.length})</h3>
+            <h3 className="pages-portal-adminpage-static-083" >Active ASIGS Guardrail Rules ({data.rules.length})</h3>
             {data.rules.length === 0 ? (
-              <p style={{ opacity: 0.7, fontSize: '0.85rem' }}>No rules seeded yet.</p>
+              <p className="pages-portal-adminpage-static-103" >No rules seeded yet.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+              <div className="pages-portal-adminpage-static-034" >
+                <table className="pages-portal-adminpage-static-095" >
                   <thead>
-                    <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                      <th style={{ padding: '0.5rem' }}>Rule Code</th>
-                      <th style={{ padding: '0.5rem' }}>Layer</th>
-                      <th style={{ padding: '0.5rem' }}>Description</th>
-                      <th style={{ padding: '0.5rem' }}>Default Outcome</th>
+                    <tr className="pages-portal-adminpage-static-036" >
+                      <th className="pages-portal-adminpage-static-091" >Rule Code</th>
+                      <th className="pages-portal-adminpage-static-091" >Layer</th>
+                      <th className="pages-portal-adminpage-static-091" >Description</th>
+                      <th className="pages-portal-adminpage-static-091" >Default Outcome</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.rules.map((r) => (
-                      <tr key={r.id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                        <td style={{ padding: '0.5rem', fontFamily: 'monospace', fontSize: '0.76rem' }}>
+                      <tr key={r.id} className="pages-portal-adminpage-static-038" >
+                        <td className="pages-portal-adminpage-static-092" >
                           {r.rule_code}
                         </td>
-                        <td style={{ padding: '0.5rem' }}>{r.layer}</td>
-                        <td style={{ padding: '0.5rem' }}>{r.name}</td>
-                        <td style={{ padding: '0.5rem', fontWeight: 600 }}>{r.default_outcome}</td>
+                        <td className="pages-portal-adminpage-static-091" >{r.layer}</td>
+                        <td className="pages-portal-adminpage-static-091" >{r.name}</td>
+                        <td className="pages-portal-adminpage-static-093" >{r.default_outcome}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1117,42 +1463,108 @@ export default function AdminPage() {
         {tab === 'craftproof' && (
           <AdminCraftProofTab adminToken={adminToken} toast={toast} />
         )}
+
+        {tab === 'trust' && (
+          <AdminTrustOpsTab adminToken={adminToken} toast={toast} />
+        )}
+
+        {tab === 'security' && (
+          <AdminSecurityTab
+            adminToken={adminToken}
+            toast={toast}
+            onSignedOutAll={() => {
+              clearAdminSession('All administrator sessions were signed out. Please sign in again.');
+            }}
+          />
+        )}
       </main>
+
+      {deleteConfirmUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => {
+            if (!busyDeleteUserId) {
+              setDeleteConfirmUser(null);
+              setDeleteConfirmError('');
+            }
+          }} className="pages-portal-adminpage-static-104">
+          <div
+            className="fk-panel-card pages-portal-adminpage-static-105"
+            onClick={(e) => e.stopPropagation()}>
+            <h3 className="pages-portal-adminpage-static-106" >
+              Delete User from DB &amp; Clerk?
+            </h3>
+            <p className="pages-portal-adminpage-static-107" >
+              You are about to remove <strong>{deleteConfirmUser.name}</strong> (
+              <code>{deleteConfirmUser.email}</code>, role <code>{deleteConfirmUser.role_code}</code>).
+            </p>
+            <p className="pages-portal-adminpage-static-108" >
+              Accounts without historical orders or payouts are permanently deleted from the
+              database (including unpurchased listings and profile data). Accounts linked to past
+              orders are anonymized to preserve receipts, and all accounts are{' '}
+              <strong>automatically deleted from Clerk</strong>.
+            </p>
+            <div className="pages-portal-adminpage-static-109" >
+              <label
+                htmlFor="admin-delete-reason" className="pages-portal-adminpage-static-110">
+                Audit Reason (optional)
+              </label>
+              <input
+                id="admin-delete-reason"
+                type="text"
+                className="up-input"
+                maxLength={300}
+                placeholder="e.g. Test account cleanup or user support request"
+                value={deleteConfirmReason}
+                disabled={Boolean(busyDeleteUserId)}
+                onChange={(e) => setDeleteConfirmReason(e.target.value)}
+              />
+            </div>
+            {deleteConfirmError && (
+              <div
+                role="alert" className="pages-portal-adminpage-static-111">
+                {deleteConfirmError}
+              </div>
+            )}
+            <div className="pages-portal-adminpage-static-112" >
+              <button
+                type="button"
+                className="btn-orange-outline"
+                disabled={Boolean(busyDeleteUserId)}
+                onClick={() => {
+                  setDeleteConfirmUser(null);
+                  setDeleteConfirmError('');
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-orange pages-portal-adminpage-static-113"
+                disabled={Boolean(busyDeleteUserId)}
+                onClick={handleConfirmDeleteUser}>
+                {busyDeleteUserId ? 'Deleting…' : 'Confirm Delete (DB + Clerk)'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {cardPreviewModal && (
         <div
           role="dialog"
           aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            background: 'rgba(18, 16, 14, 0.72)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1.25rem'
-          }}
-          onClick={closeCardPreviewModal}
-        >
+          onClick={closeCardPreviewModal} className="pages-portal-adminpage-static-104">
           <div
-            className="fk-panel-card"
-            style={{
-              maxWidth: '720px',
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              padding: '1.25rem',
-              background: '#fff'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', marginBottom: '0.85rem' }}>
+            className="fk-panel-card pages-portal-adminpage-static-114"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="pages-portal-adminpage-static-115" >
               <div>
-                <h3 style={{ margin: 0 }}>
+                <h3 className="pages-portal-adminpage-static-078" >
                   Artisan Card Inspection — {cardPreviewModal.storeName}
                 </h3>
-                <div style={{ fontSize: '0.8rem', opacity: 0.75 }}>
+                <div className="pages-portal-adminpage-static-116" >
                   Application <code>{cardPreviewModal.appNumber}</code> • {cardPreviewModal.artisanName} •{' '}
                   <code>{cardPreviewModal.filename}</code>
                 </div>
@@ -1162,33 +1574,26 @@ export default function AdminPage() {
               </button>
             </div>
 
-            <div
-              style={{
-                background: '#f7f4ee',
-                border: '1px solid rgba(0,0,0,0.1)',
-                borderRadius: '10px',
-                padding: '0.75rem',
-                textAlign: 'center',
-                marginBottom: '1rem'
-              }}
-            >
+            <div className="pages-portal-adminpage-static-117">
+              <div
+                aria-hidden="true" className="pages-portal-adminpage-static-118">
+                HunarLink Verification Review Only &bull; {authState.email || 'Admin'}
+              </div>
               {cardPreviewModal.mimeType === 'application/pdf' ? (
                 <iframe
                   title="Artisan Card PDF"
-                  src={cardPreviewModal.blobUrl}
-                  style={{ width: '100%', height: '480px', border: 'none', borderRadius: '6px' }}
+                  src={cardPreviewModal.blobUrl} className="pages-portal-adminpage-static-119"
                 />
               ) : (
                 <img
                   src={cardPreviewModal.blobUrl}
-                  alt={`Artisan Card for ${cardPreviewModal.storeName}`}
-                  style={{ maxWidth: '100%', maxHeight: '520px', objectFit: 'contain', borderRadius: '6px' }}
-                />
+                  alt={`Artisan Card for ${cardPreviewModal.storeName}`} className="pages-portal-adminpage-static-120"
+                loading="lazy" decoding="async" />
               )}
             </div>
 
             {cardPreviewModal.status !== 'APPROVED' && (
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+              <div className="pages-portal-adminpage-static-112" >
                 <button
                   type="button"
                   className="btn-orange-outline"
@@ -1231,3 +1636,201 @@ export default function AdminPage() {
     </>
   );
 }
+
+function AdminSecurityTab({ adminToken, toast, onSignedOutAll }) {
+  const [mfaStatus, setMfaStatus] = useState({ mfa_enabled: false, token_version: 1, mfa_enabled_at: null });
+  const [setupData, setSetupData] = useState(null);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [disableForm, setDisableForm] = useState({ password: '', totpCode: '' });
+  const [busy, setBusy] = useState(false);
+
+  const loadStatus = useCallback(async () => {
+    if (!adminToken) return;
+    try {
+      const res = await fetchAdminMfaStatus(adminToken);
+      setMfaStatus(res);
+    } catch {
+      /* ignore */
+    }
+  }, [adminToken]);
+
+  useEffect(() => {
+    loadStatus();
+  }, [loadStatus]);
+
+  async function handleStartSetup() {
+    setBusy(true);
+    try {
+      const res = await setupAdminMfa(adminToken);
+      setSetupData(res);
+      setVerifyCode('');
+    } catch (err) {
+      toast(err?.message || 'Could not start MFA setup.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleVerifySetup(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await verifyAdminMfa(verifyCode.trim(), adminToken);
+      setMfaStatus(res);
+      setSetupData(null);
+      setVerifyCode('');
+      toast('Two-factor authentication (TOTP) enabled for Admin login.', 'success');
+    } catch (err) {
+      toast(err?.message || 'Invalid 6-digit MFA code.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDisableMfa(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await disableAdminMfa(
+        { password: disableForm.password, totpCode: disableForm.totpCode.trim() },
+        adminToken
+      );
+      setMfaStatus(res);
+      setDisableForm({ password: '', totpCode: '' });
+      toast('Two-factor authentication disabled.');
+    } catch (err) {
+      toast(err?.message || 'Could not disable MFA.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLogoutAll() {
+    setBusy(true);
+    try {
+      await logoutAllAdminSessions(adminToken);
+      toast('All active administrator sessions invalidated.', 'success');
+      if (onSignedOutAll) onSignedOutAll();
+    } catch (err) {
+      toast(err?.message || 'Could not invalidate all sessions.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="fk-panel-card pages-portal-adminpage-static-121" >
+      <div>
+        <h2 className="pages-portal-adminpage-static-122" >Administrator MFA &amp; Sessions</h2>
+        <p className="pages-portal-adminpage-static-123" >
+          Protect privileged admin actions with an RFC 6238 authenticator app (Google Authenticator,
+          1Password, Authy) and invalidate all active JWT sessions globally.
+        </p>
+      </div>
+
+      <div className="pages-portal-adminpage-static-124">
+        <div className="pages-portal-adminpage-static-125" >
+          <div className="pages-portal-adminpage-static-126" >2FA / TOTP STATUS</div>
+          <div className="pages-portal-adminpage-static-127" >
+            {mfaStatus.mfa_enabled ? 'Enabled & Enforced at Sign-In' : 'Not Enabled Yet'}
+          </div>
+
+          {!mfaStatus.mfa_enabled && !setupData && (
+            <button type="button" className="btn-orange" onClick={handleStartSetup} disabled={busy}>
+              Enable TOTP 2FA
+            </button>
+          )}
+
+          {!mfaStatus.mfa_enabled && setupData && (
+            <form onSubmit={handleVerifySetup} className="pages-portal-adminpage-static-128" >
+              <div className="pages-portal-adminpage-static-129" >
+                <img
+                  src={`data:image/svg+xml;utf8,${encodeURIComponent(setupData.qr_svg)}`}
+                  alt="Scan TOTP QR code with authenticator app"
+                  width={132}
+                  height={132} className="pages-portal-adminpage-static-130"
+                loading="eager" decoding="async" />
+                <div className="pages-portal-adminpage-static-131" >
+                  <div className="pages-portal-adminpage-static-132" >MANUAL SETUP KEY</div>
+                  <code className="pages-portal-adminpage-static-133" >{setupData.secret}</code>
+                </div>
+              </div>
+              <label className="pages-portal-adminpage-static-134" >
+                Confirm 6-digit code
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value)}
+                  placeholder="123456"
+                  required className="pages-portal-adminpage-static-135"
+                />
+              </label>
+              <div className="pages-portal-adminpage-static-101" >
+                <button type="submit" className="btn-orange" disabled={busy}>
+                  Verify &amp; Activate 2FA
+                </button>
+                <button
+                  type="button"
+                  className="btn-orange-outline"
+                  onClick={() => setSetupData(null)}
+                  disabled={busy}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {mfaStatus.mfa_enabled && (
+            <form onSubmit={handleDisableMfa} className="pages-portal-adminpage-static-136" >
+              <div className="pages-portal-adminpage-static-116" >
+                To disable 2FA, confirm your admin password and a current 6-digit code:
+              </div>
+              <input
+                type="password"
+                aria-label="Admin password to disable 2FA"
+                placeholder="Admin password"
+                value={disableForm.password}
+                onChange={(e) => setDisableForm((p) => ({ ...p, password: e.target.value }))}
+                required className="pages-portal-adminpage-static-137"
+              />
+              <input
+                type="text"
+                aria-label="6-digit authenticator code to disable 2FA"
+                inputMode="numeric"
+                maxLength={8}
+                placeholder="6-digit authenticator code"
+                value={disableForm.totpCode}
+                onChange={(e) => setDisableForm((p) => ({ ...p, totpCode: e.target.value }))}
+                required className="pages-portal-adminpage-static-137"
+              />
+              <button type="submit" className="btn-orange-outline" disabled={busy}>
+                Disable TOTP 2FA
+              </button>
+            </form>
+          )}
+        </div>
+
+        <div className="pages-portal-adminpage-static-125" >
+          <div className="pages-portal-adminpage-static-126" >SESSION CONTROL</div>
+          <div className="pages-portal-adminpage-static-138" >
+            Session Version #{mfaStatus.token_version || 1}
+          </div>
+          <p className="pages-portal-adminpage-static-139" >
+            Immediately revokes every active Administrator JWT token across all browsers and devices.
+          </p>
+          <button
+            type="button"
+            className="btn-orange-outline pages-portal-adminpage-static-140"
+            onClick={handleLogoutAll}
+            disabled={busy}>
+            Log Out All Admin Sessions Everywhere
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+

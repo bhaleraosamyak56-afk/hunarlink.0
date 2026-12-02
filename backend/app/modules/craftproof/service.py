@@ -7,18 +7,26 @@ Core Trust Invariant:
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import re
 from typing import Any
+from urllib.parse import urlparse
+import uuid
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_log
+from app.core.auth import AuthenticatedPrincipal
+from app.core.config import Settings
 from app.models.base import utcnow
 from app.models.core_models import (
     Category,
+    Payout,
     Product,
     ProductImage,
+    RetailOrder,
     SellerProductListing,
     SellerProfile,
 )
@@ -27,14 +35,17 @@ from app.models.craftproof_models import (
     CraftClaimEvidence,
     CraftPassport,
     CraftProductClaim,
+    CraftUnboxingVerification,
     CraftVerificationEvent,
 )
 from app.models.guardrail_models import FileSecurityScan
+from app.modules.craftproof.qr import make_passport_serial, verify_passport_qr_signature
 from app.modules.craftproof.schemas import (
     AdminClaimDecisionIn,
     AttachEvidenceIn,
     CreateClaimIn,
     CreatePassportIn,
+    UnboxingVerifyIn,
 )
 
 # Deterministic craft labor & physical authenticity guide by category keyword
@@ -253,6 +264,7 @@ def ensure_passport_for_listing(
 
     passport_code = _make_passport_code(listing.id, listing.seller_sku)
     public_slug = f"{_slugify(product.slug or listing.listing_title)}-{passport_code[-6:].lower()}"
+    serial_number = make_passport_serial(passport_code, listing.id)
 
     origin_loc = (
         (custom_input.origin_location if custom_input and custom_input.origin_location else None)
@@ -296,6 +308,7 @@ def ensure_passport_for_listing(
         product_id=product.id,
         seller_profile_id=seller.id,
         public_slug=public_slug,
+        serial_number=serial_number,
         overall_trust_level="SELLER_DECLARED",
         materials_summary=materials,
         manufacturing_process=process,
@@ -443,6 +456,44 @@ def add_seller_claim(
     return claim
 
 
+def _validate_external_reference_url(raw_url: str) -> str:
+    """Validate an external evidence URL strictly as a public HTTPS URL (no XSS/SSRF)."""
+    cleaned = raw_url.strip()
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() != "https" or not parsed.netloc or not parsed.hostname:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="external_reference_url must be a valid https:// URL.",
+        )
+    if parsed.username or parsed.password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="external_reference_url must not include embedded credentials.",
+        )
+    host = parsed.hostname.strip().lower().rstrip(".")
+    if host in {"localhost", "localhost.localdomain", "metadata.google.internal"} or host.endswith(
+        (".local", ".internal", ".localhost")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="external_reference_url cannot reference local or internal hostnames.",
+        )
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="external_reference_url cannot reference private or loopback IP addresses.",
+            )
+    except ValueError:
+        if "." not in host:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="external_reference_url must use a fully qualified public domain.",
+            )
+    return cleaned
+
+
 def attach_claim_evidence(
     db: Session,
     *,
@@ -454,9 +505,13 @@ def attach_claim_evidence(
     """Attach scanned evidence file or reference URL; transitions SELLER_DECLARED -> EVIDENCE_SUBMITTED."""
     if not payload.file_scan_id and not payload.external_reference_url:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Provide either a scanned file (`file_scan_id`) or `external_reference_url`.",
         )
+
+    validated_url: str | None = None
+    if payload.external_reference_url:
+        validated_url = _validate_external_reference_url(payload.external_reference_url)
 
     storage_key = None
     original_filename = None
@@ -484,7 +539,7 @@ def attach_claim_evidence(
         file_scan_id=payload.file_scan_id,
         storage_key=storage_key,
         original_filename=original_filename,
-        external_reference_url=payload.external_reference_url,
+        external_reference_url=validated_url,
         sha256_hash=sha256_hash,
         caption=payload.caption,
         uploaded_by_user_id=uploader_user_id,
@@ -598,8 +653,13 @@ def serialize_passport_public(
     passport: CraftPassport,
     *,
     api_prefix: str = "/api/v1",
+    signature_valid: bool | None = None,
+    include_qr_signature: str | None = None,
 ) -> dict[str, Any]:
     """Return full public Craft Passport clearly separating Verified Facts vs Artisan Declarations."""
+    serial_number = passport.serial_number or make_passport_serial(
+        passport.passport_code, passport.listing_id
+    )
     product = db.scalar(select(Product).where(Product.id == passport.product_id))
     listing = db.scalar(select(SellerProductListing).where(SellerProductListing.id == passport.listing_id))
     seller = db.scalar(select(SellerProfile).where(SellerProfile.id == passport.seller_profile_id))
@@ -687,13 +747,45 @@ def serialize_passport_public(
         craft_days=passport.craft_days_estimated,
         origin_location=passport.origin_location,
     )
+    unboxing_rows = list(
+        db.scalars(
+            select(CraftUnboxingVerification)
+            .where(CraftUnboxingVerification.passport_id == passport.id)
+            .order_by(CraftUnboxingVerification.verified_at.desc())
+            .limit(10)
+        ).all()
+    )
+    unboxing_verified_count = sum(
+        1 for u in unboxing_rows if u.unboxing_status == "VERIFIED_AUTHENTIC"
+    )
+    unboxing_flagged_count = sum(
+        1 for u in unboxing_rows if u.unboxing_status != "VERIFIED_AUTHENTIC"
+    )
 
-    return {
+    payload_out = {
         "passport_id": passport.id,
         "passport_code": passport.passport_code,
+        "serial_number": serial_number,
         "public_slug": passport.public_slug,
         "public_url_path": f"/passport/{passport.passport_code}",
         "qr_svg_url": f"{api_prefix}/passports/{passport.passport_code}/qr.svg",
+        "scan_telemetry": {
+            "scan_count": int(getattr(passport, "scan_count", 0) or 0),
+            "first_scanned_at": (
+                passport.first_scanned_at.isoformat()
+                if getattr(passport, "first_scanned_at", None)
+                else None
+            ),
+        },
+        "qr_verification": {
+            "signature_checked": signature_valid is not None,
+            "signature_valid": signature_valid,
+            "status": (
+                "SIGNED_VALID"
+                if signature_valid is True
+                else ("SIGNATURE_MISMATCH" if signature_valid is False else "PUBLIC_LOOKUP")
+            ),
+        },
         "overall_trust_level": overall_trust,
         "trust_disclosure": (
             "This Digital Craft Passport explicitly separates Seller-Declared statements "
@@ -737,6 +829,22 @@ def serialize_passport_public(
         "unverified_claims": unverified_claims,
         "all_claims": serialized_claims,
         "fair_craft_breakdown": fair_craft,
+        "unboxing_summary": {
+            "total_checks": len(unboxing_rows),
+            "verified_count": unboxing_verified_count,
+            "flagged_count": unboxing_flagged_count,
+            "latest_status": unboxing_rows[0].unboxing_status if unboxing_rows else None,
+            "recent_checks": [
+                {
+                    "verification_id": u.id,
+                    "unboxing_status": u.unboxing_status,
+                    "seal_intact": bool(u.seal_intact),
+                    "qr_signature_valid": u.qr_signature_valid,
+                    "verified_at": u.verified_at.isoformat() if u.verified_at else None,
+                }
+                for u in unboxing_rows[:5]
+            ],
+        },
         "verification_timeline": [
             {
                 "event_id": ev.id,
@@ -754,6 +862,12 @@ def serialize_passport_public(
         "created_at": passport.created_at.isoformat() if passport.created_at else None,
         "updated_at": passport.updated_at.isoformat() if passport.updated_at else None,
     }
+    if include_qr_signature:
+        payload_out["qr_signature"] = include_qr_signature
+        payload_out["signed_passport_url_path"] = (
+            f"/passport/{passport.passport_code}?sig={include_qr_signature}"
+        )
+    return payload_out
 
 
 def resolve_passport_by_code_or_slug(db: Session, code_or_slug: str) -> CraftPassport | None:
@@ -763,7 +877,6 @@ def resolve_passport_by_code_or_slug(db: Session, code_or_slug: str) -> CraftPas
             or_(
                 CraftPassport.passport_code == needle,
                 CraftPassport.public_slug == needle,
-                CraftPassport.id == needle,
             )
         )
     )
@@ -800,3 +913,189 @@ def resolve_or_create_passport_by_product(db: Session, product_ref: str) -> Craf
     )
     db.commit()
     return passport
+
+
+def submit_unboxing_verification(
+    db: Session,
+    *,
+    passport: CraftPassport,
+    payload: UnboxingVerifyIn,
+    settings: Settings,
+    principal: AuthenticatedPrincipal | None = None,
+    correlation_id: str = "",
+) -> dict[str, Any]:
+    """Verify physical tag serial, tamper-evident seal, and optional QR signature on delivery."""
+    expected_serial = passport.serial_number or make_passport_serial(
+        passport.passport_code, passport.listing_id
+    )
+    entered_serial = payload.serial_number.strip().upper()
+    serial_match = entered_serial == expected_serial.strip().upper()
+
+    if payload.retail_order_id:
+        if principal is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication is required to link unboxing verification to an order.",
+            )
+        order = db.scalar(select(RetailOrder).where(RetailOrder.id == payload.retail_order_id))
+        if order is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Retail order not found.")
+        if order.customer_user_id != principal.user_id and not principal.is_active_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only submit order-linked unboxing checks for your own orders.",
+            )
+
+    if payload.photo_scan_id:
+        scan = db.scalar(select(FileSecurityScan).where(FileSecurityScan.id == payload.photo_scan_id))
+        if scan is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uploaded photo scan not found.")
+        if scan.scan_status == "INFECTED":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Uploaded unboxing photo failed malware screening.",
+            )
+        if (
+            principal is not None
+            and scan.uploader_user_id != principal.user_id
+            and not principal.is_active_admin
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Uploaded photo belongs to another user.",
+            )
+
+    qr_sig_valid: bool | None = None
+    if payload.qr_sig:
+        qr_sig_valid = verify_passport_qr_signature(
+            passport_code=passport.passport_code,
+            serial_number=expected_serial,
+            sig=payload.qr_sig,
+            secret=settings,
+        )
+
+    if not payload.seal_intact:
+        unboxing_status = "SEAL_TAMPERED"
+    elif not serial_match:
+        unboxing_status = "SERIAL_MISMATCH"
+    elif qr_sig_valid is False:
+        unboxing_status = "DISPUTED"
+    else:
+        unboxing_status = "VERIFIED_AUTHENTIC"
+
+    now = utcnow()
+    record = CraftUnboxingVerification(
+        passport_id=passport.id,
+        retail_order_id=payload.retail_order_id,
+        verifier_user_id=principal.user_id if principal else None,
+        entered_serial=entered_serial[:64],
+        qr_signature_valid=qr_sig_valid,
+        seal_intact=bool(payload.seal_intact),
+        unboxing_status=unboxing_status,
+        photo_scan_id=payload.photo_scan_id,
+        buyer_notes=payload.buyer_notes.strip()[:1000] if payload.buyer_notes else None,
+        verified_at=now,
+    )
+    db.add(record)
+
+    escrow_payout_held = False
+    if payload.retail_order_id and unboxing_status != "VERIFIED_AUTHENTIC":
+        payouts = list(
+            db.scalars(
+                select(Payout).where(Payout.retail_order_id == payload.retail_order_id)
+            ).all()
+        )
+        for p in payouts:
+            if p.payout_status not in ("SETTLED", "CANCELLED"):
+                p.payout_status = "ON_HOLD"
+                escrow_payout_held = True
+
+    db.add(
+        CraftVerificationEvent(
+            passport_id=passport.id,
+            claim_id=None,
+            event_type="STATUS_CHANGED",
+            from_status=None,
+            to_status=unboxing_status,
+            actor_type="SYSTEM",
+            actor_user_id=principal.user_id if principal else None,
+            summary=f"Physical unboxing check recorded: {unboxing_status} (serial_match={serial_match}, seal_intact={payload.seal_intact}).",
+            metadata_json={
+                "unboxing_status": unboxing_status,
+                "serial_match": serial_match,
+                "seal_intact": bool(payload.seal_intact),
+                "qr_signature_valid": qr_sig_valid,
+                "retail_order_id": payload.retail_order_id,
+                "escrow_payout_held": escrow_payout_held,
+            },
+            is_legal_proof=False,
+        )
+    )
+
+    if principal is not None:
+        record_audit_log(
+            db,
+            actor_user_id=principal.user_id,
+            actor_role="ADMIN" if principal.is_active_admin else "CUSTOMER",
+            action=f"craftproof.unboxing.{unboxing_status.lower()}",
+            target_type="craft_unboxing_verifications",
+            target_id=record.id,
+            correlation_id=correlation_id or str(uuid.uuid4()),
+            new_values={
+                "passport_code": passport.passport_code,
+                "retail_order_id": payload.retail_order_id,
+                "unboxing_status": unboxing_status,
+                "serial_match": serial_match,
+                "seal_intact": bool(payload.seal_intact),
+                "escrow_payout_held": escrow_payout_held,
+            },
+        )
+
+    db.commit()
+    db.refresh(record)
+
+    return {
+        "verification_id": record.id,
+        "passport_id": passport.id,
+        "passport_code": passport.passport_code,
+        "retail_order_id": record.retail_order_id,
+        "unboxing_status": record.unboxing_status,
+        "serial_matched": serial_match,
+        "seal_intact": bool(record.seal_intact),
+        "qr_signature_valid": record.qr_signature_valid,
+        "escrow_payout_held": escrow_payout_held,
+        "verified_at": record.verified_at.isoformat() if record.verified_at else None,
+        "message": (
+            "Physical CraftProof tag and tamper-evident seal verified authentic."
+            if unboxing_status == "VERIFIED_AUTHENTIC"
+            else "Unboxing discrepancy flagged. Artisan payout remains held in escrow pending review."
+        ),
+    }
+
+
+def list_unboxing_verifications(
+    db: Session,
+    *,
+    passport: CraftPassport,
+) -> list[dict[str, Any]]:
+    rows = list(
+        db.scalars(
+            select(CraftUnboxingVerification)
+            .where(CraftUnboxingVerification.passport_id == passport.id)
+            .order_by(CraftUnboxingVerification.verified_at.desc())
+            .limit(25)
+        ).all()
+    )
+    return [
+        {
+            "verification_id": r.id,
+            "retail_order_id": r.retail_order_id,
+            "unboxing_status": r.unboxing_status,
+            "seal_intact": bool(r.seal_intact),
+            "qr_signature_valid": r.qr_signature_valid,
+            "buyer_notes": r.buyer_notes,
+            "verified_at": r.verified_at.isoformat() if r.verified_at else None,
+        }
+        for r in rows
+    ]
+

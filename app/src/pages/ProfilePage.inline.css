@@ -1,0 +1,67 @@
+/* Exact static styles extracted from pages/ProfilePage.jsx; compare before altering. */
+
+.pages-profilepage-static-001.pages-profilepage-static-001 {
+  display: none;
+}
+
+.pages-profilepage-static-002.pages-profilepage-static-002 {
+  padding: 6px 0;
+}
+
+.pages-profilepage-static-003.pages-profilepage-static-003 {
+  text-decoration: none;
+}
+
+.pages-profilepage-static-004.pages-profilepage-static-004 {
+  margin-bottom: 16px;
+}
+
+.pages-profilepage-static-005.pages-profilepage-static-005 {
+  margin-bottom: 18px;
+}
+
+.pages-profilepage-static-006.pages-profilepage-static-006 {
+  margin-bottom: 10px;
+}
+
+.pages-profilepage-static-007.pages-profilepage-static-007 {
+  flex: 1;
+  min-width: 0;
+}
+
+.pages-profilepage-static-008.pages-profilepage-static-008 {
+  margin-bottom: 8px;
+}
+
+.pages-profilepage-static-009.pages-profilepage-static-009 {
+  margin-bottom: 12px;
+}
+
+.pages-profilepage-static-010.pages-profilepage-static-010 {
+  margin-bottom: 14px;
+}
+
+.pages-profilepage-static-011.pages-profilepage-static-011 {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pages-profilepage-static-012.pages-profilepage-static-012 {
+  padding: 6px 11px;
+  font-size: 0.74rem;
+}
+
+.pages-profilepage-static-013.pages-profilepage-static-013 {
+  color: var(--danger-600);
+}
+
+.pages-profilepage-static-014.pages-profilepage-static-014 {
+  padding: 8px 13px;
+  font-size: 0.76rem;
+}
+
+.pages-profilepage-static-015.pages-profilepage-static-015 {
+  padding: 7px 12px;
+  font-size: 0.75rem;
+}

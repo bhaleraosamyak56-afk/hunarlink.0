@@ -1,0 +1,86 @@
+/* Exact static styles extracted from components/seller/SellerTrustPanel.jsx; compare before altering. */
+
+.components-seller-sellertrustpanel-static-001.components-seller-sellertrustpanel-static-001 {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.components-seller-sellertrustpanel-static-002.components-seller-sellertrustpanel-static-002 {
+  font-size: 0.8rem;
+}
+
+.components-seller-sellertrustpanel-static-003.components-seller-sellertrustpanel-static-003 {
+  font-size: 0.84rem;
+  margin: 0;
+}
+
+.components-seller-sellertrustpanel-static-004.components-seller-sellertrustpanel-static-004 {
+  overflow-x: auto;
+}
+
+.components-seller-sellertrustpanel-static-005.components-seller-sellertrustpanel-static-005 {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.components-seller-sellertrustpanel-static-006.components-seller-sellertrustpanel-static-006 {
+  text-align: left;
+  border-bottom: 1px solid var(--color-legacy-rgb-c7238605a6);
+}
+
+.components-seller-sellertrustpanel-static-007.components-seller-sellertrustpanel-static-007 {
+  padding: 8px;
+}
+
+.components-seller-sellertrustpanel-static-008.components-seller-sellertrustpanel-static-008 {
+  border-bottom: 1px solid var(--color-legacy-rgb-f863dbfa32);
+}
+
+.components-seller-sellertrustpanel-static-009.components-seller-sellertrustpanel-static-009 {
+  padding: 8px;
+  font-family: monospace;
+  font-size: 0.76rem;
+}
+
+.components-seller-sellertrustpanel-static-010.components-seller-sellertrustpanel-static-010 {
+  padding: 8px;
+  font-weight: 700;
+}
+
+.components-seller-sellertrustpanel-static-011.components-seller-sellertrustpanel-static-011 {
+  padding: 8px;
+  font-size: 0.78rem;
+}
+
+.components-seller-sellertrustpanel-static-012.components-seller-sellertrustpanel-static-012 {
+  display: grid;
+  gap: 10px;
+}
+
+.components-seller-sellertrustpanel-static-013.components-seller-sellertrustpanel-static-013 {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-legacy-rgb-c7238605a6);
+  background: var(--color-order-return-card);
+}
+
+.components-seller-sellertrustpanel-static-014.components-seller-sellertrustpanel-static-014 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.components-seller-sellertrustpanel-static-015.components-seller-sellertrustpanel-static-015 {
+  font-size: 0.82rem;
+  margin-top: 4px;
+}
+
+.components-seller-sellertrustpanel-static-016.components-seller-sellertrustpanel-static-016 {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sitemap for the public routes only. Private consoles (/admin, /seller),
+  account pages (/profile, /orders) and transactional routes (/checkout) are
+  deliberately absent: they are noindex and disallowed in robots.txt.
+
+  %BASE_URL% is replaced with the deployment base at build time, so the same
+  file is correct on GitHub Pages (/hunarlink/) and on a root domain.
+
+  Product and artisan pages are not listed individually: both are
+  data-driven, so a static sitemap would drift the moment a listing is added.
+  They are reachable from the storefront, the category pages and /artisans,
+  and each sets its own canonical + Open Graph tags.
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>%BASE_URL%</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%artisans</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%category/pashmina</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%category/kani</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%category/walnut</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%category/silk-rugs</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%category/papier-mache</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%wholesale</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%terms</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%returns-policy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>%BASE_URL%shipping-policy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+</urlset>

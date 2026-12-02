@@ -1,6 +1,8 @@
 import React from 'react';
 import '../../styles/auth.css';
+import '../../styles/base/04-authentication.css';
 import { asset } from '../../utils/legacy.js';
+import './AuthMarkup.inline.css';
 
 /* ==========================================================================
    AuthMarkup — the three forms and the demo bar, exactly as authored
@@ -116,21 +118,7 @@ export default function AuthMarkup(props) {
 
           {isClerkOnboarding && (
             <div
-              role="status"
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '10px',
-                padding: '12px 14px',
-                borderRadius: '10px',
-                marginBottom: '14px',
-                background: '#eef7f1',
-                border: '1px solid #b6dec5',
-                color: '#124229',
-                fontSize: '0.82rem',
-                lineHeight: 1.45
-              }}
-            >
+              role="status" className="pages-auth-authmarkup-static-001">
               <span>✓</span>
               <div>
                 <strong>Google / Clerk Identity Confirmed{clerkEmail ? ` (${clerkEmail})` : ''}</strong>
@@ -141,7 +129,7 @@ export default function AuthMarkup(props) {
 
           {/* Info Banner for Standard Seller (No GI Certification) */}
           <div className="no-gi-info-banner" id="no-gi-info-banner" style={{display: giMode === 'no_gi' ? 'flex' : 'none'}}>
-            <span style={{fontSize: '1rem', lineHeight: '1'}}>ℹ️</span>
+            <span className="pages-auth-authmarkup-static-002" >ℹ️</span>
             <div>
               <strong>Standard Seller Account:</strong> Enter your basic artisan details below to create your account
               right away. You can apply for GI Certification anytime later from your Artisan Studio.
@@ -389,7 +377,7 @@ export default function AuthMarkup(props) {
               </div>
 
               <div className="capture-preview-wrap" id="cert-preview-wrap" style={{display: isCaptured('cert') ? 'block' : 'none'}}>
-                <img loading="lazy" decoding="async" id="cert-preview-img" className="capture-preview-img" src={shots.cert || undefined} alt="Captured Live GI Certificate" />
+                <img loading="lazy" decoding="async" id="cert-preview-img" className="capture-preview-img" width="640" height="480" src={shots.cert || undefined} alt="Captured Live GI Certificate" />
                 <div className="capture-meta-stamp" id="cert-meta-stamp">
                   {isCaptured('cert') ? `${cam('cert').label} \u2022 ${cam('cert').capturedAt}` : ''}
                 </div>
@@ -488,6 +476,8 @@ export default function AuthMarkup(props) {
 
               <div className="capture-preview-wrap" id="passport-preview-wrap" style={{display: isCaptured('passport') ? 'block' : 'none'}}>
                 <img loading="lazy" decoding="async" id="passport-preview-img" className="capture-preview-img passport-frame"
+                  width="126"
+                  height="162"
                   src={shots.passport || undefined}
                   alt="Captured Live Seller Passport Photo" />
                 <div className="capture-meta-stamp" id="passport-meta-stamp">
@@ -511,7 +501,7 @@ export default function AuthMarkup(props) {
             </div>
 
             {/* 5. Artisan Skill Description Box */}
-            <div className="form-group" style={{marginBottom: '0'}}>
+            <div className="form-group pages-auth-authmarkup-static-003" >
               <label className="form-label" htmlFor="artisan-skill-desc">Describe Your Craft &amp; Skill <span
                   className="req">*</span></label>
               <textarea id="artisan-skill-desc" className="skill-textarea" rows="4" maxLength="600"
@@ -527,10 +517,16 @@ export default function AuthMarkup(props) {
             </div>
           </div>
 
-          {/* Terms & Policy */}
+          {/* DPDP Privacy & 18+ Policy */}
           <label className="terms-label">
             <input type="checkbox" id="artisan-reg-terms" required checked={!!reg.terms} onChange={setRegField('terms')} />
-            <span>I agree to the <button type="button" className="terms-inline-link" onClick={() => flash('Terms of Service: artisan onboarding charter (demo)')}>Terms of Service</button> and <button type="button" className="terms-inline-link" onClick={() => flash('Privacy Policy: demo camera captures stay in this browser and are not uploaded.')}>Privacy Policy</button></span>
+            <span>
+              I confirm I am 18+ and agree to the{' '}
+              <a href="/privacy" className="terms-inline-link pages-auth-authmarkup-static-004" >
+                HunarLink DPDP Privacy Notice &amp; Artisan Verification Charter
+              </a>
+              .
+            </span>
           </label>
 
           {/* Submit Button */}
@@ -547,7 +543,7 @@ export default function AuthMarkup(props) {
         <div id="form-forgot" style={{display: showForgot ? 'block' : 'none'}}>
           {/* Center Illustration */}
           <div className="forgot-illustration-wrap">
-            <img loading="lazy" decoding="async" src={asset('assets/auth/forgot_illustration.png')} alt="Reset Password Security" className="forgot-illustration-img" />
+            <img loading="lazy" decoding="async" src={asset('assets/auth/forgot_illustration.png')} alt="Reset Password Security" className="forgot-illustration-img" width="512" height="512" />
           </div>
 
           <form onSubmit={submitForgot}>
@@ -568,7 +564,7 @@ export default function AuthMarkup(props) {
             </div>
 
             {/* Submit Button */}
-            <button type="submit" className="btn-submit-auth" style={{marginTop: '8px'}}>
+            <button type="submit" className="btn-submit-auth pages-auth-authmarkup-static-005" >
               Send reset link →
             </button>
           </form>

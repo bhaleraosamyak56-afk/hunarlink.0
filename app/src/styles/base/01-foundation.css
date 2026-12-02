@@ -1,0 +1,936 @@
+
+/* ==========================================================================
+   HunarLink — Valley Craft Guild 
+   100% Pure CSS3 Stylesheet (No Frameworks)
+   Matches uploaded reference design + Full Flipkart E-Commerce UI
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-size: clamp(14px, 0.86rem + 0.25vw, 17px);
+  overflow-x: clip;
+  --header-h: 74px;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-ivory);
+  color: var(--text-900);
+  line-height: 1.55;
+  overflow-x: clip;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+.container {
+  width: 100%;
+  max-width: min(1440px, 95vw);
+  margin: 0 auto;
+  padding: 0 clamp(12px, 2.4vw, 28px);
+}
+
+/* ==========================================================================
+   1. Top Utility Bar & Sticky Main Header
+   ========================================================================== */
+.utility-bar {
+  /* Off by design: the reference layout starts cleanly at the sticky header.
+     No other rule sets `display` on this element, so a plain declaration is
+     enough — the `!important` was guarding against a rule that is gone. */
+  display: none;
+  background-color: var(--forest-950);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+}
+
+.utility-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.utility-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.utility-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--gold-500);
+  display: inline-block;
+}
+
+.utility-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.utility-link-btn {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+
+.utility-link-btn:hover {
+  color: var(--gold-400);
+}
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(247, 245, 238, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-light);
+  transition: box-shadow 0.2s;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--header-h);
+  height: auto;
+  padding: 8px 0;
+  gap: clamp(8px, 1.4vw, 18px);
+}
+
+.brand-logo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.brand-emblem {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background-color: var(--forest-900);
+  color: var(--gold-400);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 1.25rem;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+.brand-text-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-title {
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--forest-900);
+  letter-spacing: -0.01em;
+}
+
+.brand-subtitle {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-500);
+  font-weight: 600;
+}
+
+.main-nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.nav-item-btn {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-700);
+  padding: 6px 2px;
+  position: relative;
+  transition: color 0.2s;
+  white-space: nowrap;
+}
+
+.nav-item-btn:hover,
+.nav-item-btn.active {
+  color: var(--forest-900);
+  font-weight: 600;
+}
+
+.nav-item-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background-color: var(--forest-900);
+  border-radius: 2px;
+}
+
+/* ==========================================================================
+   Secondary Section Navigation Bar (Standalone minimal nav — matches image)
+   ========================================================================== */
+.section-nav-bar {
+  background-color: var(--bg-ivory);
+  border-bottom: 1px solid var(--border-light);
+  position: sticky;
+  top: var(--header-h);
+  z-index: 90;
+}
+
+.section-nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.snav-item {
+  font-family: var(--font-sans);
+  font-size: clamp(0.82rem, 0.78rem + 0.25vw, 0.95rem);
+  font-weight: 500;
+  color: var(--text-500);
+  padding: clamp(12px, 1.4vw, 18px) clamp(14px, 2vw, 28px);
+  position: relative;
+  background: none;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.2s ease;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.snav-item:first-child {
+  padding-left: clamp(14px, 2vw, 28px);
+}
+
+.snav-item:hover {
+  color: var(--forest-900);
+}
+
+.snav-item.active {
+  font-weight: 700;
+  color: var(--forest-950);
+}
+
+.snav-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: clamp(12px, 1.8vw, 24px);
+  right: clamp(12px, 1.8vw, 24px);
+  height: 3px;
+  background-color: var(--forest-900);
+  border-radius: 2px 2px 0 0;
+}
+
+.snav-item:first-child.active::after {
+  left: clamp(12px, 1.8vw, 24px);
+  right: clamp(12px, 1.8vw, 24px);
+}
+
+/* Any in-page jump to a section must clear the two sticky bars, otherwise the
+   section heading hides underneath the header + section nav. */
+#hero-section,
+#verification-section,
+#craft-guilds-section,
+#artisan-showcase-section,
+#marketplace-section,
+#b2b-wholesale-section,
+#site-footer {
+  scroll-margin-top: calc(var(--header-h) + 64px);
+}
+
+@media (max-width: 760px) {
+  .section-nav-bar {
+    position: relative;
+    top: 0;
+  }
+  .section-nav-inner {
+    justify-content: flex-start;
+  }
+}
+
+/* Search Bar */
+.header-search-wrap {
+  position: relative;
+  flex: 1 1 200px;
+  min-width: 140px;
+  max-width: clamp(220px, 26vw, 380px);
+}
+
+.header-search-box {
+  display: flex;
+  align-items: center;
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-mid);
+  border-radius: 999px;
+  padding: 6px 12px;
+  gap: 8px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.header-search-box:focus-within {
+  border-color: var(--forest-800);
+  box-shadow: 0 0 0 3px rgba(22, 56, 43, 0.1);
+}
+
+.search-icon-svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-400);
+  flex-shrink: 0;
+}
+
+.header-search-input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 0.82rem;
+  color: var(--text-900);
+}
+
+.header-search-input::placeholder {
+  color: var(--text-400);
+}
+
+.search-clear-btn {
+  font-size: 0.78rem;
+  color: var(--text-400);
+  padding: 2px 5px;
+  display: none;
+}
+
+.search-clear-btn.visible {
+  display: inline-block;
+}
+
+.search-suggestions-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  z-index: 150;
+  max-height: 340px;
+  overflow-y: auto;
+  display: none;
+}
+
+.search-suggestions-dropdown.open {
+  display: block;
+}
+
+.suggestion-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--bg-ivory);
+  transition: background-color 0.15s;
+}
+
+.suggestion-item:hover {
+  background-color: var(--forest-50);
+}
+
+.suggestion-thumb {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.suggestion-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggestion-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-sub {
+  font-size: 0.7rem;
+  color: var(--text-500);
+}
+
+.suggestion-price {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--forest-900);
+}
+
+/* Header Right Controls */
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.icon-badge-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--forest-900);
+  transition: transform 0.15s, background-color 0.15s;
+}
+
+.icon-badge-btn:hover {
+  background-color: var(--forest-50);
+  transform: translateY(-1px);
+}
+
+.badge-counter {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--forest-800);
+  color: #FFFFFF;
+  font-size: 0.66rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* White on gold-600 is 3.07:1. Forest ink on the same gold is 4.97:1 and
+   still reads as the gold badge. */
+.badge-counter.gold {
+  background-color: var(--gold-600);
+  color: var(--forest-950);
+}
+
+/* The single LOGIN control. It replaces three: the named user button, the
+   "Artisan Login" link and "ARTISAN STUDIO". Which role you are is asked once,
+   in the modal, not pre-decided by three differently-labelled buttons. */
+.btn-login {
+  background-color: var(--forest-900);
+  color: #FFFFFF;
+  border: 1px solid var(--forest-900);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 9px 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+  min-height: 36px;
+}
+
+.btn-login:hover {
+  background-color: var(--btn-orange);
+  border-color: var(--btn-orange);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(180, 71, 31, 0.22);
+}
+
+.btn-login:focus-visible {
+  outline: 2px solid var(--btn-orange);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   LoginChoiceModal — the role picker behind the LOGIN button
+   --------------------------------------------------------------------------
+   Scoped under #login-choice-modal on purpose. `portal.css` also defines a
+   generic `.modal-card` (2rem padding, gold border) and that sheet is imported
+   by the portal pages, so on a client-side nav it loads into the same document
+   and used to push this dialog's header inside its own card. Everything here
+   is namespaced `lc-` so nothing can collide again.
+   ========================================================================== */
+
+/* The ID scoping is deliberate. `portal.css` defines its own generic
+   `.modal-card` (padding: 2rem, a gold border), and because the portal pages
+   import that sheet on a client-side nav, it lands in the same document and
+   used to inset this dialog's header by 34px inside its own card. An ID beats
+   a class, so these win wherever the sheet came from. */
+#login-choice-modal .modal-card--split {
+  padding: 0;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px -12px rgba(17, 42, 32, 0.28);
+  /* the dialog grew, so cap it against the viewport and let the body scroll
+     rather than losing the call to action off the bottom of a laptop screen */
+  max-height: min(92dvh, 900px);
+  overflow-y: auto;
+}
+
+/* The chat launcher is fixed to the bottom-right corner and sat on top of the
+   second card's call to action on a phone. A flex overlay centres its child in
+   the content box, so padding would only have moved the card down and made it
+   taller — the card itself has to stop short of the launcher instead. */
+@media (max-width: 620px) {
+  /* On a phone the dialog is taller than the screen. Scrolling the overlay
+     rather than the card means the card keeps its natural height and nothing
+     is clipped; the bottom padding is what keeps the last row clear of the
+     chat launcher, which is fixed to the corner. */
+  #login-choice-modal {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 12px 14px 104px;
+  }
+  #login-choice-modal .modal-card--split {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* Light header instead of the dark band. The band made the serif title read as
+   a caption on a banner, and the title colour measured 2.09:1 against it. */
+#login-choice-modal .modal-card--split .modal-header {
+  background-color: #FFFFFF;
+  color: var(--heading-color);
+  border-bottom: 1px solid var(--border-light);
+  padding: 22px 30px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+#login-choice-modal .modal-card--split .drawer-title {
+  font-family: var(--font-serif);
+  font-size: 1.42rem;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  color: var(--forest-900);
+}
+
+#login-choice-modal .modal-card--split .drawer-close-btn {
+  color: var(--text-700);
+  background: rgba(17, 42, 32, 0.05);
+  width: 40px;
+  height: 40px;
+  font-size: 1.4rem;
+  border-radius: 50%;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+#login-choice-modal .modal-card--split .drawer-close-btn:hover {
+  background: rgba(17, 42, 32, 0.1);
+  color: var(--heading-color);
+}
+
+#login-choice-modal .modal-card--split .drawer-close-btn:focus-visible {
+  outline: 2px solid var(--btn-orange);
+  outline-offset: 2px;
+}
+
+#login-choice-modal .modal-card--split .modal-body {
+  padding: 34px 30px 30px;
+}
+
+.lc-body {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.lc-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lc-eyebrow {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--btn-orange);
+}
+
+.lc-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--heading-color);
+}
+
+.lc-lede {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--text-700);
+}
+
+.lc-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.lc-option {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+  padding: 26px 24px 22px;
+  background-color: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.22s ease,
+    transform 0.18s ease;
+}
+
+.lc-option:hover {
+  border-color: var(--forest-900);
+  box-shadow: 0 8px 24px -8px rgba(17, 42, 32, 0.22);
+  transform: translateY(-2px);
+}
+
+.lc-option:focus-visible {
+  outline: 2px solid var(--btn-orange);
+  outline-offset: 2px;
+}
+
+.lc-option-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.lc-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  background-color: rgba(17, 42, 32, 0.06);
+  color: var(--forest-900);
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.lc-option[data-role="artisan"] .lc-icon {
+  background-color: rgba(180, 71, 31, 0.09);
+  color: var(--btn-orange);
+}
+
+.lc-option:hover .lc-icon {
+  background-color: var(--forest-900);
+  color: #FFFFFF;
+}
+
+.lc-option[data-role="artisan"]:hover .lc-icon {
+  background-color: var(--btn-orange);
+  color: #FFFFFF;
+}
+
+.lc-option-heads {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lc-option-title {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  /* forest, not the accent — the orange belongs to the call to action alone */
+  color: var(--forest-900);
+}
+
+.lc-option-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--text-500);
+  margin-top: 1px;
+}
+
+.lc-option-body {
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--text-700);
+}
+
+.lc-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.lc-point {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--forest-900);
+  background-color: rgba(17, 42, 32, 0.055);
+  border-radius: 999px;
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+
+.lc-option[data-role="artisan"] .lc-point {
+  color: #8A3A15;
+  background-color: rgba(180, 71, 31, 0.08);
+}
+
+.lc-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 15px;
+  border-top: 1px solid var(--border-light);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--btn-orange);
+}
+
+.lc-cta svg {
+  transition: transform 0.18s ease;
+}
+
+.lc-option:hover .lc-cta svg {
+  transform: translateX(3px);
+}
+
+.lc-assurance {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  background-color: var(--bg-ivory);
+  border: 1px solid rgba(17, 42, 32, 0.07);
+  border-radius: 10px;
+}
+
+.lc-assurance-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 1px;
+  background-color: var(--forest-900);
+  color: #FFFFFF;
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+
+.lc-assurance p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--text-700);
+}
+
+.lc-session {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-700);
+  text-align: center;
+}
+
+.lc-signout {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--btn-orange);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+@media (max-width: 620px) {
+  .lc-options {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .lc-option {
+    padding: 20px 18px 18px;
+    gap: 11px;
+  }
+  #login-choice-modal .modal-card--split .modal-body {
+    padding: 24px 20px 22px;
+  }
+  #login-choice-modal .modal-card--split .modal-header {
+    padding: 17px 20px;
+  }
+  #login-choice-modal .modal-card--split .drawer-title {
+    font-size: 1.2rem;
+  }
+  .lc-heading {
+    font-size: 1.55rem;
+  }
+  .lc-lede {
+    font-size: 0.92rem;
+  }
+  .lc-option-title {
+    font-size: 1.3rem;
+  }
+  .lc-body {
+    gap: 20px;
+  }
+}
+
+.profile-dropdown-wrap {
+  position: relative;
+}
+
+.profile-avatar-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: var(--forest-900);
+  color: var(--gold-400);
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--gold-500);
+}
+
+.profile-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 230px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 8px 0;
+  display: none;
+  z-index: 160;
+}
+
+.profile-menu.open {
+  display: block;
+}
+
+.profile-menu-header {
+  padding: 8px 14px 10px;
+  border-bottom: 1px solid var(--bg-ivory);
+}
+
+.profile-menu-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--forest-900);
+}
+
+.profile-menu-role {
+  font-size: 0.7rem;
+  color: var(--text-500);
+}
+
+.profile-menu-item {
+  width: 100%;
+  padding: 9px 14px;
+  text-align: left;
+  font-size: 0.82rem;
+  color: var(--text-700);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background-color 0.15s;
+}
+
+.profile-menu-item:hover {
+  background-color: var(--forest-50);
+  color: var(--forest-900);
+}
+

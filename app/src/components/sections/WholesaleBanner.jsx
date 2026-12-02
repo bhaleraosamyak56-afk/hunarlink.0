@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IconBadgeCheck, IconChat, IconFile, IconLog, IconMapPin, IconTruck } from '../../components/LineIcons.jsx';
+import '../../styles/wholesale-banner.css';
 
 /* The B2B strip at the foot of the storefront. Both buttons go to the same
    trade portal, as they did in the static build. */
@@ -42,9 +43,8 @@ export default function WholesaleBanner() {
             </button>
             <button
               type="button"
-              className="btn-outline-dark"
+              className="btn-outline-dark b2b-concierge-btn"
               id="trade-concierge-btn"
-              style={{ textAlign: 'center', justifyContent: 'center' }}
               onClick={() => navigate('/wholesale')}
             >
               <IconChat size={15} /> Speak to Trade Concierge

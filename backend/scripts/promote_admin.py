@@ -32,6 +32,8 @@ from app.models.core_models import (
 )
 
 ADMIN_PERMISSIONS = [
+    ("users.read", "identity", False),
+    ("sellers.review", "sellers", False),
     ("payments.read", "payments", False),
     ("payments.refund", "payments", True),
     ("guardrails.read", "guardrails", False),
@@ -52,6 +54,8 @@ def promote_admin(email: str) -> None:
         if user is None:
             print(f"ERROR: No user found with email '{cleaned}'. Sign in once via Clerk first.")
             sys.exit(1)
+
+        user.account_role = "ADMIN"
 
         # 1. Ensure ADMIN platform role assignment
         plat_role = db.scalar(select(PlatformRole).where(PlatformRole.code == "ADMIN"))

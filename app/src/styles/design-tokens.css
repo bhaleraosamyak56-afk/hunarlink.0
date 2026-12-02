@@ -1,0 +1,286 @@
+/* HunarLink design tokens — shared by storefront and admin surfaces. */
+:root {
+  /* Brand palette: forest green is primary; gold is the single accent. */
+  --color-primary-950: #0B1E16;
+  --color-primary-900: #112A20;
+  --color-primary-800: #16382B;
+  --color-primary-700: #1F4E3B;
+  --color-primary-600: #29664E;
+  --color-primary-100: #E6F0EC;
+  --color-primary-50: #F2F7F4;
+  --color-accent-700: #8A6A18;
+  --color-accent-600: #B68D2C;
+  --color-accent-500: #D4AF37;
+  --color-accent-400: #E5C453;
+  --color-accent-100: #FBF4DF;
+  --color-ivory: #F7F5EE;
+  --color-ivory-alt: #EFECE1;
+  --color-surface: #FFFFFF;
+  --color-text-900: #13201A;
+  --color-text-700: #3A4A42;
+  --color-text-500: #63736A;
+  /* #66756E cleared AA on white but not on the ivory page (4.44:1) or on
+     ivory-alt (4.10:1), where it is used as real text. Same hue, quieter. */
+  --color-text-400: #5F6E66;
+  --color-border: #E3DFD2;
+  /* #CFC9B8 only reached 1.52:1 against the ivory page, so form borders
+     were effectively invisible. This clears the 3:1 UI-component floor on
+     ivory (3.05:1), white (3.33:1) and ivory-alt (2.82:1 -> used fill-side). */
+  --color-border-strong: #948C7C;
+  --color-danger: #C93B2B;
+  --color-success: #1B7A4E;
+  /* Exact legacy text tones retained during the page-by-page migration. */
+  --color-pdp-meta: #4b5563;
+  --color-pdp-body: #374151;
+  --color-pdp-forest: #14382a;
+  --color-pdp-copy: #2E3D34;
+  --color-pdp-muted: #5D7065;
+  --color-pdp-secondary: #64756A;
+  --color-pdp-passport-border: rgba(20, 56, 42, 0.22);
+  --color-checkout-note: #203128;
+  --color-checkout-note-border: rgba(20, 56, 42, 0.16);
+
+  /* Exact legacy colors extracted from OrdersPage and PassportPage. */
+  --color-order-status-border: #bfe3ce;
+  --color-order-return-card: #faf7f2;
+  --color-order-return-form-bg: #fff7ed;
+  --color-order-return-form-border: #fed7aa;
+  --color-passport-green-deep: #065f46;
+  --color-passport-forest: #14382a;
+  --color-passport-verified-forest: #14532d;
+  --color-passport-success: #15803d;
+  --color-passport-success-deep: #166534;
+  --color-passport-proof-blue: #1e3a8a;
+  --color-passport-body-strong: #1f2937;
+  --color-passport-body: #374151;
+  --color-passport-secondary: #4b5563;
+  --color-passport-muted: #6b7280;
+  --color-passport-danger: #991b1b;
+  --color-passport-success-border: #a7f3d0;
+  --color-passport-saffron: #b45309;
+  --color-passport-danger-strong: #b91c1c;
+  --color-passport-border: #d1d5db;
+  --color-passport-success-bg: #ecfdf5;
+  --color-passport-metric-bg: #f5f2eb;
+  --color-passport-neutral-bg: #f9fafb;
+  --color-passport-danger-border: #fecaca;
+  --color-passport-danger-bg: #fef2f2;
+  --color-passport-ivory-white: #fffdf8;
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-c75b39: #c75b39;
+  --color-legacy-rgb-90801a1d12: rgba(199, 91, 57, 0.12);
+  --color-legacy-a34121: #a34121;
+  --color-legacy-faf6f0: #faf6f0;
+  --color-legacy-rgb-348c93722b: rgba(0,0,0,0.08);
+  --color-legacy-f7f3ec: #f7f3ec;
+  --color-legacy-rgb-cead0cbd5e: rgba(0,0,0,0.12);
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-faf7f1: #faf7f1;
+  --color-legacy-1f2b22: #1f2b22;
+  --color-legacy-eef7f1: #eef7f1;
+  --color-legacy-b6dec5: #b6dec5;
+  --color-legacy-124229: #124229;
+  --color-legacy-edf5ef: #edf5ef;
+  --color-legacy-rgb-ac6b24f1fc: rgba(11, 58, 38, 0.2);
+  --color-legacy-0b3a26: #0B3A26;
+  --color-legacy-rgb-71aed093aa: rgba(20,56,42,0.2);
+  --color-legacy-fff: #fff;
+  --color-legacy-10281e: #10281e;
+  --color-legacy-394b41: #394b41;
+  --color-legacy-rgb-6b84f58500: rgba(20,56,42,0.14);
+  --color-legacy-rgb-5204569826: rgba(16,40,30,0.04);
+  --color-legacy-2b3c33: #2b3c33;
+  --color-legacy-rgb-b855b3f8ed: rgba(184,133,40,0.35);
+  --color-legacy-35453d: #35453d;
+  --color-legacy-1b1a17: #1b1a17;
+  --color-legacy-fffdf9: #fffdf9;
+  --color-legacy-12211b: #12211B;
+  --color-legacy-4b5b53: #4B5B53;
+  --color-legacy-86efac: #86EFAC;
+  --color-legacy-9a3412: #9A3412;
+  --color-legacy-4a5a52: #4A5A52;
+  --color-legacy-efece2: #EFECE2;
+  --color-legacy-7a2d0e: #7A2D0E;
+  --color-legacy-rgb-e9ceed07ea: rgba(20, 56, 42, 0.1);
+  --color-legacy-dcfce7: #dcfce7;
+  --color-legacy-rgb-6288b8e04c: rgba(20, 56, 42, 0.08);
+  --color-legacy-64748b: #64748b;
+  --color-legacy-fee2e2: #fee2e2;
+  --color-legacy-rgb-95854c4d1c: rgba(184, 133, 40, 0.45);
+  --color-legacy-rgb-a85bf71da7: rgba(0, 0, 0, 0.28);
+  --color-legacy-f3d285: #f3d285;
+  --color-legacy-rgb-572ab42368: rgba(255,255,255,0.35);
+  /* darkened from #d97724: white on it was 3.17:1, now 4.70:1 */
+  --color-legacy-d97724: #B35C12;
+  --color-legacy-rgb-8c3bc20510: rgba(255,255,255,0.75);
+  --color-legacy-f8faf8: #f8faf8;
+  --color-legacy-cbd5e1: #cbd5e1;
+  --color-legacy-fff8eb: #FFF8EB;
+  --color-legacy-e8c988: #E8C988;
+  --color-legacy-734d0d: #734D0D;
+  --color-legacy-rgb-095bed86ec: rgba(13, 43, 29, 0.14);
+  --color-legacy-f8faf7: #f8faf7;
+  --color-legacy-rgb-c4f8fe1690: rgba(20,56,42,0.18);
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-faf8f3: #faf8f3;
+  --color-legacy-064e3b: #064e3b;
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-fca5a5: #fca5a5;
+  --color-legacy-rgb-e8db479080: rgba(255,255,255,0.12);
+  --color-legacy-rgb-338f97acb0: rgba(255,255,255,0.3);
+  --color-legacy-fffbeb: #fffbeb;
+  --color-legacy-fde68a: #fde68a;
+  --color-legacy-92400e: #92400e;
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-f0fdf4: #f0fdf4;
+  --color-legacy-bbf7d0: #bbf7d0;
+  --color-legacy-rgb-c7238605a6: rgba(0,0,0,0.1);
+  --color-legacy-rgb-f863dbfa32: rgba(0,0,0,0.06);
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-rgb-3c7ca85092: rgba(199, 91, 57, 0.45);
+  --color-legacy-rgb-e99af49631: rgba(20, 62, 48, 0.08);
+  --color-legacy-143e30: #143e30;
+  --color-legacy-1b6d3f: #1b6d3f;
+  --color-legacy-rgb-17ab3dd1ab: rgba(0,0,0,0.45);
+  --color-legacy-rgb-b826169a48: rgba(27,109,63,0.12);
+  --color-legacy-rgb-d955c59842: rgba(163,65,33,0.12);
+  --color-legacy-8a5300: #8a5300;
+  --color-legacy-b33818: #b33818;
+  --color-legacy-rgb-d5bfa52368: rgba(138, 83, 0, 0.08);
+  --color-legacy-rgb-301ce67f43: rgba(138, 83, 0, 0.25);
+  --color-legacy-7a4900: #7a4900;
+  --color-legacy-rgb-7f33b9ebaa: rgba(199, 91, 57, 0.05);
+  --color-legacy-rgb-43ceb80303: rgba(11, 58, 38, 0.1);
+  --color-legacy-rgb-5071bc3d6c: rgba(18, 16, 14, 0.72);
+  --color-legacy-9f2a0f: #9f2a0f;
+  --color-legacy-fdf0ed: #fdf0ed;
+  --color-legacy-rgb-8f07833121: rgba(179, 56, 24, 0.35);
+  --color-legacy-f7f4ee: #f7f4ee;
+  --color-legacy-rgb-714df3b4a8: rgba(159, 42, 15, 0.22);
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-rgb-051d3b1a67: rgba(15, 23, 20, 0.58);
+  --color-legacy-eff6ff: #eff6ff;
+  --color-legacy-8f6b43: #8f6b43;
+
+  /* Existing semantic aliases keep untouched sections compatible. */
+  --bg-ivory: var(--color-ivory);
+  --bg-ivory-alt: var(--color-ivory-alt);
+  --bg-card: var(--color-surface);
+  --forest-950: var(--color-primary-950);
+  --forest-900: var(--color-primary-900);
+  --forest-800: var(--color-primary-800);
+  --forest-700: var(--color-primary-700);
+  --forest-600: var(--color-primary-600);
+  --forest-100: var(--color-primary-100);
+  --forest-50: var(--color-primary-50);
+  /* The only gold allowed to carry small text: 4.63:1 on ivory. gold-600 is
+     2.82:1 there, so it stays a fill / rule / icon colour. */
+  --gold-700: var(--color-accent-700);
+  --gold-600: var(--color-accent-600);
+  --gold-500: var(--color-accent-500);
+  --gold-400: var(--color-accent-400);
+  --gold-100: var(--color-accent-100);
+  --text-900: var(--color-text-900);
+  --text-700: var(--color-text-700);
+  --text-500: var(--color-text-500);
+  --text-400: var(--color-text-400);
+  --border-light: var(--color-border);
+  --border-mid: var(--color-border-strong);
+  --danger-600: var(--color-danger);
+  --success-600: var(--color-success);
+
+  /* Typography: the same two families are used across storefront and admin. */
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  --font-display: var(--font-serif);
+  --font-heading: var(--font-display);
+  --font-size-body-sm: 0.86rem;
+  --font-size-caption: 0.74rem;
+  --font-size-badge: 0.75rem;
+  --font-size-heading-sm: 1.5rem;
+  --font-size-heading-md: 2rem;
+  --font-size-pdp-meta: 0.8rem;
+  --font-size-pdp-caption: 0.68rem;
+  --font-size-pdp-copy: 0.83rem;
+  --font-size-pdp-small: 0.82rem;
+  --font-size-pdp-loading: 0.96rem;
+  --font-size-pdp-review-loading: 0.85rem;
+  --font-size-checkout-xs: 0.73rem;
+  --font-size-checkout-sm: 0.74rem;
+  --font-size-checkout-small: 0.76rem;
+  --font-size-checkout-cod: 0.82rem;
+  --font-size-checkout-note: 0.8rem;
+  --font-size-checkout-body: 0.84rem;
+  --font-size-checkout-title: 1.35rem;
+  --font-size-checkout-address-title: 1.2rem;
+  --font-size-checkout-form-title: 1.15rem;
+  --font-size-checkout-total: 1.05rem;
+
+  /* Additional exact steps preserve existing public-page geometry. */
+  --space-2-5: 10px;
+  --space-3-5: 14px;
+  --space-4-5: 18px;
+  --space-7: 28px;
+  --space-20: 80px;
+  --space-table-cell: 0.55rem;
+
+  /* Spacing scale: 4px base, with larger section/layout steps. */
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-9: 2.25rem;
+  --space-10: 2.5rem;
+  --space-10-5: 2.625rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Shape, elevation, and motion. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-card: 0.75rem;
+  --radius-checkout-address: 8px;
+  --radius-xl: 1.25rem;
+  --radius-pill: 999px;
+  --shadow-sm: 0 2px 8px rgba(17, 42, 32, 0.05);
+  --shadow-md: 0 8px 24px rgba(17, 42, 32, 0.08);
+  --shadow-lg: 0 18px 42px rgba(17, 42, 32, 0.14);
+  --duration-fast: 140ms;
+  --duration-standard: 220ms;
+  --duration-slow: 320ms;
+  --duration-carousel: 12s;
+  --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /* Legacy color hooks now resolve to the brand palette, not clay/orange. */
+  --heading-color: var(--color-primary-900);
+  --heading-accent: var(--color-accent-700);
+  --heading-on-dark: var(--color-accent-400);
+  --btn-ink: var(--color-primary-900);
+  --btn-ink-hover: var(--color-primary-800);
+  --btn-ink-deep: var(--color-primary-950);
+  --btn-ink-soft: var(--color-primary-50);
+  --btn-ink-border: var(--color-accent-600);
+  --btn-ink-glow: rgba(17, 42, 32, 0.2);
+  --btn-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.04));
+  --btn-lift: 0 2px 5px rgba(17, 42, 32, 0.12), 0 7px 16px -6px rgba(17, 42, 32, 0.18);
+  --btn-lift-hover: 0 4px 9px rgba(17, 42, 32, 0.14), 0 14px 26px -8px rgba(17, 42, 32, 0.22);
+  --btn-press: inset 0 2px 5px rgba(0, 0, 0, 0.18);
+  --btn-ease: var(--ease-standard);
+  --btn-orange: var(--btn-ink);
+  --btn-orange-hover: var(--btn-ink-hover);
+  --btn-orange-dark: var(--btn-ink-deep);
+  --btn-orange-soft: var(--btn-ink-soft);
+  --btn-orange-border: var(--btn-ink-border);
+}

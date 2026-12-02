@@ -21,6 +21,10 @@ export default function ChatWidget() {
     const s = document.createElement('script');
     s.id = SCRIPT_ID;
     s.src = asset('hunarsathi-chatbot/widget.js');
+    const configuredApi = String(import.meta.env.VITE_HUNARSATHI_API_URL || '').trim();
+    if (configuredApi) {
+      s.setAttribute('data-api-base', configuredApi.replace(/\/+$/, ''));
+    }
     s.defer = true;
     document.body.appendChild(s);
   }, []);

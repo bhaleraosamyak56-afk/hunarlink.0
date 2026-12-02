@@ -7,6 +7,7 @@ with live MySQL 8.4 execution or Razorpay Live Mode readiness.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -17,7 +18,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -57,8 +58,13 @@ from app.models.core_models import (
     WholesaleRFQ,
 )
 from app.models.guardrail_models import GuardrailRule
+from app.modules.guardrails.router import _document_upload_limiter
 from app.modules.payments.router import get_razorpay_gateway, payment_rate_limiter
-from app.modules.storefront.router import artisan_lookup_rate_limiter, product_lookup_rate_limiter
+from app.modules.storefront.router import (
+    artisan_lookup_rate_limiter,
+    product_lookup_rate_limiter,
+    review_write_rate_limiter,
+)
 
 
 @dataclass
@@ -133,9 +139,10 @@ class FakeRazorpayGateway:
 
 @pytest.fixture()
 def test_settings(tmp_path: Path) -> Settings:
+    mysql_url = os.getenv("TEST_MYSQL_DATABASE_URL", "").strip()
     return Settings(
         app_env="testing",
-        database_url="sqlite+pysqlite:///:memory:",
+        database_url=mysql_url or "sqlite+pysqlite:///:memory:",
         private_storage_dir=str(tmp_path / "private_uploads"),
         max_upload_size_bytes=512_000,
         malware_scanner_mode="pending_only",
@@ -145,18 +152,7 @@ def test_settings(tmp_path: Path) -> Settings:
     )
 
 
-@pytest.fixture()
-def db_session() -> Session:
-    engine = create_engine(
-        "sqlite+pysqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-        future=True,
-    )
-    Base.metadata.create_all(bind=engine)
-    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
-    session = SessionLocal()
-
+def _seed_reference_rows(session: Session) -> None:
     for code, name in [
         ("CUSTOMER", "Retail Customer"),
         ("DIRECT_SELLER", "Direct Artisan Seller"),
@@ -164,20 +160,73 @@ def db_session() -> Session:
         ("DEALER", "Wholesale Dealer"),
         ("ADMIN", "Platform Admin"),
     ]:
-        session.add(PlatformRole(id=new_uuid(), code=code, name=name))
+        if session.scalar(select(PlatformRole.id).where(PlatformRole.code == code)) is None:
+            session.add(PlatformRole(id=new_uuid(), code=code, name=name))
 
-    session.add(
-        GuardrailRule(
-            id=new_uuid(),
-            rule_code="PROD_SELLER_CANNOT_SELF_VERIFY_GI",
-            layer="PRODUCT",
-            name="Block seller self-assignment of GI_VERIFIED",
-            default_outcome="BLOCK",
-            is_active=True,
-            rule_version="1.0.0",
+    if (
+        session.scalar(
+            select(GuardrailRule.id).where(
+                GuardrailRule.rule_code == "PROD_SELLER_CANNOT_SELF_VERIFY_GI"
+            )
         )
-    )
+        is None
+    ):
+        session.add(
+            GuardrailRule(
+                id=new_uuid(),
+                rule_code="PROD_SELLER_CANNOT_SELF_VERIFY_GI",
+                layer="PRODUCT",
+                name="Block seller self-assignment of GI_VERIFIED",
+                default_outcome="BLOCK",
+                is_active=True,
+                rule_version="1.0.0",
+            )
+        )
     session.commit()
+
+
+@pytest.fixture()
+def db_session() -> Session:
+    mysql_url = os.getenv("TEST_MYSQL_DATABASE_URL", "").strip()
+    if mysql_url:
+        engine = create_engine(mysql_url, pool_pre_ping=True, future=True)
+        connection = engine.connect()
+        outer_tx = connection.begin()
+        session = Session(
+            bind=connection,
+            join_transaction_mode="create_savepoint",
+            autoflush=False,
+            autocommit=False,
+            expire_on_commit=False,
+        )
+        _seed_reference_rows(session)
+        try:
+            yield session
+        finally:
+            session.close()
+            if outer_tx.is_active:
+                outer_tx.rollback()
+            connection.close()
+            engine.dispose()
+        return
+
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+        future=True,
+    )
+
+    @event.listens_for(engine, "connect")
+    def _enable_sqlite_fks(dbapi_connection, _connection_record):
+        cur = dbapi_connection.cursor()
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.close()
+
+    Base.metadata.create_all(bind=engine)
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    session = SessionLocal()
+    _seed_reference_rows(session)
 
     try:
         yield session
@@ -200,6 +249,8 @@ def app_and_client(
     payment_rate_limiter._hits.clear()
     artisan_lookup_rate_limiter._hits.clear()
     product_lookup_rate_limiter._hits.clear()
+    review_write_rate_limiter._hits.clear()
+    _document_upload_limiter._hits.clear()
     app = create_app(settings_override=test_settings)
 
     def _override_db():
@@ -229,6 +280,8 @@ def create_user_with_roles(
     account_status: str = "ACTIVE",
     permissions: set[str] | None = None,
 ) -> tuple[User, AuthenticatedPrincipal]:
+    from app.modules.auth.role_views import derive_account_role
+
     parts = full_name.split(" ", 1)
     user = User(
         id=new_uuid(),
@@ -237,6 +290,7 @@ def create_user_with_roles(
         first_name=parts[0],
         last_name=parts[1] if len(parts) > 1 else None,
         display_name=full_name,
+        account_role=derive_account_role(roles, account_status=account_status),
         account_status=account_status,
     )
     db.add(user)
@@ -302,6 +356,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         is_active=True,
     )
     db.add(variant)
+    db.flush()
 
     seller_user, seller_principal = create_user_with_roles(
         db, email="seller@example.com", full_name="Bashir Ahmad", roles=["DIRECT_SELLER"]
@@ -316,6 +371,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         profile_status="ACTIVE",
     )
     db.add(seller_profile)
+    db.flush()
 
     supplier_user, supplier_principal = create_user_with_roles(
         db, email="supplier@example.com", full_name="Farooq Crafts", roles=["SUPPLIER"]
@@ -328,6 +384,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         profile_status="ACTIVE",
     )
     db.add(supplier_profile)
+    db.flush()
 
     dealer_user, dealer_principal = create_user_with_roles(
         db, email="dealer@example.com", full_name="Chinar Wholesale", roles=["DEALER"]
@@ -373,6 +430,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         version=1,
     )
     db.add(stock)
+    db.flush()
 
     active_listing = SellerProductListing(
         id=new_uuid(),
@@ -388,6 +446,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         listing_status="ACTIVE",
     )
     db.add(active_listing)
+    db.flush()
 
     ws_listing = DealerWholesaleListing(
         id=new_uuid(),
@@ -404,6 +463,7 @@ def seed_marketplace_entities(db: Session) -> dict[str, Any]:
         listing_status="ACTIVE",
     )
     db.add(ws_listing)
+    db.flush()
 
     gi_ref = GIReferenceRecord(
         id=new_uuid(),
@@ -555,7 +615,7 @@ def create_wholesale_order(
     dealer_profile_id: str,
     ws_listing_id: str | None,
     product_variant_id: str,
-    order_source: str = "DIRECT_WHOLESALE_LISTING",
+    order_source: str = "DIRECT_BULK",
     unit_price: Decimal = Decimal("11000.00"),
     quantity: Decimal = Decimal("5.000"),
     quote_valid_until_offset_hours: int = 48,
@@ -576,7 +636,7 @@ def create_wholesale_order(
             wholesale_buyer_profile_id=ws_buyer.id,
             buyer_user_id=buyer_user_id,
             title="Festive Kani Pashmina Bulk Order",
-            rfq_status="ACCEPTED",
+            rfq_status="QUOTE_ACCEPTED",
         )
         db.add(rfq)
         db.flush()

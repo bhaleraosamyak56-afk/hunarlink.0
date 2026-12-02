@@ -1,0 +1,36 @@
+# HunarLink — Valley Craft Guild
+#
+# %BASE_URL% is replaced with the deployment base at build time (see the
+# base-url-in-public-files plugin in vite.config.js), so this file is correct
+# both on GitHub Pages (/hunarlink/) and on a root domain.
+#
+# The public storefront, category, product and artisan pages are indexable.
+# Account, console and transactional routes are noindex in the page head and
+# are disallowed here too, so they are never crawled in the first place.
+User-agent: *
+Allow: %BASE_URL%$
+Allow: %BASE_URL%artisans
+Allow: %BASE_URL%category
+Allow: %BASE_URL%product
+Allow: %BASE_URL%privacy
+Allow: %BASE_URL%terms
+Allow: %BASE_URL%returns-policy
+Allow: %BASE_URL%shipping-policy
+Allow: %BASE_URL%wholesale
+Allow: %BASE_URL%auth
+Disallow: %BASE_URL%profile
+Disallow: %BASE_URL%orders
+Disallow: %BASE_URL%checkout
+Disallow: %BASE_URL%seller
+Disallow: %BASE_URL%admin
+Disallow: %BASE_URL%login
+Disallow: %BASE_URL%register
+Disallow: %BASE_URL%sso-callback
+
+# The built bundle is hashed, so it never needs crawling; the chatbot worker
+# and the API are not documents.
+Disallow: %BASE_URL%assets/
+Disallow: %BASE_URL%hunarsathi-chatbot/
+Disallow: %BASE_URL%api/
+
+Sitemap: %BASE_URL%sitemap.xml

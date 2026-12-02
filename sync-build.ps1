@@ -62,14 +62,14 @@ if (Test-Path 'dist/img/artisans') {
 }
 
 # category.html -----------------------------------------------------------
-# GitHub Pages serves files, not client routes, so /hunarlink/category/<slug>
+# GitHub Pages serves files, not client routes, so /hunarlink.0/category/<slug>
 # needs its own entry point carrying the slug in a base href. Regenerating it
 # here keeps it in lockstep with the bundle hash instead of drifting a build
 # behind, which is how the category pages broke once before.
 Write-Host 'Regenerating category.html...' -ForegroundColor Cyan
 $emDash = [char]0x2014
 $oldTitle = "<title>HunarLink $emDash GI-Certified Kashmiri Handicrafts Marketplace</title>"
-$newTitle = "<title>HunarLink $emDash Craft Categories</title>`r`n    <base href=`"/hunarlink/category/`">"
+$newTitle = "<title>HunarLink $emDash Craft Categories</title>`r`n    <base href=`"/hunarlink.0/category/`">"
 
 $src = Get-Content 'dist/index.html' -Raw
 if ($src.Contains($oldTitle)) {

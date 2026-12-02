@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useClerkBridge } from '../../data/clerkConfig.js';
-import { formatINR } from '../../utils/legacy.js';
+import { asset, formatINR } from '../../utils/legacy.js';
 import {
   createMyAddress,
   createRetailOrder,
-  probeBackendHealth
+  probeBackendHealth,
+  resolveApiBase
 } from '../../services/apiClient.js';
 import {
   executeServerRetailCheckout,
@@ -13,6 +14,7 @@ import {
 } from '../../services/razorpayCheckout.js';
 import Modal from '../Modal.jsx';
 import { IconShield } from '../../components/LineIcons.jsx';
+import '../../styles/checkout-modal.css';
 
 /* ==========================================================================
    CheckoutModal — four-step acquisition wizard
@@ -192,7 +194,7 @@ function UpiQrSvg({ seed }) {
   );
 }
 
-export default function CheckoutModal() {
+export default function CheckoutModal({ asPage = false, onPageClose }) {
   const {
     ui,
     closeModal,
@@ -233,8 +235,7 @@ export default function CheckoutModal() {
   const [vpaState, setVpaState] = useState({ status: 'idle', verifiedId: '', holder: '' });
   const [qrSeconds, setQrSeconds] = useState(300);
 
-  // Card & NetBanking preview form state
-  const [cardDraft, setCardDraft] = useState({ number: '', expiry: '', cvv: '', name: '' });
+  // NetBanking preview form state (Card PAN/CVV never collected in DOM — PCI-DSS SAQ-A)
   const [selectedBank, setSelectedBank] = useState('jkbank');
   const [otherBank, setOtherBank] = useState('');
 
@@ -243,7 +244,7 @@ export default function CheckoutModal() {
   const [processingBanner, setProcessingBanner] = useState(null);
   const [backendStatus, setBackendStatus] = useState({ online: false, ready: null });
 
-  const isOpen = Boolean(ui.modal && ui.modal.type === 'checkout');
+  const isOpen = asPage || Boolean(ui.modal && ui.modal.type === 'checkout');
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -350,25 +351,25 @@ export default function CheckoutModal() {
     }, 420);
   };
 
-  const formatCardNumber = (val) =>
-    val.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 ');
-
-  const formatExpiry = (val) => {
-    const digits = val.replace(/\D/g, '').slice(0, 4);
-    return digits.length > 2 ? `${digits.slice(0, 2)} / ${digits.slice(2)}` : digits;
-  };
-
   const pay = async (paymentMethod, bannerText = null) => {
     setMethod(paymentMethod);
     const isCod = /cod|delivery/i.test(paymentMethod);
     const now = new Date();
-    let orderId = `HL-ORD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const randBuf = new Uint32Array(2);
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(randBuf);
+    } else {
+      randBuf[0] = Date.now() & 0xffff;
+      randBuf[1] = (Date.now() >>> 4) & 0xffffffff;
+    }
+    let orderId = `HL-ORD-2026-${1000 + (randBuf[0] % 9000)}`;
     let authoritativeTotal = totals.netPayable;
-    const demoUtr = `6${Math.floor(10000000000 + Math.random() * 89999999999)}`;
+    const demoUtr = `6${1000000000 + (randBuf[1] % 8999999999)}`;
 
     let verifiedPaymentStatus = isCod
       ? 'COD (Pay on Delivery — Separate from Online Checkout)'
-      : `Sandbox Demo Confirmed (Ref: ${demoUtr})`;
+      : `Sandbox Preview (Ref: ${demoUtr})`;
+    let onlinePaymentPending = false;
 
     const authToken = ui.modal?.authToken || (clerkSignedIn && getToken ? await getToken() : null);
     const serverListingItems = cartItems
@@ -407,6 +408,7 @@ export default function CheckoutModal() {
               pincode: selected?.pincode || '180001'
             },
             paymentMethod: 'RAZORPAY_STANDARD',
+            couponCode: coupon || null,
             authToken,
             buyer: {
               name: buyer.name || selected?.name,
@@ -420,7 +422,7 @@ export default function CheckoutModal() {
         } else if (allItemsHaveServerListing) {
           ranLiveServerCheckout = true;
           if (!isCod) {
-            setProcessingBanner(bannerText || `Recording ${paymentMethod} order in database…`);
+            setProcessingBanner(bannerText || `Recording ${paymentMethod} order (awaiting payment verification)…`);
           }
           const createdOrder = await createRetailOrder(
             {
@@ -434,7 +436,8 @@ export default function CheckoutModal() {
                 pincode: selected?.pincode || '180001'
               },
               payment_method: isCod ? 'COD' : 'RAZORPAY_STANDARD',
-              payment_label: paymentMethod
+              payment_label: paymentMethod,
+              coupon_code: coupon || null
             },
             authToken
           );
@@ -442,6 +445,9 @@ export default function CheckoutModal() {
           orderId = createdOrder.order_number || orderId;
           authoritativeTotal = Number(createdOrder.total_amount) || totals.netPayable;
           verifiedPaymentStatus = `${createdOrder.payment_status} (${createdOrder.fulfilment_status})`;
+          if (!isCod && createdOrder.payment_status !== 'CAPTURED' && createdOrder.payment_status !== 'PAID') {
+            onlinePaymentPending = true;
+          }
         }
       } catch (err) {
         setMethod(null);
@@ -449,6 +455,13 @@ export default function CheckoutModal() {
         toast(err?.message || 'Server checkout could not be completed.', 'error');
         return;
       }
+    }
+
+    if (!ranLiveServerCheckout && import.meta.env.PROD && resolveApiBase() !== null) {
+      setMethod(null);
+      setProcessingBanner(null);
+      toast('Live server verification is required to complete checkout in production.', 'error');
+      return;
     }
 
     if (ranLiveServerCheckout && authToken) {
@@ -513,8 +526,12 @@ export default function CheckoutModal() {
     toast(
       isCod
         ? `COD Order ${orderId} confirmed.`
-        : `Order ${orderId} confirmed via ${paymentMethod}!`,
-      'success'
+        : onlinePaymentPending
+          ? `Order ${orderId} saved — awaiting online payment capture.`
+          : ranLiveServerCheckout
+            ? `Order ${orderId} confirmed via ${paymentMethod}!`
+            : `Preview order ${orderId} recorded in sandbox mode.`,
+      onlinePaymentPending ? 'default' : 'success'
     );
   };
 
@@ -534,9 +551,10 @@ export default function CheckoutModal() {
 
   const handleCardSubmit = (e) => {
     e.preventDefault();
-    const digits = cardDraft.number.replace(/\D/g, '');
-    const last4 = digits.length >= 4 ? digits.slice(-4) : '4242';
-    pay(`Card ending •••• ${last4} (Razorpay)`, `Authenticating 3D-Secure OTP for card •••• ${last4}…`);
+    pay(
+      'Credit / Debit Card (Razorpay Hosted Checkout)',
+      `Opening PCI-DSS Level 1 Razorpay Checkout for ${formatINR(totals.netPayable)}…`
+    );
   };
 
   const handleNetBankingSubmit = () => {
@@ -547,15 +565,9 @@ export default function CheckoutModal() {
 
   const activeUpiAppObj = UPI_APPS.find((a) => a.id === selectedUpiApp) || UPI_APPS[0];
 
-  return (
-    <Modal
-      id="checkout-modal"
-      width="920px"
-      title={<><IconShield size={14} /> Insured Acquisition Checkout</>}
-      onClose={closeModal}
-    >
+  const checkoutContent = (
       <div className="modal-body" id="checkout-modal-body">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 20 }}>
+        <div className="checkout-steps-grid">
           {STEPS.map((label, idx) => {
             const n = idx + 1;
             const active = n === step;
@@ -565,11 +577,8 @@ export default function CheckoutModal() {
                 type="button"
                 key={label}
                 onClick={() => setStep(n)}
+                className="checkout-step-button"
                 style={{
-                  padding: 8,
-                  borderRadius: 6,
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
                   background: active ? 'var(--forest-900)' : done ? 'var(--forest-100)' : 'var(--bg-ivory)',
                   color: active ? '#FFF' : 'var(--forest-900)'
                 }}
@@ -581,11 +590,11 @@ export default function CheckoutModal() {
         </div>
 
         {step === 1 && (
-          <div style={{ background: 'var(--bg-ivory)', padding: 18, borderRadius: 10 }}>
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem', marginBottom: 10 }}>
+          <div className="u-card u-card--checkout-step">
+            <h3 className="checkout-step-title">
               Step 1: User Identity &amp; GI Ownership Registration
             </h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-500)', marginBottom: 14 }}>
+            <p className="u-muted checkout-step-description">
               Your name is cryptographically bound to the Digital GI Ownership Passport upon
               dispatch.
             </p>
@@ -609,7 +618,7 @@ export default function CheckoutModal() {
                 />
               </div>
             </div>
-            <div style={{ marginTop: 16, textAlign: 'right' }}>
+            <div className="checkout-step-actions">
               <button type="button" className="btn-primary-forest" onClick={() => setStep(2)}>
                 Continue to Delivery Address &rarr;
               </button>
@@ -618,23 +627,17 @@ export default function CheckoutModal() {
         )}
 
         {step === 2 && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+          <div className="checkout-address-layout">
             <div>
-              <h4 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', marginBottom: 10 }}>
+              <h4 className="checkout-address-heading">
                 Select Saved Address
               </h4>
               {addresses.map((a) => (
                 <label
                   key={a.id}
+                  className="checkout-address-option"
                   style={{
-                    display: 'block',
-                    padding: 12,
-                    border: `2px solid ${
-                      addressId === a.id ? 'var(--forest-900)' : 'var(--border-light)'
-                    }`,
-                    borderRadius: 8,
-                    marginBottom: 10,
-                    cursor: 'pointer'
+                    borderColor: addressId === a.id ? 'var(--forest-900)' : 'var(--border-light)'
                   }}
                 >
                   <input
@@ -643,26 +646,25 @@ export default function CheckoutModal() {
                     checked={addressId === a.id}
                     onChange={() => setAddressId(a.id)}
                   />
-                  <strong style={{ fontSize: '0.84rem', marginLeft: 6 }}>
+                  <strong className="checkout-address-name">
                     {a.name} ({a.type || 'Home'})
                   </strong>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-500)', marginTop: 4 }}>
+                  <div className="u-muted checkout-address-details">
                     {a.locality}, {a.city} - {a.pincode} &bull; Ph: {a.phone}
                   </div>
                 </label>
               ))}
               <button
                 type="button"
-                className="btn-primary-forest"
-                style={{ marginTop: 8 }}
+                className="btn-primary-forest checkout-address-continue"
                 onClick={() => setStep(3)}
               >
                 Deliver to Selected Address &rarr;
               </button>
             </div>
 
-            <form onSubmit={saveAddress} style={{ background: 'var(--bg-ivory)', padding: 14, borderRadius: 8 }}>
-              <h4 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.15rem', marginBottom: 8 }}>
+            <form onSubmit={saveAddress} className="u-card u-card--checkout-address">
+              <h4 className="checkout-address-form-title">
                 Or Add New Address
               </h4>
               <div className="form-grid">
@@ -722,7 +724,7 @@ export default function CheckoutModal() {
                   />
                 </div>
               </div>
-              <button type="submit" className="btn-acquire" style={{ marginTop: 10 }}>
+              <button type="submit" className="btn-acquire checkout-save-address">
                 Save &amp; Use This Address
               </button>
             </form>
@@ -730,42 +732,24 @@ export default function CheckoutModal() {
         )}
 
         {step === 3 && (
-          <div style={{ background: 'var(--bg-ivory)', padding: 18, borderRadius: 10 }}>
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem', marginBottom: 10 }}>
+          <div className="u-card u-card--checkout-step">
+            <h3 className="checkout-step-title">
               Step 3: Order Summary &amp; GI Ownership Certificate Preview
             </h3>
             {cartItems.map(({ product: p, qty }) => (
-              <div
-                key={p.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  padding: '8px 0',
-                  borderBottom: '1px solid var(--border-light)',
-                  fontSize: '0.84rem'
-                }}
-              >
+              <div key={p.id} className="checkout-summary-line">
                 <span>
                   <strong>{p.title}</strong> &times; {qty}{' '}
-                  <code style={{ color: 'var(--forest-700)' }}>[{p.giId}]</code>
+                  <code className="checkout-summary-code">[{p.giId}]</code>
                 </span>
                 <strong>{formatINR(p.price * qty)}</strong>
               </div>
             ))}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '1.05rem',
-                fontWeight: 700,
-                paddingTop: 10,
-                color: 'var(--forest-950)'
-              }}
-            >
+            <div className="checkout-summary-total">
               <span>Payable Order Total (INR &mdash; Zero Convenience Fee on UPI)</span>
               <span>{formatINR(totals.netPayable)}</span>
             </div>
-            <div style={{ marginTop: 16, display: 'flex', justifyContent: 'space-between' }}>
+            <div className="checkout-summary-actions">
               <button type="button" className="btn-outline-ivory" onClick={() => setStep(2)}>
                 &larr; Back
               </button>
@@ -798,7 +782,7 @@ export default function CheckoutModal() {
                 <span className="hl-pay-spinner" aria-hidden="true" />
                 <div>
                   <strong>{processingBanner}</strong>
-                  <div style={{ fontSize: '0.73rem', opacity: 0.85 }}>
+                  <div className="checkout-processing-note">
                     Do not refresh or close this window while confirming your transaction…
                   </div>
                 </div>
@@ -971,71 +955,27 @@ export default function CheckoutModal() {
               </div>
             )}
 
-            {/* ================= PANEL 2: CARDS ================= */}
+            {/* ================= PANEL 2: CARDS (PCI-DSS SAQ-A Hosted Checkout) ================= */}
             {payRail === 'card' && (
               <form className="hl-card-panel" onSubmit={handleCardSubmit}>
                 <div className="hl-pay-block-label">
-                  <span>Credit or Debit Card</span>
+                  <span>Credit or Debit Card (Hosted Razorpay Checkout)</span>
                   <span className="hl-card-networks">VISA &bull; MasterCard &bull; RuPay</span>
                 </div>
-                <div className="hl-card-grid">
-                  <div className="form-field full">
-                    <label htmlFor="hl-card-num">Card Number</label>
-                    <input
-                      id="hl-card-num"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="4532 1900 8421 4242"
-                      value={cardDraft.number}
-                      onChange={(e) =>
-                        setCardDraft((c) => ({ ...c, number: formatCardNumber(e.target.value) }))
-                      }
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="hl-card-exp">Valid Thru (MM / YY)</label>
-                    <input
-                      id="hl-card-exp"
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="09 / 29"
-                      value={cardDraft.expiry}
-                      onChange={(e) =>
-                        setCardDraft((c) => ({ ...c, expiry: formatExpiry(e.target.value) }))
-                      }
-                    />
-                  </div>
-                  <div className="form-field">
-                    <label htmlFor="hl-card-cvv">CVV</label>
-                    <input
-                      id="hl-card-cvv"
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      placeholder="•••"
-                      value={cardDraft.cvv}
-                      onChange={(e) =>
-                        setCardDraft((c) => ({ ...c, cvv: e.target.value.replace(/\D/g, '').slice(0, 4) }))
-                      }
-                    />
-                  </div>
-                  <div className="form-field full">
-                    <label htmlFor="hl-card-name">Cardholder Name</label>
-                    <input
-                      id="hl-card-name"
-                      type="text"
-                      placeholder={buyer.name || 'Name as on card'}
-                      value={cardDraft.name}
-                      onChange={(e) => setCardDraft((c) => ({ ...c, name: e.target.value }))}
-                    />
-                  </div>
+                <div className="checkout-card-security-note">
+                  <strong>PCI-DSS Security Guarantee:</strong> HunarLink never collects, views, or stores
+                  card numbers or CVV codes in our browser forms. When you click below, card details are
+                  entered exclusively inside <strong>Razorpay&apos;s encrypted Checkout window</strong> (or
+                  confirmed cleanly in Sandbox Demo mode when previewing without live keys).
                 </div>
                 <button
                   type="submit"
                   className="btn-primary-forest hl-pay-cta"
                   disabled={!!method}
                 >
-                  {method ? 'Processing Card…' : `Pay ${formatINR(totals.netPayable)} Securely`}
+                  {method
+                    ? 'Launching Hosted Card Checkout…'
+                    : `Continue to Razorpay Card Checkout (${formatINR(totals.netPayable)})`}
                 </button>
               </form>
             )}
@@ -1066,7 +1006,7 @@ export default function CheckoutModal() {
                     );
                   })}
                 </div>
-                <div className="form-field" style={{ marginTop: 12 }}>
+                <div className="form-field checkout-bank-field">
                   <label htmlFor="hl-other-bank">Or choose another Indian bank</label>
                   <select
                     id="hl-other-bank"
@@ -1081,8 +1021,7 @@ export default function CheckoutModal() {
                 </div>
                 <button
                   type="button"
-                  className="btn-primary-forest hl-pay-cta"
-                  style={{ marginTop: 14 }}
+                  className="btn-primary-forest hl-pay-cta checkout-bank-submit"
                   disabled={!!method}
                   onClick={handleNetBankingSubmit}
                 >
@@ -1102,7 +1041,7 @@ export default function CheckoutModal() {
                   <span>Cash / UPI on Delivery</span>
                   <span className="hl-card-networks">Zero Advance Required</span>
                 </div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-500)', lineHeight: 1.55, margin: '8px 0 14px' }}>
+                <p className="u-muted checkout-cod-description">
                   Pay <strong>{formatINR(totals.netPayable)}</strong> by cash or scan the courier&apos;s UPI QR
                   at your doorstep when your GI-sealed craft parcel arrives. Separate from online Razorpay checkout.
                 </p>
@@ -1135,6 +1074,39 @@ export default function CheckoutModal() {
           </div>
         )}
       </div>
+  );
+
+  if (asPage) {
+    return (
+      <main
+        id="main-content"
+        className="hl-checkout-page"
+        style={{ '--checkout-bg-image': `url("${asset('img/artisan-loom-light-1774.webp')}")` }}
+      >
+        <section className="hl-checkout-page-card" aria-labelledby="checkout-page-title">
+          <header className="hl-checkout-page-header">
+            <div>
+              <p className="hl-checkout-page-kicker">Secure, insured acquisition</p>
+              <h1 id="checkout-page-title"><IconShield size={18} /> Insured Acquisition Checkout</h1>
+            </div>
+            <button type="button" className="hl-checkout-return" onClick={onPageClose}>
+              Return to store
+            </button>
+          </header>
+          {checkoutContent}
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <Modal
+      id="checkout-modal"
+      width="920px"
+      title={<><IconShield size={14} /> Insured Acquisition Checkout</>}
+      onClose={closeModal}
+    >
+      {checkoutContent}
     </Modal>
   );
 }

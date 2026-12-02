@@ -6,6 +6,7 @@ import {
   createOrGetSellerPassport,
   passportQrSvgUrl
 } from '../../services/craftproofApi.js';
+import './ListingPassportModal.inline.css';
 
 export default function ListingPassportModal({ listing, clerk, onClose, toast }) {
   const [passport, setPassport] = useState(null);
@@ -65,27 +66,14 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
     <div
       role="dialog"
       aria-modal="true"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1200,
-        background: 'rgba(15, 23, 20, 0.58)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16
-      }}
-      onClick={onClose}
-    >
+      onClick={onClose} className="components-seller-listingpassportmodal-static-001">
       <div
-        className="cp-card"
-        style={{ width: '100%', maxWidth: 740, maxHeight: '88vh', overflowY: 'auto' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+        className="cp-card components-seller-listingpassportmodal-static-002"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="components-seller-listingpassportmodal-static-003" >
           <div>
             <div className="cp-kicker">CraftProof &middot; Manage Passport &amp; Evidence</div>
-            <h3 style={{ margin: 0, fontFamily: 'var(--font-serif, Georgia, serif)' }}>{listing?.title}</h3>
+            <h3 className="components-seller-listingpassportmodal-static-004" >{listing?.title}</h3>
           </div>
           <button type="button" className="cp-btn cp-btn-outline cp-btn-sm" onClick={onClose}>
             Close
@@ -93,22 +81,28 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
         </div>
 
         {loading && <p>Loading Craft Passport…</p>}
-        {error && <div style={{ color: '#b91c1c', fontSize: '0.84rem', marginBottom: 10 }}>{error}</div>}
+        {error && <div className="components-seller-listingpassportmodal-static-005" >{error}</div>}
 
         {passport && (
           <>
-            <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', padding: 14, borderRadius: 12, background: '#f5f2eb', marginBottom: 14 }}>
-              <div className="cp-qr-box" style={{ padding: 6 }}>
-                <img src={passportQrSvgUrl(passport.passport_code)} alt="Passport QR" style={{ width: 96, height: 96 }} />
+            <div className="u-row u-row--gap-4 u-row--wrap components-seller-listingpassportmodal-static-006" >
+              <div className="cp-qr-box components-seller-listingpassportmodal-static-007" >
+                <img
+                  src={passportQrSvgUrl(passport.passport_code)}
+                  alt="Passport QR"
+                  className="components-seller-listingpassportmodal-static-008"
+                  width="96"
+                  height="96"
+                loading="lazy" decoding="async" />
               </div>
-              <div style={{ flex: 1, minWidth: 220 }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-                  <strong style={{ fontFamily: 'monospace' }}>{passport.passport_code}</strong>
+              <div className="components-seller-listingpassportmodal-static-009" >
+                <div className="u-row u-row--gap-2 u-row--wrap components-seller-listingpassportmodal-static-010" >
+                  <strong className="components-seller-listingpassportmodal-static-011" >{passport.passport_code}</strong>
                   <span className={`cp-badge cp-badge--${passport.overall_trust_level}`}>
                     {passport.overall_trust_level.replace(/_/g, ' ')}
                   </span>
                 </div>
-                <p style={{ margin: '0 0 8px', fontSize: '0.8rem', color: '#4b5563' }}>
+                <p className="components-seller-listingpassportmodal-static-012" >
                   Attach workshop photos, GI certificates, or lab reports to move any claim from{' '}
                   <strong>SELLER DECLARED</strong> to <strong>EVIDENCE SUBMITTED</strong> for Human Admin verification.
                 </p>
@@ -118,12 +112,11 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+            <div className="components-seller-listingpassportmodal-static-013" >
               <select
                 value={evidenceType}
-                onChange={(e) => setEvidenceType(e.target.value)}
-                style={{ padding: '7px 10px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: '0.82rem' }}
-              >
+                aria-label="Evidence type"
+                onChange={(e) => setEvidenceType(e.target.value)} className="components-seller-listingpassportmodal-static-014">
                 <option value="WORKSHOP_PHOTO">Workshop / Loom Photo</option>
                 <option value="GI_CERTIFICATE">GI Certificate</option>
                 <option value="LAB_REPORT">Fiber / Lab Purity Report</option>
@@ -133,39 +126,38 @@ export default function ListingPassportModal({ listing, clerk, onClose, toast })
               <input
                 type="text"
                 value={caption}
+                aria-label="Evidence caption"
                 onChange={(e) => setCaption(e.target.value)}
-                placeholder="Optional caption for reviewer..."
-                style={{ flex: 1, minWidth: 200, padding: '7px 10px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: '0.82rem' }}
+                placeholder="Optional caption for reviewer..." className="components-seller-listingpassportmodal-static-015"
               />
             </div>
 
             {(passport.all_claims || []).map((cl) => (
               <div key={cl.claim_id} className="cp-claim-item">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                <div className="u-row u-row--gap-2 u-row--between u-row--wrap" >
                   <div>
-                    <strong style={{ fontSize: '0.88rem' }}>{cl.claim_title}:</strong>{' '}
-                    <span style={{ fontSize: '0.85rem' }}>{cl.claim_value}</span>
+                    <strong className="components-seller-listingpassportmodal-static-016" >{cl.claim_title}:</strong>{' '}
+                    <span className="components-seller-listingpassportmodal-static-017" >{cl.claim_value}</span>
                   </div>
                   <span className={`cp-badge cp-badge--${cl.verification_status}`}>
                     {cl.verification_status.replace(/_/g, ' ')}
                   </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                  <span style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                <div className="u-row u-row--gap-2 u-row--between u-row--wrap components-seller-listingpassportmodal-static-018" >
+                  <span className="components-seller-listingpassportmodal-static-019" >
                     Attached evidence files: <strong>{cl.evidence?.length || 0}</strong>
                   </span>
-                  <label className="cp-btn cp-btn-outline cp-btn-sm" style={{ margin: 0 }}>
+                  <label className="cp-btn cp-btn-outline cp-btn-sm components-seller-listingpassportmodal-static-020" >
                     {uploadingClaimId === cl.claim_id ? 'Uploading & Hashing…' : 'Upload Proof (PDF/JPG/PNG)'}
                     <input
                       type="file"
                       accept=".pdf,.jpg,.jpeg,.png,.webp"
-                      style={{ display: 'none' }}
                       disabled={Boolean(uploadingClaimId)}
                       onChange={(e) => {
                         const f = e.target.files?.[0];
                         if (f) handleAttachFile(cl.claim_id, f);
                         e.target.value = '';
-                      }}
+                      }} className="components-seller-listingpassportmodal-static-021"
                     />
                   </label>
                 </div>

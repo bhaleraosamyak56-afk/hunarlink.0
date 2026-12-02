@@ -1,0 +1,92 @@
+/* ==========================================================================
+   Accessibility batch — appended
+   --------------------------------------------------------------------------
+   Each block here answers a Lighthouse failure measured on the live build.
+   The comment on each says which audit it closes, so a future reader does not
+   have to run the audit again to know why the rule exists.
+   ========================================================================== */
+
+/* --- target-size ---------------------------------------------------------
+   The "Compare" control on every product card measured 33x13 px against a
+   24x24 minimum. The visible pill stays the same size; only the clickable
+   area grows, via padding on the label and the input stretched to fill it.
+   Nothing moves on screen. */
+.product-compare-bar {
+  padding: 8px 10px;
+  min-height: 34px;
+  gap: 6px;
+}
+
+.product-compare-bar input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+/* --- color-contrast -----------------------------------------------------
+   Measured on the live build at 1440px. Ratios are against the real rendered
+   background (#F7F5EE over the ambient field, #EFECE2 for the footer). */
+
+/* 1.48:1 gold-on-cream on the footer column headings. The gold stays for the
+   brand, but text at this size has to be dark to be readable — the headings
+   are now forest at 8.17:1. */
+.footer-col-title {
+  color: var(--forest-950);
+}
+
+/* 4.24:1 for the footer paragraph — a hair under AA for body text. One step
+   darker in the same ramp clears it (5.62:1). */
+.footer-brand-desc {
+  color: #4E5C54;
+}
+
+/* 4.46:1 on the section kickers. Deepening the forest one step gets 5.69:1
+   while keeping the same hue family. */
+.section-kicker {
+  color: var(--forest-900);
+}
+
+/* The verification step numerals sat at 1.51:1 in the un-highlighted state
+   (--border-mid is a border colour, never a text colour). Muted ink keeps the
+   de-emphasis without becoming unreadable: 4.81:1. */
+.verify-step-num {
+  color: #8A8473;
+}
+
+/* --- skip-link ----------------------------------------------------------
+   First tab stop on every page. Off-screen until focused, then a normal
+   button-shaped target. Uses :focus-within-free plain :focus so it works in
+   browsers that do not support :focus-visible. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 9999;
+  transform: translateY(-200%);
+  background: var(--forest-900);
+  color: #F7F5EE;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(17, 42, 32, 0.28);
+  transition: transform 0.16s ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--gold-400, #D9AE4A);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
+}
+

@@ -1,0 +1,142 @@
+/* Exact static styles extracted from pages/AuthPage.jsx; compare before altering. */
+
+.pages-authpage-static-001.pages-authpage-static-001 {
+  margin-bottom: 0.9rem;
+}
+
+.pages-authpage-static-002.pages-authpage-static-002 {
+  margin-bottom: 0.85rem;
+}
+
+.pages-authpage-static-003.pages-authpage-static-003 {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+
+.pages-authpage-static-004.pages-authpage-static-004 {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+.pages-authpage-static-005.pages-authpage-static-005 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pages-authpage-static-006.pages-authpage-static-006 {
+  margin-bottom: 0;
+}
+
+.pages-authpage-static-007.pages-authpage-static-007 {
+  border: none;
+  background: transparent;
+  color: var(--color-legacy-c75b39);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.pages-authpage-static-008.pages-authpage-static-008 {
+  width: 100%;
+  justify-content: center;
+}
+
+.pages-authpage-static-009.pages-authpage-static-009 {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--color-legacy-rgb-90801a1d12);
+  color: var(--color-legacy-a34121);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+}
+
+.pages-authpage-static-010.pages-authpage-static-010 {
+  background: var(--color-legacy-faf6f0);
+  border: 1px solid var(--color-legacy-rgb-348c93722b);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+  line-height: 1.65;
+}
+
+.pages-authpage-static-011.pages-authpage-static-011 {
+  font-size: 0.78rem;
+}
+
+.pages-authpage-static-012.pages-authpage-static-012 {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.pages-authpage-static-013.pages-authpage-static-013 {
+  flex: 1;
+  justify-content: center;
+}
+
+.pages-authpage-static-014.pages-authpage-static-014 {
+  margin-bottom: 1rem;
+}
+
+.pages-authpage-static-015.pages-authpage-static-015 {
+  display: block;
+  font-size: 0.76rem;
+  opacity: 0.75;
+  margin-top: 0.28rem;
+}
+
+.pages-authpage-static-016.pages-authpage-static-016 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: var(--color-legacy-f7f3ec);
+  border: 1px solid var(--color-legacy-rgb-348c93722b);
+  margin-bottom: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.pages-authpage-static-017.pages-authpage-static-017 {
+  width: 54px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1px solid var(--color-legacy-rgb-cead0cbd5e);
+}
+
+.pages-authpage-static-018.pages-authpage-static-018 {
+  min-width: 0;
+  flex: 1;
+}
+
+.pages-authpage-static-019.pages-authpage-static-019 {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pages-authpage-static-020.pages-authpage-static-020 {
+  font-size: 0.74rem;
+  opacity: 0.7;
+}
+
+.pages-authpage-static-021.pages-authpage-static-021 {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  margin: 0.75rem 0 1rem;
+}

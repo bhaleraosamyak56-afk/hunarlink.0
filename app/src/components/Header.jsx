@@ -57,7 +57,8 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
   } = useStore();
 
   const isSignedIn = Boolean(
-    user &&
+    (!clerk.enabled || (clerk.isLoaded && clerk.isSignedIn)) &&
+      user &&
       user.isLoggedIn !== false &&
       (user.email || user.fullName || user.name || user.clerkUserId)
   );
@@ -89,8 +90,10 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
   const [query, setQuery] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const searchRef = useRef(null);
   const wrapRef = useRef(null);
+  const menuBtnRef = useRef(null);
 
   /* "/" focuses search, Escape clears it — carried over from the static build */
   useEffect(() => {
@@ -101,6 +104,12 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
         e.preventDefault();
         searchRef.current?.focus();
       }
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        /* Escape closes the menu and hands focus back to the toggle, so the
+           keyboard does not end up on a hidden element. */
+        setMobileMenuOpen(false);
+        menuBtnRef.current?.focus();
+      }
       if (e.key === 'Escape' && document.activeElement === searchRef.current) {
         setQuery('');
         setSuggestOpen(false);
@@ -109,7 +118,11 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const profileMenuRef = useRef(null);
   const profileBtnRef = useRef(null);
@@ -149,6 +162,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
   };
 
   const goSection = (section) => {
+    setMobileMenuOpen(false);
     if (location.pathname !== '/') {
       navigate('/');
       setTimeout(() => scrollToSection(section), 120);
@@ -187,9 +201,10 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
               src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
               alt=""
               className="brand-mark"
+              width="35"
               height="40"
               fetchPriority="high"
-            />
+            loading="eager" decoding="async" />
             <span className="brand-text-wrap">
               <span className="brand-title">HunarLink</span>
               <span className="brand-subtitle">
@@ -261,7 +276,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
                         navigate(`/product?id=${encodeURIComponent(p.id)}`);
                       }}
                     >
-                      <img src={asset(p.image)} alt="" className="suggestion-thumb" />
+                      <img src={asset(p.image)} alt="" className="suggestion-thumb" width="36" height="36" loading="lazy" decoding="async" />
                       <span>
                         <span className="suggestion-title">{p.title}</span>
                         <span className="suggestion-meta">
@@ -276,6 +291,25 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
           </div>
 
           <div className="header-controls">
+            {showSectionNav && (
+              <button
+                type="button"
+                className="header-menu-toggle"
+                ref={menuBtnRef}
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="section-nav-bar"
+                onClick={() => setMobileMenuOpen((open) => !open)}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                  {mobileMenuOpen ? (
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  ) : (
+                    <path d="M4 7h16M4 12h16M4 17h16" />
+                  )}
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               className="icon-badge-btn"
@@ -408,8 +442,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
                   )}
                   <button
                     type="button"
-                    className="profile-menu-item"
-                    style={{ borderTop: '1px solid rgba(18, 33, 27, 0.08)', color: '#9c2d1f' }}
+                    className="profile-menu-item profile-menu-item--signout"
                     onClick={handleSignOut}
                   >
                     <span>Sign out</span>
@@ -423,7 +456,11 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
       </header>
 
       {showSectionNav && (
-        <nav className="section-nav-bar" id="section-nav-bar" aria-label="Section Navigation">
+        <nav
+          className={`section-nav-bar${mobileMenuOpen ? ' is-mobile-open' : ''}`}
+          id="section-nav-bar"
+          aria-label="Section Navigation"
+        >
           <div className="container section-nav-track">
             <div className="section-nav-inner">
             {NAV.map((item) => (
@@ -433,6 +470,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
                 id={`snav-${item.id}`}
                 data-target={item.section}
                 className={`snav-item${activeSection === item.id ? ' active' : ''}`}
+                aria-current={activeSection === item.id ? 'true' : undefined}
                 onClick={() => goSection(item.section)}
               >
                 {item.label}

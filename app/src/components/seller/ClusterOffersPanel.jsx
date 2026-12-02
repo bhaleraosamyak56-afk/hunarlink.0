@@ -3,6 +3,7 @@ import {
   fetchSellerClusterOffers,
   respondSellerClusterOffer
 } from '../../services/craftproofApi.js';
+import './ClusterOffersPanel.inline.css';
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -55,11 +56,11 @@ export default function ClusterOffersPanel({ clerk, toast }) {
   }
 
   return (
-    <div className="section-card" style={{ marginBottom: 18 }}>
+    <div className="section-card u-mb-18" >
       <div className="section-card-head">
         <div>
           <h3 className="section-card-title">Demand Bridge &mdash; Incoming Bulk &amp; Cluster Allocations</h3>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-500)', margin: '2px 0 0' }}>
+          <p className="u-muted components-seller-clusterofferspanel-static-001" >
             Direct corporate &amp; boutique orders matched deterministically to your workshop capacity (0% broker cut).
           </p>
         </div>
@@ -69,20 +70,20 @@ export default function ClusterOffersPanel({ clerk, toast }) {
       </div>
 
       {loading ? (
-        <p style={{ fontSize: '0.84rem', opacity: 0.7 }}>Checking live Demand Bridge offers…</p>
+        <p className="components-seller-clusterofferspanel-static-002" >Checking live Demand Bridge offers…</p>
       ) : offers.length === 0 ? (
-        <p style={{ fontSize: '0.84rem', opacity: 0.75 }}>
+        <p className="components-seller-clusterofferspanel-static-003" >
           No Demand Bridge bulk or multi-artisan cluster allocations assigned yet.
         </p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="components-seller-clusterofferspanel-static-004" >
           {offers.map((o) => (
             <div key={o.match_id} className="cp-claim-item cp-claim-item--verified">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div className="u-row u-row--gap-2 u-row--between u-row--wrap" >
                 <div>
-                  <strong>{o.buyer_name}</strong> &middot; Brief <span style={{ fontFamily: 'monospace' }}>{o.request_code}</span>
+                  <strong>{o.buyer_name}</strong> &middot; Brief <span className="components-seller-clusterofferspanel-static-005" >{o.request_code}</span>
                   {o.is_cluster_member && (
-                    <span className="cp-badge cp-badge--HUMAN_VERIFIED" style={{ marginLeft: 8 }}>
+                    <span className="cp-badge cp-badge--HUMAN_VERIFIED components-seller-clusterofferspanel-static-006" >
                       Multi-Artisan Cluster Share: {o.allocated_quantity} / {o.total_order_quantity} units
                     </span>
                   )}
@@ -92,15 +93,15 @@ export default function ClusterOffersPanel({ clerk, toast }) {
                 </span>
               </div>
 
-              <p style={{ margin: '6px 0', fontSize: '0.83rem', color: '#374151' }}>{o.raw_request_text}</p>
+              <p className="components-seller-clusterofferspanel-static-007" >{o.raw_request_text}</p>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <span style={{ fontSize: '0.78rem', color: '#4b5563' }}>
+              <div className="u-row u-row--gap-2 u-row--between u-row--wrap" >
+                <span className="components-seller-clusterofferspanel-static-008" >
                   Est. Rate: <strong>{o.estimated_unit_price_inr ? inr(o.estimated_unit_price_inr) : 'Quote'}</strong>/unit &middot;
                   Target Lead: <strong>{o.estimated_lead_days} days</strong> &middot; Match Score: <strong>{o.match_score}/100</strong>
                 </span>
                 {o.match_status === 'CONTACTED' && (
-                  <div style={{ display: 'flex', gap: 6 }}>
+                  <div className="components-seller-clusterofferspanel-static-009" >
                     <button
                       type="button"
                       className="cp-btn cp-btn-primary cp-btn-sm"

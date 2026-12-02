@@ -213,14 +213,15 @@ def test_06_inactive_listing_blocked_during_retail_order_creation(app_and_client
     assert resp.status_code == 409
 
 
-def test_07_readyz_reports_truthful_database_connectivity(app_and_client):
+def test_07_readyz_reports_truthful_database_connectivity(app_and_client, db_session):
     _app, client = app_and_client
     resp = client.get("/readyz")
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ready"
     assert body["database"] == "connected"
-    assert body["database_dialect"] == "sqlite"
+    expected_dialect = "mysql" if db_session.get_bind().dialect.name == "mysql" else "sqlite"
+    assert body["database_dialect"] == expected_dialect
 
 
 def test_08_uuid_product_and_artisan_lookup_endpoints(app_and_client, db_session):
@@ -492,4 +493,296 @@ def test_12_retail_order_razorpay_checkout_to_admin_refund_end_to_end(app_and_cl
     assert any(r["payment_id"] == payment_id for r in admin_refunds.json())
 
     app.dependency_overrides.pop(get_razorpay_gateway, None)
+
+
+def test_13_product_reviews_persistence_verified_purchase_and_guardrails(app_and_client, db_session):
+    from sqlalchemy import select
+
+    from app.models.core_models import ProductReview, SellerVerificationApplication
+    from tests.conftest import create_user_with_roles
+
+    app, client = app_and_client
+    entities = seed_marketplace_entities(db_session)
+    listing = entities["active_listing"]
+    seller = entities["seller_profile"]
+
+    # Seed an archived collector quote in artisan verification metadata
+    ver_app = SellerVerificationApplication(
+        seller_profile_id=seller.id,
+        application_number="HL-VER-REV-TEST-01",
+        verification_path="GI",
+        application_status="APPROVED",
+        submitted_metadata={
+            "reviews": [
+                {
+                    "author": "Kavita Kapoor",
+                    "city": "Mumbai",
+                    "stars": 5,
+                    "text": "Authentic Kani border work — museum-grade Kashmiri pashmina.",
+                }
+            ]
+        },
+    )
+    db_session.add(ver_app)
+    db_session.commit()
+
+    # 1. Guest can view public reviews + archived quotes, but cannot post
+    set_authenticated_principal(app, None)
+    pub_resp = client.get(f"/api/v1/catalog/products/{listing.id}/reviews")
+    assert pub_resp.status_code == 200
+    pub_data = pub_resp.json()
+    assert pub_data["product_id"] == entities["product"].id
+    assert len(pub_data["reviews"]) == 1
+    assert pub_data["reviews"][0]["author_name"] == "Kavita Kapoor"
+    assert pub_data["reviews"][0]["source"] == "heritage_archive"
+
+    guest_post = client.post(
+        f"/api/v1/catalog/products/{listing.id}/reviews",
+        json={"rating": 5, "review_body": "Attempting unauthenticated review."},
+    )
+    assert guest_post.status_code == 401
+
+    # 2. Signed-in buyer blocked if content violates ASIGS vulgarity/script guardrails
+    set_authenticated_principal(app, entities["buyer_principal"])
+    bad_xss = client.post(
+        f"/api/v1/catalog/products/{listing.id}/reviews",
+        json={"rating": 4, "review_body": "<script>alert(1)</script> nice weave"},
+    )
+    assert bad_xss.status_code == 422
+
+    bad_vulgar = client.post(
+        f"/api/v1/catalog/products/{listing.id}/reviews",
+        json={"rating": 1, "review_body": "Total bullshit madarchod fake item"},
+    )
+    assert bad_vulgar.status_code == 422
+
+    # 3. Signed-in buyer with CONFIRMED/COD order gets automatic Verified Purchase badge
+    cod_order = client.post(
+        "/api/v1/orders/retail",
+        json={
+            "items": [{"seller_listing_id": listing.id, "quantity": 1}],
+            "shipping_address": {
+                "name": "Meera Sharma",
+                "phone": "+919876500112",
+                "locality": "Jor Bagh",
+                "city": "New Delhi",
+                "state": "Delhi",
+                "pincode": "110003",
+            },
+            "payment_method": "COD",
+        },
+    )
+    assert cod_order.status_code == 201
+
+    post_verified = client.post(
+        f"/api/v1/catalog/products/{listing.id}/reviews",
+        json={
+            "rating": 5,
+            "title": "Heirloom Kani border craftsmanship",
+            "review_body": "Soft handspun pashmina with crisp GI provenance tag.",
+            "author_city": "New Delhi",
+        },
+    )
+    assert post_verified.status_code == 201
+    created_rev = post_verified.json()
+    assert created_rev["is_verified_purchase"] is True
+    assert created_rev["rating"] == 5
+    assert created_rev["author_city"] == "New Delhi"
+
+    # 4. Separate buyer without order can still publish a Collector Review (is_verified_purchase=False)
+    _other_user, other_principal = create_user_with_roles(
+        db_session,
+        email="collector.no.order@example.com",
+        full_name="Rohan Verma",
+        roles=["CUSTOMER"],
+    )
+    set_authenticated_principal(app, other_principal)
+    post_collector = client.post(
+        f"/api/v1/catalog/products/{listing.id}/reviews",
+        json={
+            "rating": 4,
+            "title": "Saw it at gallery preview",
+            "review_body": "Beautiful natural walnut dye palette and fine finish.",
+            "author_city": "Bengaluru",
+        },
+    )
+    assert post_collector.status_code == 201
+    assert post_collector.json()["is_verified_purchase"] is False
+
+    # 5. GET reviews reflects both DB reviews newest-first + breakdown + persisted rows
+    summary_after = client.get(f"/api/v1/catalog/products/{listing.id}/reviews")
+    assert summary_after.status_code == 200
+    sdata = summary_after.json()
+    assert sdata["total_reviews"] >= 3
+    assert sdata["reviews"][0]["author_name"] == "Rohan Verma"
+    assert sdata["reviews"][1]["is_verified_purchase"] is True
+    db_count = len(db_session.scalars(select(ProductReview).where(ProductReview.product_id == entities["product"].id)).all())
+    assert db_count == 2
+
+
+def test_seller_studio_patch_and_archive_enforce_asigs(app_and_client, db_session):
+    """Editing an existing studio craft must re-run ASIGS and never bypass moderation."""
+    app, client = app_and_client
+    entities = seed_marketplace_entities(db_session)
+    set_authenticated_principal(app, entities["seller_principal"])
+
+    created = client.post(
+        "/api/v1/seller/studio/listings",
+        json={
+            "title": "Handspun Sozni Scarf",
+            "guild": "pashmina",
+            "description": "Authentic Srinagar hand-embroidered stole",
+            "selling_price": "4500",
+            "compare_at_mrp": "5400",
+        },
+    )
+    assert created.status_code == 201
+    listing_id = created.json()["created_resource_id"]
+
+    # Attempting to edit a clean listing into contraband 'drugs' is blocked 422
+    bad_patch = client.patch(
+        f"/api/v1/seller/studio/listings/{listing_id}",
+        json={
+            "title": "drugs",
+            "guild": "pashmina",
+            "description": "drugs",
+            "selling_price": "4500",
+            "compare_at_mrp": "5400",
+        },
+    )
+    assert bad_patch.status_code == 422
+    assert "INPUT_PROHIBITED_OR_ILLEGAL_GOODS" in bad_patch.json()["detail"]["triggered_rule_codes"]
+
+    # Attempting to bypass approval by requesting ACTIVE is also blocked 422
+    bypass_patch = client.patch(
+        f"/api/v1/seller/studio/listings/{listing_id}",
+        json={
+            "title": "Handspun Sozni Scarf",
+            "guild": "pashmina",
+            "description": "Authentic Srinagar hand-embroidered stole",
+            "selling_price": "4500",
+            "compare_at_mrp": "5400",
+            "requested_listing_status": "ACTIVE",
+        },
+    )
+    assert bypass_patch.status_code == 422
+
+    # Clean edit updates price & keeps PENDING_APPROVAL
+    good_patch = client.patch(
+        f"/api/v1/seller/studio/listings/{listing_id}",
+        json={
+            "title": "Handspun Sozni Scarf Edition II",
+            "guild": "pashmina",
+            "description": "Updated authentic Srinagar embroidery notes",
+            "selling_price": "4900",
+            "compare_at_mrp": "5800",
+        },
+    )
+    assert good_patch.status_code == 200
+    assert good_patch.json()["business_status"] == "PENDING_APPROVAL"
+
+    # Deleting an unpurchased craft physically removes listing & orphan product from DB
+    deleted = client.delete(f"/api/v1/seller/studio/listings/{listing_id}")
+    assert deleted.status_code == 200
+    dbody = deleted.json()
+    assert dbody["deleted_from_db"] is True
+    assert dbody["product_deleted"] is True
+    assert dbody["listing_status"] == "DELETED"
+    mine_after = client.get("/api/v1/seller/studio/listings").json()
+    assert all(row["listing_id"] != listing_id for row in mine_after)
+
+
+def test_admin_delete_listing_removes_unpurchased_and_archives_ordered(app_and_client, db_session):
+    """Admin Delete from DB removes unpurchased crafts permanently and archives ordered items safely."""
+    from decimal import Decimal
+    from sqlalchemy import select
+    from app.models.core_models import (
+        Product,
+        RetailOrder,
+        RetailOrderItem,
+        SellerFulfilmentGroup,
+        SellerProductListing,
+    )
+
+    app, client = app_and_client
+    entities = seed_marketplace_entities(db_session)
+
+    # 1. Create a fresh unpurchased studio craft (e.g. rejected item) -> Admin deletes from DB
+    set_authenticated_principal(app, entities["seller_principal"])
+    created = client.post(
+        "/api/v1/seller/studio/listings",
+        json={
+            "title": "Test Junk Craft To Delete",
+            "guild": "pashmina",
+            "description": "Unwanted draft craft",
+            "selling_price": "2500",
+            "compare_at_mrp": "3000",
+        },
+    )
+    assert created.status_code == 201
+    junk_lid = created.json()["created_resource_id"]
+    junk_row = db_session.scalar(select(SellerProductListing).where(SellerProductListing.id == junk_lid))
+    assert junk_row is not None
+    junk_pid = junk_row.product_id
+
+    set_authenticated_principal(app, entities["admin_principal"])
+    del_junk = client.delete(f"/api/v1/admin/listings/{junk_lid}")
+    assert del_junk.status_code == 200
+    assert del_junk.json()["deleted_from_db"] is True
+    assert del_junk.json()["product_deleted"] is True
+    db_session.expire_all()
+    assert db_session.scalar(select(SellerProductListing).where(SellerProductListing.id == junk_lid)) is None
+    assert db_session.scalar(select(Product).where(Product.id == junk_pid)) is None
+
+    # 2. Listing referenced by an order falls back to ARCHIVED and stays hidden from Admin overview
+    ordered_lid = entities["active_listing"].id
+    order = RetailOrder(
+        order_number="HL-ORD-KEEP-01",
+        customer_user_id=entities["buyer_user"].id,
+        shipping_address_snapshot_json={"city": "Srinagar"},
+        currency_code="INR",
+        subtotal_amount=Decimal("24500.00"),
+        total_amount=Decimal("24500.00"),
+        payment_status="PAID",
+        fulfilment_status="DELIVERED",
+    )
+    db_session.add(order)
+    db_session.flush()
+    fg = SellerFulfilmentGroup(
+        fulfilment_number="FG-ORD-KEEP-01",
+        retail_order_id=order.id,
+        seller_profile_id=entities["seller_profile"].id,
+        fulfilment_status="DELIVERED",
+        subtotal_amount=Decimal("24500.00"),
+        group_total_amount=Decimal("24500.00"),
+    )
+    db_session.add(fg)
+    db_session.flush()
+    db_session.add(
+        RetailOrderItem(
+            retail_order_id=order.id,
+            seller_fulfilment_group_id=fg.id,
+            product_id=entities["product"].id,
+            product_variant_id=entities["variant"].id,
+            seller_listing_id=ordered_lid,
+            product_name_snapshot="Kani Shawl",
+            sku_snapshot=entities["active_listing"].seller_sku,
+            quantity=1,
+            unit_price_snapshot=Decimal("24500.00"),
+            line_total_amount=Decimal("24500.00"),
+            currency_code="INR",
+        )
+    )
+    db_session.commit()
+
+    arch_resp = client.delete(f"/api/v1/admin/listings/{ordered_lid}")
+    assert arch_resp.status_code == 200
+    assert arch_resp.json()["deleted_from_db"] is False
+    assert arch_resp.json()["archived"] is True
+    assert arch_resp.json()["listing_status"] == "ARCHIVED"
+    ov = client.get("/api/v1/admin/overview").json()
+    assert all(item["id"] != ordered_lid for item in ov["listings"])
+
+
+
 

@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from './state/StoreContext.jsx';
 import { useClerkBridge } from './data/clerkConfig.js';
 import UtilityBar from './components/UtilityBar.jsx';
@@ -10,13 +10,13 @@ import WishlistDrawer from './components/WishlistDrawer.jsx';
 import CompareBar from './components/CompareBar.jsx';
 import Toasts from './components/Toasts.jsx';
 import ChatWidget from './components/ChatWidget.jsx';
+import CookieConsentBanner from './components/CookieConsentBanner.jsx';
 import AmbientField from './components/AmbientField.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
 import GiVerifyModal from './components/modals/GiVerifyModal.jsx';
 import LoginChoiceModal from './components/modals/LoginChoiceModal.jsx';
 import CompareModal from './components/modals/CompareModal.jsx';
-import CheckoutModal from './components/modals/CheckoutModal.jsx';
 import OrdersModal from './components/modals/OrdersModal.jsx';
 
 import HomePage from './pages/HomePage.jsx';
@@ -33,24 +33,22 @@ const PassportPage = lazy(() => import('./pages/PassportPage.jsx'));
    carry their own CSS and their own weight, so they load on demand. */
 const AdminPage = lazy(() => import('./pages/portal/AdminPage.jsx'));
 const SellerPage = lazy(() => import('./pages/portal/SellerPage.jsx'));
-/* The collector portal stylesheet is 114 KB and only four lazy pages use it,
-   but it used to ride along in the entry chunk because WholesalePage imported
-   it eagerly — 70% of it was unused on the storefront, which is where every
-   visitor lands. Loading it as its own lazy chunk means the storefront never
-   downloads it, and the first portal page pays for it once. */
-const PortalStyles = lazy(() =>
-  import('./styles/portal.css').then(() => ({ default: () => null }))
-);
 const LoginPage = lazy(() => import('./pages/portal/LoginPage.jsx'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
 const ArtisansPage = lazy(() => import('./pages/ArtisansPage.jsx'));
 const ArtisanProfilePage = lazy(() => import('./pages/ArtisanProfilePage.jsx'));
 const SsoCallbackPage = lazy(() => import('./pages/SsoCallbackPage.jsx'));
+const PrivacyPromisePage = lazy(() => import('./pages/PrivacyPromisePage.jsx'));
+const LegalPoliciesPage = lazy(() => import('./pages/LegalPoliciesPage.jsx'));
 import NotFound from './pages/NotFound.jsx';
 import SpaRedirect from './pages/SpaRedirect.jsx';
 import usePageTitle from './utils/usePageTitle.js';
+import usePageMeta from './utils/usePageMeta.js';
 import LegacyRoutes from './pages/LegacyRoutes.jsx';
+import './App.inline.css';
+
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'));
 
 /* ==========================================================================
    App
@@ -70,12 +68,10 @@ import LegacyRoutes from './pages/LegacyRoutes.jsx';
 function PageFallback() {
   return (
     <main
-      className="up-container"
-      style={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}
+      className="up-container app-static-001"
       aria-busy="true"
-      aria-live="polite"
-    >
-      <span style={{ color: 'var(--text-500)', fontSize: '0.85rem' }}>Loading&hellip;</span>
+      aria-live="polite">
+      <span className="u-muted app-static-002" >Loading&hellip;</span>
     </main>
   );
 }
@@ -87,6 +83,7 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   usePageTitle();
+  usePageMeta();
 
   const handleSection = useCallback((id) => setActiveSection(id), []);
   const onStorefront = location.pathname === '/' || location.pathname === '/index.html';
@@ -101,17 +98,26 @@ export default function App() {
      or utility strip), so the storefront chrome must not render there either —
      otherwise the page starts ~77px low and every element below shifts. */
   const isPortal =
-    /^\/(profile|orders|login|wholesale|admin|seller)(\.html)?$/.test(location.pathname);
+    /^\/(profile|orders|login|register|wholesale|admin|seller)(\.html)?$/.test(location.pathname);
 
   /* Public browsing: visitors can freely explore the storefront (/), categories,
      product pages, and artisan profiles (/artisans, /artisans/:slug).
      Protected routes (/profile, /orders, /seller, /wholesale) and all commerce
      actions (Add to Cart, Buy Now, Wishlist, Checkout, Reviews) require real
      Clerk authentication. */
-  const isProtectedRoute = /^\/(profile|orders|seller|wholesale)(\.html)?$/.test(location.pathname);
+  const isProtectedRoute = /^\/(profile|orders|seller|wholesale|checkout)(\.html)?$/.test(location.pathname);
   const isRealAuthenticated = clerkAuth.enabled
     ? Boolean(clerkAuth.isSignedIn)
     : Boolean(user && user.authProvider === 'clerk' && user.isLoggedIn);
+  const isWaitingForClerk = isProtectedRoute && clerkAuth.enabled && !clerkAuth.isLoaded;
+  const shouldRedirectToLogin =
+    isProtectedRoute && (!clerkAuth.enabled || clerkAuth.isLoaded) && !isRealAuthenticated;
+
+  useEffect(() => {
+    if (!shouldRedirectToLogin) return;
+    const target = `${location.pathname}${location.search}`;
+    navigate(`/login?next=${encodeURIComponent(target)}`, { replace: true });
+  }, [shouldRedirectToLogin, location.pathname, location.search, navigate]);
 
   /* Redirect signed-out visitors to /login whenever they click a gated action
      (Add to Cart, Buy Now, Wishlist, Cart/Wishlist drawers, Checkout). */
@@ -128,39 +134,23 @@ export default function App() {
     }
   }, [authPrompt, clearAuthPrompt, isRealAuthenticated, location.pathname, location.search, navigate]);
 
-  if (isProtectedRoute) {
-    if (clerkAuth.enabled && !clerkAuth.isLoaded) {
-      return (
-        <main
-          style={{
-            minHeight: '100vh',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '14px',
-            background: '#faf7f1',
-            color: '#1f2b22',
-            fontFamily: 'system-ui, -apple-system, sans-serif'
-          }}
-          aria-busy="true"
-        >
-          <img
-            src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
-            alt="HunarLink"
-            height="46"
-          />
-          <p style={{ fontSize: '0.95rem', opacity: 0.78 }}>
-            Verifying your HunarLink session&hellip;
-          </p>
-        </main>
-      );
-    }
-
-    if (!isRealAuthenticated) {
-      const target = `${location.pathname}${location.search}`;
-      return <Navigate to={`/login?next=${encodeURIComponent(target)}`} replace />;
-    }
+  if (isWaitingForClerk || shouldRedirectToLogin) {
+    return (
+      <main
+        aria-busy="true" className="app-static-003">
+        <img
+          src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
+          alt="HunarLink"
+          width="40"
+          height="46"
+        loading="eager" decoding="async" />
+        <p className="app-static-004" >
+          {shouldRedirectToLogin
+            ? 'Redirecting to sign in\u2026'
+            : 'Verifying your HunarLink session\u2026'}
+        </p>
+      </main>
+    );
   }
 
   return (
@@ -221,7 +211,6 @@ export default function App() {
           fallback clears as soon as the user navigates somewhere else. */}
       <ErrorBoundary resetKey={location.key}>
       <Suspense fallback={<PageFallback />}>
-      {isPortal && <PortalStyles />}
       <Routes>
         <Route path="/" element={<HomePage onSectionChange={handleSection} />} />
         <Route path="/index.html" element={<HomePage onSectionChange={handleSection} />} />
@@ -247,10 +236,17 @@ export default function App() {
         <Route path="/seller.html" element={<SellerPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/login.html" element={<LoginPage />} />
+        <Route path="/register" element={<LoginPage />} />
+        <Route path="/register.html" element={<LoginPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders.html" element={<OrdersPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile.html" element={<ProfilePage />} />
+        <Route path="/privacy" element={<PrivacyPromisePage />} />
+        <Route path="/terms" element={<LegalPoliciesPage kind="terms" />} />
+        <Route path="/returns-policy" element={<LegalPoliciesPage kind="returns" />} />
+        <Route path="/shipping-policy" element={<LegalPoliciesPage kind="shipping" />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
@@ -265,9 +261,9 @@ export default function App() {
       {ui.modal?.type === 'loginChoice' && <LoginChoiceModal />}
       {ui.modal?.type === 'giVerify' && <GiVerifyModal />}
       {ui.modal?.type === 'compare' && <CompareModal />}
-      {ui.modal?.type === 'checkout' && <CheckoutModal />}
       {ui.modal?.type === 'orders' && <OrdersModal />}
       <Toasts />
+      <CookieConsentBanner />
       <ChatWidget />
     </>
   );

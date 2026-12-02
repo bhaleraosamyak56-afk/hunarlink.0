@@ -38,8 +38,21 @@ async function cpRequest(path, { method = 'GET', token = null, body = null } = {
 // ---------------------------------------------------------------------------
 // Public CraftProof Digital Passports & QR Lookup
 // ---------------------------------------------------------------------------
-export function fetchPassportByCode(code) {
-  return cpRequest(`/passports/${encodeURIComponent(code)}`);
+export function fetchPassportByCode(code, sig = '') {
+  const qs = sig ? `?sig=${encodeURIComponent(sig)}` : '';
+  return cpRequest(`/passports/${encodeURIComponent(code)}${qs}`);
+}
+
+export function verifyPassportUnboxing(code, payload, token = null) {
+  return cpRequest(`/passports/${encodeURIComponent(code)}/unboxing-verify`, {
+    method: 'POST',
+    token,
+    body: payload
+  });
+}
+
+export function fetchPassportUnboxingHistory(code) {
+  return cpRequest(`/passports/${encodeURIComponent(code)}/unboxing-verifications`);
 }
 
 export function fetchPassportByProduct(productRef) {
@@ -115,15 +128,16 @@ export function matchDemandBridge(payload, token = null) {
   });
 }
 
-export function dispatchDemandInquiries(requestId, payload) {
+export function dispatchDemandInquiries(requestId, payload, token = null) {
   return cpRequest(`/demand-bridge/requests/${encodeURIComponent(requestId)}/dispatch-inquiries`, {
     method: 'POST',
+    token,
     body: payload
   });
 }
 
-export function fetchRecentDemandRequests() {
-  return cpRequest('/demand-bridge/requests');
+export function fetchRecentDemandRequests(token = null) {
+  return cpRequest('/demand-bridge/requests', { token });
 }
 
 export function fetchSellerClusterOffers(token) {

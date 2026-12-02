@@ -1,0 +1,16 @@
+/* Static presentation rules extracted from ArtisansSection.jsx. */
+.artisans-section .artisan-progress-fill.is-running {
+  animation-duration: var(--duration-carousel);
+}
+
+.artisans-section .artisan-link-reset {
+  text-decoration: none;
+}
+
+.artisans-section .artisan-portrait-link {
+  display: block;
+}
+
+.artisans-section .artisan-name-link {
+  color: inherit;
+}

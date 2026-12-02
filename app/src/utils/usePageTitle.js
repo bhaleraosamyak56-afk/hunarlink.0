@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useStore } from '../state/StoreContext.jsx';
 
 /* ==========================================================================
    usePageTitle
@@ -35,19 +34,31 @@ const TITLES = {
   '/seller.html': 'Artisan Portal',
   '/login': 'User Sign In',
   '/login.html': 'User Sign In',
+  '/register': 'Create HunarLink Account',
+  '/register.html': 'Create HunarLink Account',
   '/orders': 'My Orders',
   '/orders.html': 'My Orders',
+  '/checkout': 'Insured Acquisition Checkout',
   '/profile': 'My Profile',
-  '/profile.html': 'My Profile'
+  '/profile.html': 'My Profile',
+  '/privacy': 'Privacy & DPDP Promise',
+  '/terms': 'Terms of Service',
+  '/returns-policy': 'Returns & Refunds SLA',
+  '/shipping-policy': 'Insured Shipping Policy'
 };
 
 export default function usePageTitle() {
   const { pathname } = useLocation();
-  const { adminToken } = useStore();
 
   useEffect(() => {
     const isAdminRoute = pathname === '/admin' || pathname === '/admin.html';
-    let label = isAdminRoute && !adminToken ? 'Admin Login' : TITLES[pathname];
+    let hasAdminSession = false;
+    try {
+      hasAdminSession = Boolean(window.sessionStorage.getItem('hunarlink_admin_session_jwt'));
+    } catch {
+      hasAdminSession = false;
+    }
+    let label = isAdminRoute && !hasAdminSession ? 'Admin Login' : TITLES[pathname];
     if (!label && pathname.startsWith('/artisans/')) {
       const slug = decodeURIComponent(pathname.slice('/artisans/'.length)).replace(/\/+$/, '');
       if (slug) {
@@ -64,5 +75,5 @@ export default function usePageTitle() {
       return;
     }
     document.title = `${label} · ${SUFFIX}`;
-  }, [pathname, adminToken]);
+  }, [pathname]);
 }

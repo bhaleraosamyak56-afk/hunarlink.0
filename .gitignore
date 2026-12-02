@@ -27,6 +27,7 @@ __pycache__/
 # (index.html, 404.html, assets/) because GitHub Pages serves from there.
 node_modules/
 app/node_modules/
+app/screenshots/
 dist/
 dist-ssr/
 *.local

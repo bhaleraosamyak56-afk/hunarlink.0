@@ -54,7 +54,6 @@ export default function ArtisanProfilePage() {
     buyerProfile,
     isRealSignedIn,
     addToCart,
-    openModal,
     addInquiry,
     addReview,
     toast
@@ -220,9 +219,9 @@ export default function ArtisanProfilePage() {
   if (loading && !artisan) {
     return (
       <main className="ap-page" id="main-content">
-        <div className="container ap-wrap" style={{ paddingBlock: '5rem', textAlign: 'center' }}>
+        <div className="container ap-wrap ap-loading-state">
           <p className="ap-kicker">VERIFIED ARTISAN REGISTRY</p>
-          <p style={{ opacity: 0.76, marginTop: '0.5rem' }}>
+          <p className="ap-loading-copy">
             Loading artisan workshop from HunarLink database&hellip;
           </p>
         </div>
@@ -260,7 +259,7 @@ export default function ArtisanProfilePage() {
   function handleBuyNow(productId) {
     addToCart(productId, 1);
     if (isRealSignedIn) {
-      openModal('checkout');
+      navigate('/checkout');
     }
   }
 
@@ -374,7 +373,10 @@ export default function ArtisanProfilePage() {
               <div className="ap-avatar-wrap">
                 <picture>
                   {avatarSrcSet && (
-                    <source type="image/webp" srcSet={avatarSrcSet} sizes="224px" />
+                    <>
+                      <source type="image/avif" srcSet={srcSetFor(artisan.image, 'avif')} sizes="224px" />
+                      <source type="image/webp" srcSet={avatarSrcSet} sizes="224px" />
+                    </>
                   )}
                   <img
                     src={asset(artisan.image)}
@@ -382,7 +384,7 @@ export default function ArtisanProfilePage() {
                     className="ap-avatar"
                     width="112"
                     height="112"
-                  />
+                  loading="eager" decoding="async" />
                 </picture>
                 <span className="ap-verified-dot" title="GI-Verified HunarLink Artisan">
                   <ShieldCheck size={14} />
@@ -742,6 +744,8 @@ export default function ArtisanProfilePage() {
                       <img
                         src={asset(other.image)}
                         alt={other.name}
+                        width="320"
+                        height="200"
                         loading="lazy"
                         decoding="async"
                       />
@@ -774,7 +778,7 @@ export default function ArtisanProfilePage() {
                   className="ap-mini-avatar"
                   width="48"
                   height="48"
-                />
+                loading="lazy" decoding="async" />
                 <div>
                   <strong>{artisan.name}</strong>
                   <span className="ap-status-line">
@@ -901,7 +905,7 @@ export default function ArtisanProfilePage() {
                 </li>
                 <li>
                   <IconShield size={16} />
-                  <span>Escrow-protected checkout &amp; GI provenance tag</span>
+                  <span>Verified Razorpay checkout &amp; GI provenance tag</span>
                 </li>
                 <li>
                   <IconTruck size={16} />

@@ -3,6 +3,7 @@ import { useStore, PRICE_BOUNDS } from '../../state/StoreContext.jsx';
 import { formatINR } from '../../utils/legacy.js';
 import ProductCard from '../ProductCard.jsx';
 import { CRAFT_FILTERS, TECHNIQUES, guildById, techniqueById } from '../../data/guilds.js';
+import '../../styles/marketplace-section.css';
 
 /* ==========================================================================
    MarketplaceSection — Featured Heirloom Treasures
@@ -333,7 +334,7 @@ export default function MarketplaceSection() {
               : `Showing ${shown} of ${total} GI-Certified Valley Treasures`}
           </div>
           <div className="active-chips-wrap">
-            <div id="active-filter-chips" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div id="active-filter-chips" className="marketplace-active-filter-chips">
               {chips.map((c) => (
                 <span className="filter-chip-tag" key={c}>
                   {c}
@@ -362,26 +363,11 @@ export default function MarketplaceSection() {
         <div className="products-stage" id="products-stage" ref={stageRef} aria-busy={veil.open}>
           <div className="product-grid" id="product-grid">
             {shown === 0 ? (
-              <div
-                style={{
-                  gridColumn: '1 / -1',
-                  background: '#FFF',
-                  padding: 42,
-                  textAlign: 'center',
-                  borderRadius: 12,
-                  border: '1px solid var(--border-light)'
-                }}
-              >
-                <h3
-                  style={{
-                    fontFamily: 'var(--font-serif)',
-                    fontSize: '1.5rem',
-                    marginBottom: 8
-                  }}
-                >
+              <div className="marketplace-empty-state">
+                <h3 className="marketplace-empty-title">
                   No Matching Heirloom Crafts Found
                 </h3>
-                <p style={{ fontSize: '0.86rem', color: 'var(--text-500)', marginBottom: 16 }}>
+                <p className="marketplace-empty-description">
                   Try broadening your price slider or resetting active guild filters.
                 </p>
                 <button
@@ -438,14 +424,7 @@ export default function MarketplaceSection() {
         </div>
 
         {recentlyViewedItems.length > 0 && (
-          <div
-            id="home-recent-wrapper"
-            style={{
-              marginTop: 48,
-              borderTop: '1px solid var(--border-light)',
-              paddingTop: 36
-            }}
-          >
+          <div id="home-recent-wrapper" className="marketplace-recently-viewed">
             <div className="section-header-split">
               <div>
                 <div className="section-kicker">YOUR DISCOVERY TRAIL</div>

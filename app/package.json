@@ -5,12 +5,18 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "screenshots": "node scripts/capture-responsive.mjs",
     "build:root": "vite build --mode root",
     "preview": "vite preview",
     "serve": "python3 ../tools/serve_pages.py",
     "check:routes": "python3 ../tools/check_routes.py",
     "check:a11y": "python3 ../tools/check_a11y.py",
     "audit": "python3 ../tools/audit_migration.py",
+    "check:markup": "python3 tools/check_markup_a11y.py",
+    "check:contrast": "python3 tools/check_contrast.py",
+    "check:static": "npm run check:markup && npm run check:contrast && npm run check:specificity:ci",
+    "check:specificity": "python3 tools/check_specificity.py",
+    "check:specificity:ci": "python3 tools/check_specificity.py --check",
     "verify": "npm run check:routes && npm run check:a11y && npm run audit",
     "images": "python3 tools/make_variants.py",
     "images:check": "python3 tools/make_variants.py --check",
@@ -29,6 +35,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
     "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
     "vite": "^8.3.8"
   },
   "type": "module"

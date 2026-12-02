@@ -1,0 +1,148 @@
+name: HunarLink Security & Privacy Checks
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-security-and-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Run FastAPI security, privacy & guardrail test suite
+        run: pytest backend/tests -v
+      - name: Validate MySQL 8.4 DDL, masked views & ORM/Alembic schema parity
+        run: python hunarlink-database/tools/validate_sql_static.py
+
+  mysql-84-integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root_test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot_test_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies & mysql client
+        run: |
+          sudo apt-get update && sudo apt-get install -y mysql-client
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Apply full MySQL 8.4 LTS SQL install + extensions (14..17) & validation queries
+        run: |
+          mysql -h 127.0.0.1 -u root -proot_test_password < hunarlink-database/hunarlink_mysql_full_install.sql
+          mysql -h 127.0.0.1 -u root -proot_test_password < hunarlink-database/sql/14_craftproof_and_demand_bridge.sql
+          mysql -h 127.0.0.1 -u root -proot_test_password < hunarlink-database/sql/15_role_registration_and_login_views.sql
+          mysql -h 127.0.0.1 -u root -proot_test_password < hunarlink-database/sql/16_dpdp_consents_and_privacy_controls.sql
+          mysql -h 127.0.0.1 -u root -proot_test_password < hunarlink-database/sql/17_security_preferences_and_mfa.sql
+          mysql -h 127.0.0.1 -u root -proot_test_password hunarlink < hunarlink-database/sql/11_validation_queries.sql
+      - name: Verify PII-masked reporting views on live MySQL 8.4
+        run: |
+          mysql -h 127.0.0.1 -u root -proot_test_password hunarlink -e "
+            SELECT COUNT(*) FROM vw_masked_buyers;
+            SELECT COUNT(*) FROM vw_masked_artisans;
+            SELECT COUNT(*) FROM vw_masked_admins;
+            SELECT COUNT(*) FROM vw_masked_wholesale_accounts;
+          "
+      - name: Verify Alembic 0001..0011 clean upgrade on MySQL 8.4
+        env:
+          DATABASE_URL: mysql+pymysql://root:root_test_password@127.0.0.1:3306/hunarlink_alembic?charset=utf8mb4
+        run: |
+          sed 's/`hunarlink`/`hunarlink_alembic`/g' hunarlink-database/hunarlink_mysql_full_install.sql | mysql -h 127.0.0.1 -u root -proot_test_password
+          PYTHONPATH=backend alembic -c backend/alembic.ini stamp 0001_hunarlink_mysql_baseline
+          PYTHONPATH=backend alembic -c backend/alembic.ini upgrade head
+          PYTHONPATH=backend alembic -c backend/alembic.ini current
+      - name: Run live MySQL 8.4 transactional DB, payment & storefront integration tests
+        env:
+          TEST_MYSQL_DATABASE_URL: mysql+pymysql://root:root_test_password@127.0.0.1:3306/hunarlink_alembic?charset=utf8mb4
+        run: |
+          pytest backend/tests/test_db_production_hardening.py backend/tests/test_razorpay_payments.py backend/tests/test_storefront_integration.py backend/tests/test_craftproof_and_demand_bridge.py backend/tests/test_security_privacy.py -v --tb=short
+
+  frontend-build-and-static-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install frontend dependencies & build bundle
+        run: |
+          npm ci --prefix app
+          npm run build:root --prefix app
+      - name: Verify security invariants in frontend source
+        run: |
+          if grep -rnE "hl-card-num|hl-card-cvv|hl-card-exp|a\.password_hash|revealedHashes" app/src/; then
+            echo "Forbidden raw card input or password_hash reference detected in app/src!"
+            exit 1
+          fi
+          if grep -rn "startsWith('/')" app/src/components/ClerkBoundary.jsx; then
+            echo "Unsafe startsWith('/') redirect check detected in ClerkBoundary.jsx!"
+            exit 1
+          fi
+          if ! grep -q "Content-Security-Policy" app/index.html; then
+            echo "Missing Content-Security-Policy meta tag in app/index.html!"
+            exit 1
+          fi
+
+  playwright-route-and-a11y:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build production storefront bundle
+        run: |
+          npm ci --prefix app
+          npm run build:root --prefix app
+      - name: Install Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r tools/requirements.txt
+          playwright install chromium --with-deps
+      - name: Run route smoke checks
+        run: |
+          python tools/serve_pages.py 8123 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8123/hunarlink/ >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          python tools/check_routes.py
+      - name: Run accessibility smoke checks
+        run: |
+          python tools/serve_pages.py 8123 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8123/hunarlink/ >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          python tools/check_a11y.py

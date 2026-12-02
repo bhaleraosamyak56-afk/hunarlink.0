@@ -1,0 +1,104 @@
+/* Exact static styles extracted from components/wholesale/B2BQuotesPanel.jsx; compare before altering. */
+
+.components-wholesale-b2bquotespanel-static-001.components-wholesale-b2bquotespanel-static-001 {
+  margin-top: 22px;
+}
+
+.components-wholesale-b2bquotespanel-static-002.components-wholesale-b2bquotespanel-static-002 {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-passport-danger-bg);
+  color: var(--color-passport-danger);
+  font-size: 0.84rem;
+}
+
+.components-wholesale-b2bquotespanel-static-003.components-wholesale-b2bquotespanel-static-003 {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.components-wholesale-b2bquotespanel-static-004.components-wholesale-b2bquotespanel-static-004 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.components-wholesale-b2bquotespanel-static-005.components-wholesale-b2bquotespanel-static-005 {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.components-wholesale-b2bquotespanel-static-006.components-wholesale-b2bquotespanel-static-006 {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-order-return-card);
+  border: 1px solid var(--color-legacy-rgb-348c93722b);
+  margin-bottom: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.components-wholesale-b2bquotespanel-static-007.components-wholesale-b2bquotespanel-static-007 {
+  font-size: 0.86rem;
+}
+
+.components-wholesale-b2bquotespanel-static-008.components-wholesale-b2bquotespanel-static-008 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+
+.components-wholesale-b2bquotespanel-static-009.components-wholesale-b2bquotespanel-static-009 {
+  width: fit-content;
+}
+
+.components-wholesale-b2bquotespanel-static-010.components-wholesale-b2bquotespanel-static-010 {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.components-wholesale-b2bquotespanel-static-011.components-wholesale-b2bquotespanel-static-011 {
+  font-size: 0.82rem;
+  color: var(--text-700);
+  margin-bottom: 4px;
+}
+
+.components-wholesale-b2bquotespanel-static-012.components-wholesale-b2bquotespanel-static-012 {
+  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+}
+
+.components-wholesale-b2bquotespanel-static-013.components-wholesale-b2bquotespanel-static-013 {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-passport-metric-bg);
+  font-size: 0.82rem;
+}
+
+.components-wholesale-b2bquotespanel-static-014.components-wholesale-b2bquotespanel-static-014 {
+  margin-top: 16px;
+}
+
+.components-wholesale-b2bquotespanel-static-015.components-wholesale-b2bquotespanel-static-015 {
+  margin: 0 0 8px;
+}
+
+.components-wholesale-b2bquotespanel-static-016.components-wholesale-b2bquotespanel-static-016 {
+  display: grid;
+  gap: 6px;
+}
+
+.components-wholesale-b2bquotespanel-static-017.components-wholesale-b2bquotespanel-static-017 {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-passport-success-bg);
+  font-size: 0.82rem;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}

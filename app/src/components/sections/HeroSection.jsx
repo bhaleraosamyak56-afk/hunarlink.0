@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { srcSetFor, hdSrcFor } from '../../data/imageVariants.js';
 import { useNavigate } from 'react-router-dom';
+import useReducedMotion from '../../hooks/useReducedMotion.js';
 import { useStore } from '../../state/StoreContext.jsx';
 import { asset, formatINR } from '../../utils/legacy.js';
 import { IconBadgeCheck, IconMapPin, IconRupeeCoin, IconSearchScan, IconShield } from '../../components/LineIcons.jsx';
@@ -66,10 +67,19 @@ export default function HeroSection() {
   };
   const [place, setPlace] = useState(0);
 
+  const reducedMotion = useReducedMotion();
+
+  /* The place names rotate every 2.6s. Under prefers-reduced-motion the list
+     is a static first entry instead of a loop — the text is already exposed to
+     screen readers in full through the sr-only line below. */
   useEffect(() => {
+    if (reducedMotion) {
+      setPlace(0);
+      return undefined;
+    }
     const t = setInterval(() => setPlace((i) => (i + 1) % PLACES.length), 2600);
     return () => clearInterval(t);
-  }, []);
+  }, [reducedMotion]);
 
   const scrollTo = (id) => scrollToSection(id);
 
@@ -78,26 +88,13 @@ export default function HeroSection() {
       {/* Craftsmen at work, low opacity, behind the whole hero. Decorative
           only: aria-hidden, and the hero copy sits on translucent panels so
           the only thing the photograph touches directly is empty margin. */}
-      {/* These are CSS background-image layers rather than <img> elements.
-          Chrome reports the largest *painted* image as LCP, and at 0.1–0.2
-          opacity these three were being named as the LCP element at 12–13 s
-          even though the real content (the h1) paints in ~1 s. As background
-          images they are not LCP candidates, so LCP measures the headline the
-          design actually leads with. Resolve via asset() so both localhost (/)
-          and GitHub Pages (/hunarlink/) load the WebP variants cleanly. */}
+      {/* Decorative craft photographs are lazy-loaded, non-blocking images;
+          the headline remains the primary content and the images are hidden
+          from assistive technology. */}
       <div className="hero-atmosphere" aria-hidden="true">
-        <span
-          className="ha-img ha-1"
-          style={{ backgroundImage: `url("${hdSrcFor('img/artisans/artisan-02.jpg')}")` }}
-        />
-        <span
-          className="ha-img ha-2"
-          style={{ backgroundImage: `url("${hdSrcFor('img/artisans/artisan-03.jpg')}")` }}
-        />
-        <span
-          className="ha-img ha-3"
-          style={{ backgroundImage: `url("${hdSrcFor('img/artisans/artisan-05.jpg')}")` }}
-        />
+        <img className="ha-img ha-1" src={hdSrcFor('img/artisans/artisan-02.jpg')} alt="" loading="lazy" decoding="async" width="1024" height="1536" />
+        <img className="ha-img ha-2" src={hdSrcFor('img/artisans/artisan-03.jpg')} alt="" loading="lazy" decoding="async" width="1024" height="1536" />
+        <img className="ha-img ha-3" src={hdSrcFor('img/artisans/artisan-05.jpg')} alt="" loading="lazy" decoding="async" width="1024" height="1536" />
       </div>
       <div className="container">
         <div className="hero-grid">
@@ -109,7 +106,7 @@ export default function HeroSection() {
               <span className="cr-sep" aria-hidden="true">
                 &#9670;
               </span>
-              <b>Escrow Protected</b>
+              <b>Razorpay Protected</b>
               <span className="cr-sep" aria-hidden="true">
                 &#9670;
               </span>
@@ -117,7 +114,7 @@ export default function HeroSection() {
             </div>
 
             <div className="hero-overline">
-              GI-CERTIFIED VALLEY CRAFT MARKETPLACE &bull; TEAM 16
+              GI-CERTIFIED VALLEY CRAFT MARKETPLACE
             </div>
 
             <div className="hero-location-pill">
@@ -166,13 +163,18 @@ export default function HeroSection() {
             <div className="hero-artisan-proof">
               <picture>
                 {srcSetFor('assets/image_1.jpg') && (
-                  <source type="image/webp" srcSet={srcSetFor('assets/image_1.jpg')} sizes="120px" />
+                  <>
+                    <source type="image/avif" srcSet={srcSetFor('assets/image_1.jpg', 'avif')} sizes="120px" />
+                    <source type="image/webp" srcSet={srcSetFor('assets/image_1.jpg')} sizes="120px" />
+                  </>
                 )}
                 <img
                   src={asset('assets/image_1.jpg')}
                   alt="Registered Kashmiri Artisans"
                   className="proof-thumb"
-                />
+                  width="54"
+                  height="34"
+                loading="eager" decoding="async" />
               </picture>
               <div>
                 <div className="proof-title">2,400+ Registered Artisans</div>
@@ -196,17 +198,31 @@ export default function HeroSection() {
                     centerpiece and flanking craft cards render razor-sharp. */}
                 <picture>
                   {srcSetFor(`assets/${b.img}`) && (
-                    <source
-                      type="image/webp"
-                      srcSet={srcSetFor(`assets/${b.img}`)}
-                      sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
-                    />
+                    <>
+                      <source
+                        type="image/avif"
+                        srcSet={srcSetFor(`assets/${b.img}`, 'avif')}
+                        sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
+                      />
+                      <source
+                        type="image/webp"
+                        srcSet={srcSetFor(`assets/${b.img}`)}
+                        sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
+                      />
+                    </>
                   )}
+                  {/* The main card is preloaded from index.html with the same
+                      imagesrcset/imagesizes, so the browser reuses that
+                      request. The match only holds if the <img> and the
+                      preload agree on fetchpriority — otherwise the preload is
+                      ignored and the file is fetched a second time. */}
                   <img
                     src={asset(`assets/${b.img}`)}
                     alt={b.alt}
-                    loading={b.main ? undefined : 'lazy'}
-                    decoding={b.main ? undefined : 'async'}
+                    width={b.main ? '640' : '320'}
+                    height={b.main ? '300' : '210'}
+                    loading={b.main ? 'eager' : 'lazy'}
+                    decoding={b.main ? 'sync' : 'async'}
                     fetchPriority={b.main ? 'high' : undefined}
                   />
                 </picture>

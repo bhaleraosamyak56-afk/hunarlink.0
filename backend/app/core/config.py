@@ -41,17 +41,34 @@ class Settings(BaseSettings):
     mysql_user: str = Field(default="hunarlink_app")
     mysql_password: SecretStr = Field(default=SecretStr(""))
     mysql_charset: str = Field(default="utf8mb4")
+    # Optional CA-verified TLS settings for TiDB Cloud / remote MySQL-compatible DBs.
+    mysql_ssl_ca: str = Field(default="")
+    mysql_ssl_verify_cert: bool = Field(default=True)
+    mysql_ssl_verify_identity: bool = Field(default=True)
     database_url: str = Field(default="")
+    db_pool_size: int = Field(default=10, ge=1, le=100)
+    db_max_overflow: int = Field(default=20, ge=0, le=200)
+    db_pool_recycle_seconds: int = Field(default=1800, ge=60, le=86400)
+    db_pool_timeout_seconds: int = Field(default=30, ge=5, le=120)
 
     # Clerk authentication (identity only)
     clerk_issuer: str = Field(default="")
     clerk_jwks_url: str = Field(default="")
     clerk_audience: str = Field(default="")
     clerk_webhook_secret: SecretStr = Field(default=SecretStr(""))
+    clerk_secret_key: SecretStr = Field(default=SecretStr(""))
 
     # Dedicated Admin Email+Password JWT signing secret (HS256; never hardcode in prod)
     admin_jwt_secret: SecretStr = Field(default=SecretStr(""))
+    admin_totp_encryption_key: SecretStr = Field(default=SecretStr(""))
     admin_session_ttl_seconds: int = Field(default=28800, ge=300, le=86400)
+
+    # CraftProof HMAC-SHA256 QR signing secret (configure in prod; ephemeral fallback in dev)
+    qr_signing_secret: SecretStr = Field(default=SecretStr(""))
+
+    # Automated DPDP retention purge scheduler (opt-in background loop)
+    retention_scheduler_enabled: bool = Field(default=False)
+    retention_purge_interval_hours: int = Field(default=24, ge=1, le=720)
 
     # Razorpay Standard Checkout (India / INR initial release)
     razorpay_mode: str = Field(default="test")
@@ -61,13 +78,54 @@ class Settings(BaseSettings):
     razorpay_currency: str = Field(default="INR")
     razorpay_timeout_seconds: int = Field(default=15, ge=2, le=60)
 
+    # Cloudinary public product-image delivery (API secret is backend-only)
+    cloudinary_cloud_name: str = Field(default="")
+    cloudinary_api_key: str = Field(default="")
+    cloudinary_api_secret: SecretStr = Field(default=SecretStr(""))
+
     # Private document storage & ASIGS file security
     private_storage_dir: str = Field(default="./var/private_uploads")
     max_upload_size_bytes: int = Field(default=5 * 1024 * 1024, ge=1024)
     malware_scanner_mode: str = Field(default="disabled")
+    require_clean_scan_for_download: bool = Field(default=False)
+    malware_scanner_host: str = Field(default="127.0.0.1")
+    malware_scanner_port: int = Field(default=3310, ge=1, le=65535)
+    malware_scanner_timeout_seconds: int = Field(default=10, ge=1, le=60)
+    trust_proxy_headers: bool = Field(default=False)
 
     # GI reference dataset version for deterministic verification
     gi_reference_dataset_version: str = Field(default="unconfigured")
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.strip().lower() == "production"
+
+    def validate_production_readiness(self) -> None:
+        """Fail fast at startup if production secrets or allowlists are unsafe."""
+        if not self.is_production:
+            return
+        errors: list[str] = []
+        if len(self.admin_jwt_secret.get_secret_value().strip()) < 32:
+            errors.append("ADMIN_JWT_SECRET must be set to at least 32 characters in production.")
+        if len(self.qr_signing_secret.get_secret_value().strip()) < 32:
+            errors.append("QR_SIGNING_SECRET must be set to at least 32 characters in production.")
+        if not self.clerk_issuer.strip() or not self.clerk_jwks_url.strip():
+            errors.append("CLERK_ISSUER and CLERK_JWKS_URL must be configured in production.")
+        if self.malware_scanner_mode.strip().lower() not in ("clamav", "clamd"):
+            errors.append("MALWARE_SCANNER_MODE must be configured ('clamav' or 'clamd') in production.")
+        if self.razorpay_key_id.strip():
+            if not self.razorpay_key_secret.get_secret_value().strip():
+                errors.append("RAZORPAY_KEY_SECRET must be configured when RAZORPAY_KEY_ID is set.")
+            if not self.razorpay_webhook_secret.get_secret_value().strip():
+                errors.append("RAZORPAY_WEBHOOK_SECRET must be configured when RAZORPAY_KEY_ID is set.")
+        origins = self.cors_origins_list
+        if not origins or any(o == "*" or o.endswith("://*") for o in origins):
+            errors.append("CORS_ALLOWED_ORIGINS must list explicit non-wildcard origins in production.")
+        hosts = self.trusted_hosts_list
+        if not hosts or "*" in hosts:
+            errors.append("TRUSTED_HOSTS must list explicit non-wildcard hostnames in production.")
+        if errors:
+            raise RuntimeError("Production configuration check failed: " + " | ".join(errors))
 
     @property
     def cors_origins_list(self) -> List[str]:

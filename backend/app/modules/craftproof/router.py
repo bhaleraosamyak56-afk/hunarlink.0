@@ -1,38 +1,48 @@
 """FastAPI Router for CraftProof Digital Craft Passports, Claims, Evidence & QR Codes."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import (
     AuthenticatedPrincipal,
     get_current_principal,
+    get_optional_principal,
     require_platform_role,
 )
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
+from app.models.base import utcnow
 from app.models.core_models import Product, SellerProductListing, SellerProfile
 from app.models.craftproof_models import (
     CraftClaimEvidence,
     CraftPassport,
     CraftProductClaim,
 )
-from app.modules.craftproof.qr import generate_passport_qr_svg
+from app.modules.craftproof.qr import (
+    generate_passport_qr_svg,
+    make_passport_serial,
+    sign_passport_qr,
+    verify_passport_qr_signature,
+)
 from app.modules.craftproof.schemas import (
     AdminClaimDecisionIn,
     AttachEvidenceIn,
     CreateClaimIn,
     CreatePassportIn,
+    UnboxingVerifyIn,
 )
 from app.modules.craftproof.service import (
     add_seller_claim,
     apply_human_admin_decision,
     attach_claim_evidence,
     ensure_passport_for_listing,
+    list_unboxing_verifications,
     resolve_or_create_passport_by_product,
     resolve_passport_by_code_or_slug,
     serialize_passport_public,
+    submit_unboxing_verification,
 )
 
 router = APIRouter(tags=["CraftProof Passports"])
@@ -117,13 +127,21 @@ def get_passport_qr_svg(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> Response:
-    """Return a scannable SVG QR code linking straight to the public Craft Passport page."""
+    """Return a scannable HMAC-signed SVG QR code linking straight to the public Craft Passport."""
     passport = resolve_passport_by_code_or_slug(db, code_or_slug)
     if passport is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Craft Passport not found.")
 
+    serial_number = passport.serial_number or make_passport_serial(
+        passport.passport_code, passport.listing_id
+    )
+    sig = sign_passport_qr(
+        passport_code=passport.passport_code,
+        serial_number=serial_number,
+        secret=settings.qr_signing_secret,
+    )
     base = (settings.frontend_base_url or "http://localhost:5173").rstrip("/")
-    passport_url = f"{base}/passport/{passport.passport_code}"
+    passport_url = f"{base}/passport/{passport.passport_code}?sig={sig}"
     svg_bytes = generate_passport_qr_svg(passport_url)
     return Response(
         content=svg_bytes,
@@ -135,17 +153,80 @@ def get_passport_qr_svg(
 @router.get("/passports/{code_or_slug}")
 def get_passport_public(
     code_or_slug: str,
+    sig: str | None = Query(default=None, max_length=64),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    """Public Craft Passport endpoint separating verified facts from artisan declarations."""
+    """Public Craft Passport endpoint verifying optional QR HMAC signature & scan telemetry."""
     passport = resolve_passport_by_code_or_slug(db, code_or_slug)
     if passport is None or not passport.is_public:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Craft Passport not found.",
         )
-    return serialize_passport_public(db, passport, api_prefix=settings.api_v1_prefix)
+
+    serial_number = passport.serial_number or make_passport_serial(
+        passport.passport_code, passport.listing_id
+    )
+    signature_valid: bool | None = None
+    if sig is not None:
+        signature_valid = verify_passport_qr_signature(
+            passport_code=passport.passport_code,
+            serial_number=serial_number,
+            sig=sig,
+            secret=settings,
+        )
+        if signature_valid:
+            if not passport.serial_number:
+                passport.serial_number = serial_number
+            if passport.first_scanned_at is None:
+                passport.first_scanned_at = utcnow()
+            passport.scan_count = int(passport.scan_count or 0) + 1
+            db.commit()
+            db.refresh(passport)
+
+    return serialize_passport_public(
+        db,
+        passport,
+        api_prefix=settings.api_v1_prefix,
+        signature_valid=signature_valid,
+    )
+
+
+@router.post("/passports/{code_or_slug}/unboxing-verify", status_code=status.HTTP_201_CREATED)
+def verify_passport_unboxing(
+    code_or_slug: str,
+    payload: UnboxingVerifyIn,
+    request: Request,
+    principal: AuthenticatedPrincipal | None = Depends(get_optional_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict:
+    """Verify physical CraftProof serial number, tamper-evident seal, and optional QR signature."""
+    passport = resolve_passport_by_code_or_slug(db, code_or_slug)
+    if passport is None or not passport.is_public:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Craft Passport not found.")
+    return submit_unboxing_verification(
+        db,
+        passport=passport,
+        payload=payload,
+        settings=settings,
+        principal=principal,
+        correlation_id=getattr(request.state, "correlation_id", ""),
+    )
+
+
+@router.get("/passports/{code_or_slug}/unboxing-verifications")
+def get_passport_unboxing_verifications(
+    code_or_slug: str,
+    db: Session = Depends(get_db),
+) -> dict:
+    """List recent sanitized physical unboxing verification checks for a Craft Passport."""
+    passport = resolve_passport_by_code_or_slug(db, code_or_slug)
+    if passport is None or not passport.is_public:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Craft Passport not found.")
+    items = list_unboxing_verifications(db, passport=passport)
+    return {"passport_code": passport.passport_code, "count": len(items), "items": items}
 
 
 # ---------------------------------------------------------------------------
@@ -182,7 +263,20 @@ def create_or_get_seller_passport(
         preserve_existing_gi_verification=False,
     )
     db.commit()
-    return serialize_passport_public(db, passport, api_prefix=settings.api_v1_prefix)
+    serial_number = passport.serial_number or make_passport_serial(
+        passport.passport_code, passport.listing_id
+    )
+    sig = sign_passport_qr(
+        passport_code=passport.passport_code,
+        serial_number=serial_number,
+        secret=settings.qr_signing_secret,
+    )
+    return serialize_passport_public(
+        db,
+        passport,
+        api_prefix=settings.api_v1_prefix,
+        include_qr_signature=sig,
+    )
 
 
 @router.post("/seller/passports/{passport_id}/claims", status_code=status.HTTP_201_CREATED)

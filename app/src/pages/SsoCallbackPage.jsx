@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useClerkBridge } from '../data/clerkConfig.js';
+import './SsoCallbackPage.inline.css';
 
 /* ==========================================================================
    SsoCallbackPage — completes Clerk OAuth redirects at /sso-callback
@@ -22,19 +23,9 @@ export default function SsoCallbackPage() {
 
   return (
     <main
-      id="main-content"
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: '32px 20px',
-        background: '#F7F5EE',
-        color: '#12211B',
-        fontFamily: 'var(--font-sans, system-ui, sans-serif)'
-      }}
-    >
-      <div style={{ textAlign: 'center', maxWidth: 420 }}>
-        <p style={{ fontSize: '0.92rem', color: '#4B5B53', marginBottom: 12 }}>
+      id="main-content" className="pages-ssocallbackpage-static-001">
+      <div className="pages-ssocallbackpage-static-002" >
+        <p className="pages-ssocallbackpage-static-003" >
           Completing sign-in with HunarLink&hellip;
         </p>
         {clerk.enabled && clerk.renderSsoCallback ? clerk.renderSsoCallback() : null}

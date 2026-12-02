@@ -1,8 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useStore, mapDbListingToProduct } from '../state/StoreContext.jsx';
 import { useClerkBridge } from '../data/clerkConfig.js';
-import { fetchCatalogProductById } from '../services/apiClient.js';
+import {
+  canAttemptBackend,
+  createProductReview,
+  fetchCatalogProductById,
+  fetchProductReviews
+} from '../services/apiClient.js';
 import { formatINR, asset } from '../utils/legacy.js';
 import { srcSetFor } from '../data/imageVariants.js';
 import { artisanProfileHref, featuredPortraitFor } from '../utils/artisans.js';
@@ -10,6 +15,8 @@ import { buildThumbnails, techniqueTag, techniqueSpec } from '../data/pdpThumbs.
 import ProductGallery from '../components/ProductGallery.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import '../styles/pdp.css';
+import { absoluteUrl, productSchema } from '../utils/usePageMeta.js';
+import '../styles/product-detail.css';
 import { IconPackage, IconShield, IconTruck } from '../components/LineIcons.jsx';
 import { describeCraft } from '../data/guilds.js';
 import { fetchPassportByProduct, passportQrSvgUrl } from '../services/craftproofApi.js';
@@ -52,15 +59,18 @@ export default function ProductPage() {
     artisans: dbArtisans,
     dbSyncStatus,
     isRealSignedIn,
+    buyerProfile,
+    reviews: storeReviews,
     productById,
     pushRecent,
     recentlyViewedItems,
     wishlist,
     toggleWishlist,
     addToCart,
-    openModal,
+    addReview,
     openDrawer,
-    clearRecentlyViewed
+    clearRecentlyViewed,
+    toast
   } = useStore();
 
   const rawId = (params.get('id') || '').trim();
@@ -112,6 +122,44 @@ export default function ProductPage() {
 
   const product = rejectedByDb ? null : fetchedProduct || cachedProduct;
   const [craftPassport, setCraftPassport] = useState(null);
+  const [reviewsData, setReviewsData] = useState(null);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewFormOpen, setReviewFormOpen] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewCity, setReviewCity] = useState(buyerProfile?.city || '');
+  const [reviewBody, setReviewBody] = useState('');
+  const [reviewAnonymous, setReviewAnonymous] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const loadProductReviews = useCallback(async () => {
+    const ref = product?.listingId || product?.productId || product?.id;
+    if (!ref || !canAttemptBackend()) {
+      setReviewsData(null);
+      return;
+    }
+    setReviewsLoading(true);
+    try {
+      const token = clerkAuth.isSignedIn && clerkAuth.getToken ? await clerkAuth.getToken() : null;
+      const res = await fetchProductReviews(ref, token);
+      setReviewsData(res);
+    } catch {
+      setReviewsData(null);
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, [product?.listingId, product?.productId, product?.id, clerkAuth]);
+
+  useEffect(() => {
+    loadProductReviews();
+  }, [loadProductReviews]);
+
+  useEffect(() => {
+    if (!reviewCity && buyerProfile?.city) {
+      setReviewCity(buyerProfile.city);
+    }
+  }, [buyerProfile?.city, reviewCity]);
 
   useEffect(() => {
     let active = true;
@@ -146,6 +194,24 @@ export default function ProductPage() {
     };
   }, [product?.title]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* Product structured data, emitted only when the record actually carries a
+     title, a price and a currency — an incomplete Product block is an invalid
+     rich result, which is worse than none. The route-level hook clears this
+     block on every navigation, so leaving the page removes it. */
+  useEffect(() => {
+    if (!product) return undefined;
+    const schema = productSchema(product, absoluteUrl(`/product?id=${encodeURIComponent(product.id || rawId || '')}`));
+    if (!schema) return undefined;
+    let node = document.getElementById('hl-jsonld-product');
+    if (!node) {
+      node = document.createElement('script');
+      node.type = 'application/ld+json';
+      node.id = 'hl-jsonld-product';
+      document.head.appendChild(node);
+    }
+    node.textContent = JSON.stringify(schema);
+  }, [product?.id, product?.title, product?.price]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const thumbs = useMemo(
     () => (product ? buildThumbnails(product, catalogue) : []),
     [product?.id, catalogue] // eslint-disable-line react-hooks/exhaustive-deps
@@ -160,8 +226,8 @@ export default function ProductPage() {
 
   if ((lookupLoading || dbSyncStatus === 'loading') && !product) {
     return (
-      <main id="main-content" className="container" style={{ padding: '80px 0', textAlign: 'center' }}>
-        <p style={{ opacity: 0.75, fontSize: '0.96rem' }}>
+      <main id="main-content" className="container pdp-state-panel">
+        <p className="pdp-state-copy">
           Loading heirloom craft record from HunarLink database&hellip;
         </p>
       </main>
@@ -170,11 +236,11 @@ export default function ProductPage() {
 
   if (!product) {
     return (
-      <main id="main-content" className="container" style={{ padding: '80px 0', textAlign: 'center' }}>
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem', marginBottom: 12 }}>
+      <main id="main-content" className="container pdp-state-panel">
+        <h1 className="pdp-not-found-title">
           Craft not found
         </h1>
-        <p style={{ opacity: 0.75, marginBottom: 20 }}>
+        <p className="pdp-not-found-copy">
           No active craft listing matches ID <code>{rawId || 'unknown'}</code> in the HunarLink database.
         </p>
         <button type="button" className="btn-primary-forest" onClick={() => navigate('/')}>
@@ -188,10 +254,96 @@ export default function ProductPage() {
   const retailPrice = product.originalPrice ?? product.mrp;
   const discountPct = Math.round(((retailPrice - product.price) / retailPrice) * 100);
 
+  const localStoreReviews = (storeReviews?.[product.id] || []).map((r, idx) => ({
+    id: r.id || `local-${idx}`,
+    author_name: r.author || 'Collector',
+    author_city: r.city || 'India',
+    rating: Number(r.stars || 5),
+    title: r.title || null,
+    review_body: r.text || '',
+    is_verified_purchase: false,
+    created_at: r.date || null,
+    source: 'local'
+  }));
+  const displayedReviews = reviewsData?.reviews || localStoreReviews;
+  const effectiveRating = Number(reviewsData?.average_rating ?? product.rating ?? 4.9);
+  const effectiveReviewCount = Number(
+    reviewsData?.total_reviews ?? Math.max(product.reviewCount || 0, displayedReviews.length)
+  );
+  const effectiveBreakdown = reviewsData?.rating_breakdown || [
+    { stars: 5, count: effectiveReviewCount, percentage: effectiveReviewCount ? 88 : 0 },
+    { stars: 4, count: 0, percentage: effectiveReviewCount ? 10 : 0 },
+    { stars: 3, count: 0, percentage: effectiveReviewCount ? 2 : 0 },
+    { stars: 2, count: 0, percentage: 0 },
+    { stars: 1, count: 0, percentage: 0 }
+  ];
+
+  const ratingLabelFor = (stars) => {
+    if (stars === 5) return 'Heirloom Masterpiece';
+    if (stars === 4) return 'Very Good Craftsmanship';
+    if (stars === 3) return 'Good';
+    if (stars === 2) return 'Fair';
+    return 'Needs Improvement';
+  };
+
+  async function handlePublishReview(e) {
+    e.preventDefault();
+    setReviewError('');
+    if (!isRealSignedIn || !clerkAuth.isSignedIn) {
+      navigate(`/login?redirect=${encodeURIComponent(`/product?id=${product.id}`)}`);
+      return;
+    }
+    const bodyText = reviewBody.trim();
+    if (bodyText.length < 5) {
+      setReviewError('Please write at least 5 characters sharing your feedback on this craft.');
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      if (canAttemptBackend() && clerkAuth.getToken) {
+        const token = await clerkAuth.getToken();
+        if (!token) {
+          throw new Error('Your session expired. Please sign in again to submit a review.');
+        }
+        const ref = product.listingId || product.productId || product.id;
+        await createProductReview(
+          ref,
+          {
+            rating: reviewRating,
+            title: reviewTitle.trim() || null,
+            review_body: bodyText,
+            author_city: reviewAnonymous ? null : reviewCity.trim() || null,
+            is_anonymous: reviewAnonymous
+          },
+          token
+        );
+        await loadProductReviews();
+      } else {
+        addReview(product.id, {
+          stars: reviewRating,
+          title: reviewTitle.trim(),
+          city: reviewAnonymous ? 'India' : reviewCity.trim() || 'India',
+          author: reviewAnonymous ? 'Anonymous Collector' : undefined,
+          text: bodyText
+        });
+      }
+      setReviewTitle('');
+      setReviewBody('');
+      setReviewAnonymous(false);
+      setReviewRating(5);
+      setReviewFormOpen(false);
+      toast('Thank you — your review is now published.', 'success');
+    } catch (err) {
+      setReviewError(err?.message || 'Could not publish your review. Please try again.');
+    } finally {
+      setSubmittingReview(false);
+    }
+  }
+
   const buyNow = () => {
     addToCart(product.id, 1);
     if (isRealSignedIn) {
-      openModal('checkout');
+      navigate('/checkout');
     }
   };
 
@@ -272,11 +424,16 @@ export default function ProductPage() {
                   return (
                     <picture>
                       {avatarSrcSet && (
-                        <source type="image/webp" srcSet={avatarSrcSet} sizes="112px" />
+                        <>
+                          <source type="image/avif" srcSet={srcSetFor(avatarImg, 'avif')} sizes="112px" />
+                          <source type="image/webp" srcSet={avatarSrcSet} sizes="112px" />
+                        </>
                       )}
                       <img
                         loading="lazy"
                         decoding="async"
+                        width="52"
+                        height="52"
                         src={asset(avatarImg)}
                         alt={product.artisan}
                         className="pdp-artisan-avatar-img"
@@ -403,7 +560,7 @@ export default function ProductPage() {
               </div>
               <div className="pdp-trust-tile">
                 <div className="pdp-trust-tile-icon"><IconShield size={14} /></div>
-                <div className="pdp-trust-tile-title">Sovereign Escrow</div>
+                <div className="pdp-trust-tile-title">Razorpay Protected</div>
                 <div className="pdp-trust-tile-desc">Protected Payment</div>
               </div>
             </div>
@@ -412,26 +569,26 @@ export default function ProductPage() {
 
         {/* CraftProof Digital Passport */}
         {craftPassport && (
-          <section style={{ margin: '28px 0 12px' }}>
-            <div className="cp-card" style={{ borderColor: 'rgba(20,56,42,0.22)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-                <div style={{ flex: 1, minWidth: 260 }}>
+          <section className="pdp-passport-section">
+            <div className="cp-card pdp-passport-card">
+              <div className="u-row u-row--between u-row--wrap u-row--gap-4">
+                <div className="pdp-passport-copy">
                   <div className="cp-kicker">CraftProof &middot; Living Digital Craft Passport</div>
-                  <h2 style={{ margin: '0 0 6px', fontSize: '1.25rem', fontFamily: 'var(--font-serif, Georgia, serif)' }}>
+                  <h2 className="pdp-passport-title">
                     Inspect Provenance, Evidence &amp; Fair-Craft Pricing
                   </h2>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+                  <div className="u-row u-row--wrap u-row--gap-2 pdp-passport-tags-row">
                     <span className={`cp-badge cp-badge--${craftPassport.overall_trust_level}`}>
                       {craftPassport.overall_trust_level.replace(/_/g, ' ')}
                     </span>
-                    <span style={{ fontSize: '0.8rem', color: '#4b5563' }}>
-                      Code: <strong style={{ fontFamily: 'monospace' }}>{craftPassport.passport_code}</strong> &middot;{' '}
+                    <span className="pdp-passport-meta">
+                      Code: <strong className="pdp-passport-code">{craftPassport.passport_code}</strong> &middot;{' '}
                       <strong>{craftPassport.summary_counts.verified_count}</strong> verified /{' '}
                       <strong>{craftPassport.summary_counts.total_claims}</strong> total claims
                     </span>
                   </div>
                   {craftPassport.fair_craft_breakdown?.fairness_summary && (
-                    <p style={{ margin: '0 0 10px', fontSize: '0.83rem', color: '#374151' }}>
+                    <p className="pdp-fairness-summary">
                       {craftPassport.fair_craft_breakdown.fairness_summary}
                     </p>
                   )}
@@ -444,16 +601,17 @@ export default function ProductPage() {
                 </div>
                 <Link
                   to={`/passport/${craftPassport.passport_code}`}
-                  className="cp-qr-box"
-                  style={{ textDecoration: 'none' }}
+                  className="cp-qr-box pdp-qr-link"
                   aria-label="Open Craft Passport via QR"
                 >
                   <img
                     src={passportQrSvgUrl(craftPassport.passport_code)}
                     alt={`QR Code for ${craftPassport.passport_code}`}
-                    style={{ width: 96, height: 96 }}
-                  />
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#14382a', fontFamily: 'monospace' }}>
+                    className="pdp-qr-image"
+                    width="96"
+                    height="96"
+                  loading="lazy" decoding="async" />
+                  <span className="pdp-qr-code">
                     {craftPassport.passport_code}
                   </span>
                 </Link>
@@ -462,13 +620,243 @@ export default function ProductPage() {
           </section>
         )}
 
+        {/* Collector Reviews & Write a Review */}
+        <section className="pdp-reviews-section" id="pdp-reviews-section" aria-labelledby="pdp-reviews-heading">
+          <div className="pdp-reviews-card">
+            <div className="pdp-reviews-head">
+              <div>
+                <div className="pdp-section-kicker">COLLECTOR REVIEWS &amp; IMPRESSIONS</div>
+                <h2 className="pdp-section-h2" id="pdp-reviews-heading">
+                  Craft Ratings &amp; Previous Reviews
+                </h2>
+              </div>
+              <button
+                type="button"
+                id="btn-pdp-write-review"
+                className={`pdp-reviews-toggle-btn${reviewFormOpen ? ' is-open' : ''}`}
+                onClick={() => {
+                  setReviewError('');
+                  setReviewFormOpen((prev) => !prev);
+                }}
+              >
+                {reviewFormOpen ? 'Close Review Form' : 'Write a Review'}
+              </button>
+            </div>
+
+            <div className="pdp-reviews-summary">
+              <div className="pdp-reviews-score">
+                <div className="pdp-reviews-score-num">{effectiveRating.toFixed(1)}</div>
+                <div className="pdp-reviews-stars" aria-label={`${effectiveRating.toFixed(1)} out of 5 stars`}>
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <span key={idx}>{idx < Math.round(effectiveRating) ? '★' : '☆'}</span>
+                  ))}
+                </div>
+                <div className="pdp-reviews-count-note">
+                  {effectiveReviewCount} verified {effectiveReviewCount === 1 ? 'rating' : 'ratings'}
+                </div>
+              </div>
+
+              <div className="pdp-rating-bars">
+                {effectiveBreakdown.map((row) => (
+                  <div className="pdp-rating-bar-row" key={row.stars}>
+                    <span>{row.stars} Stars</span>
+                    <div className="pdp-rating-bar-track" aria-hidden="true">
+                      <div className="pdp-rating-bar-fill" style={{ width: `${row.percentage}%` }} />
+                    </div>
+                    <span>{row.percentage}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {reviewFormOpen && (
+              <form className="pdp-review-form" onSubmit={handlePublishReview}>
+                {!isRealSignedIn || !clerkAuth.isSignedIn ? (
+                  <div className="u-row u-row--between u-row--wrap">
+                    <span className="pdp-signin-review-copy">
+                      Sign in with your HunarLink Collector account to publish a verified review for{' '}
+                      <strong>{product.title}</strong>.
+                    </span>
+                    <Link
+                      to={`/login?redirect=${encodeURIComponent(`/product?id=${product.id}`)}`}
+                      className="pdp-reviews-toggle-btn pdp-no-underline"
+                    >
+                      Sign In to Review &rarr;
+                    </Link>
+                  </div>
+                ) : (
+                  <>
+                    <div className="pdp-review-field">
+                      <span className="pdp-review-field-label" id="pdp-rating-label">Your Rating</span>
+                      <div className="pdp-star-picker" role="radiogroup" aria-labelledby="pdp-rating-label">
+                        {[1, 2, 3, 4, 5].map((starVal) => (
+                          <button
+                            key={starVal}
+                            type="button"
+                            className={`pdp-star-btn${reviewRating >= starVal ? ' is-active' : ''}`}
+                            aria-label={`${starVal} star${starVal > 1 ? 's' : ''}`}
+                            aria-pressed={reviewRating === starVal}
+                            onClick={() => setReviewRating(starVal)}
+                          >
+                            ★
+                          </button>
+                        ))}
+                        <span className="pdp-star-label">
+                          {reviewRating} / 5 &mdash; {ratingLabelFor(reviewRating)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pdp-review-form-grid">
+                      <div className="pdp-review-field">
+                        <label htmlFor="pdp-review-title-input">Review Headline (Optional)</label>
+                        <input
+                          id="pdp-review-title-input"
+                          type="text"
+                          className="pdp-review-input"
+                          maxLength={160}
+                          placeholder="e.g. Exquisite hand-knotted weave & richness"
+                          value={reviewTitle}
+                          onChange={(e) => setReviewTitle(e.target.value)}
+                        />
+                      </div>
+                      <div className="pdp-review-field">
+                        <label htmlFor="pdp-review-city-input">Your City (Optional)</label>
+                        <input
+                          id="pdp-review-city-input"
+                          type="text"
+                          className="pdp-review-input"
+                          maxLength={100}
+                          placeholder="e.g. New Delhi"
+                          value={reviewCity}
+                          onChange={(e) => setReviewCity(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pdp-review-field">
+                      <label htmlFor="pdp-review-body-input">Your Review *</label>
+                      <textarea
+                        id="pdp-review-body-input"
+                        rows={3}
+                        required
+                        minLength={5}
+                        maxLength={2000}
+                        className="pdp-review-textarea"
+                        placeholder={`Share your experience with ${product.artisan}'s ${product.title}...`}
+                        value={reviewBody}
+                        onChange={(e) => setReviewBody(e.target.value)}
+                      />
+                    </div>
+
+                    <label className="u-row u-row--gap-2 pdp-anonymous-toggle">
+                      <input
+                        type="checkbox"
+                        id="pdp-review-anonymous-toggle"
+                        checked={reviewAnonymous}
+                        onChange={(e) => setReviewAnonymous(e.target.checked)}
+                      />
+                      <span>Post anonymously as &ldquo;Anonymous Collector&rdquo; (hides your name &amp; city)</span>
+                    </label>
+
+                    {reviewError && <div className="pdp-review-error">{reviewError}</div>}
+
+                    <div className="pdp-review-form-actions">
+                      <button
+                        type="button"
+                        className="pdp-clear-recent-btn"
+                        onClick={() => setReviewFormOpen(false)}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="pdp-reviews-toggle-btn"
+                        disabled={submittingReview}
+                      >
+                        {submittingReview ? 'Publishing Review…' : 'Publish Review'}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
+            )}
+
+            {reviewsLoading && displayedReviews.length === 0 ? (
+              <p className="pdp-review-loading-copy">
+                Loading collector reviews&hellip;
+              </p>
+            ) : displayedReviews.length === 0 ? (
+              <div className="pdp-review-item pdp-review-item--full">
+                <p className="pdp-review-body pdp-review-body--muted">
+                  This craft holds an average rating of <strong>{effectiveRating.toFixed(1)} ★</strong>{' '}
+                  across {effectiveReviewCount} collector acquisitions. Be the first to write a detailed
+                  review above!
+                </p>
+              </div>
+            ) : (
+              <div className="pdp-review-list" id="pdp-review-list">
+                {displayedReviews.map((rev) => (
+                  <article className="pdp-review-item" key={rev.id}>
+                    <div className="pdp-review-item-top">
+                      <div>
+                        <div className="pdp-review-author">{rev.author_name}</div>
+                        <div className="pdp-review-meta">
+                          {rev.author_city || 'India'}
+                          {rev.created_at
+                            ? ` • ${new Date(rev.created_at).toLocaleDateString('en-IN', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric'
+                              })}`
+                            : ''}
+                        </div>
+                      </div>
+                      <span
+                        className={`pdp-review-badge ${
+                          rev.source === 'heritage_archive'
+                            ? 'is-archive'
+                            : rev.is_verified_purchase
+                            ? 'is-verified'
+                            : 'is-collector'
+                        }`}
+                      >
+                        {rev.source === 'heritage_archive'
+                          ? 'Heritage Archive'
+                          : rev.is_verified_purchase
+                          ? 'Verified Purchase'
+                          : 'Collector Review'}
+                      </span>
+                    </div>
+
+                    <div className="pdp-reviews-stars" aria-label={`${rev.rating} out of 5 stars`}>
+                      {Array.from({ length: 5 }).map((_, idx) => (
+                        <span key={idx}>{idx < rev.rating ? '★' : '☆'}</span>
+                      ))}
+                    </div>
+
+                    {rev.title && <h3 className="pdp-review-title">{rev.title}</h3>}
+                    <p className="pdp-review-body">{rev.review_body}</p>
+
+                    {rev.seller_reply && (
+                      <div className="pdp-seller-reply">
+                        <strong>Artisan Workshop Reply:</strong> {rev.seller_reply}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         <section className="pdp-suggestions-section" id="pdp-suggestions-section">
           <div className="pdp-section-header-split">
             <div>
               <div className="pdp-section-kicker">CURATED GUILD SUGGESTIONS</div>
               <h2 className="pdp-section-h2">Similar Valley Masterpieces</h2>
             </div>
-            <span style={{ fontSize: '0.82rem', color: '#64756A' }}>
+            <span className="pdp-suggestions-copy">
               Explore matching authentic Kashmiri craftsmanship
             </span>
           </div>

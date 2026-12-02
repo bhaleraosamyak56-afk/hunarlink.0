@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_log
@@ -37,6 +38,10 @@ from app.integrations.razorpay.signatures import (
     verify_webhook_signature,
 )
 from app.models.base import new_uuid, utcnow
+from app.modules.guardrails.rules.inventory import (
+    consume_order_stock_reservations,
+    release_order_stock_reservations,
+)
 from app.models.core_models import (
     DealerProfile,
     DealerQuote,
@@ -44,6 +49,7 @@ from app.models.core_models import (
     Payment,
     PaymentAttempt,
     PaymentWebhookEvent,
+    Payout,
     Refund,
     RetailOrder,
     RetailOrderItem,
@@ -91,7 +97,7 @@ def _validate_and_calculate_retail_order(
     order_id: str,
     principal: AuthenticatedPrincipal,
 ) -> tuple[RetailOrder, Decimal]:
-    order = db.scalar(select(RetailOrder).where(RetailOrder.id == order_id))
+    order = db.scalar(select(RetailOrder).where(RetailOrder.id == order_id).with_for_update())
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Retail order not found.")
     if order.customer_user_id != principal.user_id:
@@ -171,7 +177,9 @@ def _validate_and_calculate_wholesale_order(
     order_id: str,
     principal: AuthenticatedPrincipal,
 ) -> tuple[WholesaleOrder, Decimal]:
-    order = db.scalar(select(WholesaleOrder).where(WholesaleOrder.id == order_id))
+    order = db.scalar(
+        select(WholesaleOrder).where(WholesaleOrder.id == order_id).with_for_update()
+    )
     if order is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wholesale order not found.")
     if order.buyer_user_id != principal.user_id:
@@ -313,7 +321,7 @@ def create_razorpay_order(
 
     # 4. Prevent duplicate Razorpay orders for the same HunarLink order
     existing_order_payment = repository.get_existing_order_payment(
-        db, payment_purpose=payment_purpose, order_id=order_obj.id
+        db, payment_purpose=payment_purpose, order_id=order_obj.id, for_update=True
     )
     if existing_order_payment is not None:
         if existing_order_payment.payment_status in CAPTURED_OR_POST_CAPTURE:
@@ -356,7 +364,7 @@ def create_razorpay_order(
         amount=authoritative_total,
         captured_amount=Decimal("0.00"),
         currency_code="INR",
-        payment_status="INITIATED",
+        payment_status="CREATED",
         idempotency_key=payload.idempotency_key,
         provider_receipt=order_obj.order_number[:40],
     )
@@ -371,13 +379,15 @@ def create_razorpay_order(
         idempotency_key=payload.idempotency_key,
     )
     db.add(payment)
+    db.flush()
     db.add(attempt)
+    db.flush()
     repository.append_payment_status_history(
         db,
         payment=payment,
         from_status=None,
-        to_status="INITIATED",
-        event_source="API",
+        to_status="CREATED",
+        event_source="CREATE_ORDER",
         actor_user_id=principal.user_id,
         notes="Server-side Razorpay order intent recorded",
     )
@@ -406,9 +416,9 @@ def create_razorpay_order(
         repository.append_payment_status_history(
             db,
             payment=payment,
-            from_status="INITIATED",
+            from_status="CREATED",
             to_status="RECONCILIATION_REQUIRED",
-            event_source="API",
+            event_source="CREATE_ORDER",
             actor_user_id=principal.user_id,
             notes="Razorpay create_order timed out; reconciliation required",
         )
@@ -428,9 +438,9 @@ def create_razorpay_order(
         repository.append_payment_status_history(
             db,
             payment=payment,
-            from_status="INITIATED",
+            from_status="CREATED",
             to_status="FAILED",
-            event_source="API",
+            event_source="CREATE_ORDER",
             actor_user_id=principal.user_id,
             notes="Razorpay explicitly rejected create_order",
         )
@@ -449,9 +459,9 @@ def create_razorpay_order(
     repository.append_payment_status_history(
         db,
         payment=payment,
-        from_status="INITIATED",
+        from_status="CREATED",
         to_status="ORDER_CREATED",
-        event_source="API",
+        event_source="CREATE_ORDER",
         actor_user_id=principal.user_id,
         provider_event_ref=rzp_order.id,
         notes=f"Razorpay order created: {rzp_order.id}",
@@ -471,6 +481,96 @@ def create_razorpay_order(
         payment_status=payment.payment_status,
         idempotent_replay=False,
     )
+
+
+def _ensure_escrow_payouts_for_order(
+    db: Session,
+    order_obj: RetailOrder | WholesaleOrder,
+) -> None:
+    """Record ON_HOLD escrow payout obligations upon verified Razorpay payment capture."""
+    if isinstance(order_obj, RetailOrder):
+        groups = list(
+            db.scalars(
+                select(SellerFulfilmentGroup).where(
+                    SellerFulfilmentGroup.retail_order_id == order_obj.id
+                )
+            ).all()
+        )
+        for group in groups:
+            existing = db.scalar(
+                select(Payout.id).where(
+                    Payout.retail_order_id == order_obj.id,
+                    Payout.seller_profile_id == group.seller_profile_id,
+                )
+            )
+            if existing is not None:
+                continue
+            seller = db.scalar(
+                select(SellerProfile).where(SellerProfile.id == group.seller_profile_id)
+            )
+            if seller is None:
+                continue
+            gross = Decimal(group.group_total_amount or order_obj.total_amount).quantize(
+                Decimal("0.01")
+            )
+            if gross <= Decimal("0.00"):
+                continue
+            fee = (gross * Decimal("0.05")).quantize(Decimal("0.01"))
+            net = (gross - fee).quantize(Decimal("0.01"))
+            db.add(
+                Payout(
+                    id=new_uuid(),
+                    payout_reference=f"PAYOUT-{uuid.uuid4().hex[:10].upper()}",
+                    recipient_type="DIRECT_SELLER",
+                    recipient_user_id=seller.user_id,
+                    seller_profile_id=seller.id,
+                    retail_order_id=order_obj.id,
+                    gross_amount=gross,
+                    platform_fee_amount=fee,
+                    tax_withheld_amount=Decimal("0.00"),
+                    net_payout_amount=net,
+                    currency_code=order_obj.currency_code or "INR",
+                    payout_status="ON_HOLD",
+                )
+            )
+    elif isinstance(order_obj, WholesaleOrder):
+        if order_obj.dealer_quote_id:
+            quote = db.scalar(
+                select(DealerQuote).where(DealerQuote.id == order_obj.dealer_quote_id)
+            )
+            if quote is not None and quote.quote_status == "ACCEPTED":
+                quote.quote_status = "CONVERTED_TO_ORDER"
+
+        existing = db.scalar(
+            select(Payout.id).where(
+                Payout.wholesale_order_id == order_obj.id,
+                Payout.dealer_profile_id == order_obj.dealer_profile_id,
+            )
+        )
+        if existing is None:
+            dealer = db.scalar(
+                select(DealerProfile).where(DealerProfile.id == order_obj.dealer_profile_id)
+            )
+            gross = Decimal(order_obj.total_amount).quantize(Decimal("0.01"))
+            if dealer is not None and gross > Decimal("0.00"):
+                fee = (gross * Decimal("0.05")).quantize(Decimal("0.01"))
+                net = (gross - fee).quantize(Decimal("0.01"))
+                db.add(
+                    Payout(
+                        id=new_uuid(),
+                        payout_reference=f"PAYOUT-{uuid.uuid4().hex[:10].upper()}",
+                        recipient_type="DEALER",
+                        recipient_user_id=dealer.user_id,
+                        dealer_profile_id=dealer.id,
+                        wholesale_order_id=order_obj.id,
+                        gross_amount=gross,
+                        platform_fee_amount=fee,
+                        tax_withheld_amount=Decimal("0.00"),
+                        net_payout_amount=net,
+                        currency_code=order_obj.currency_code or "INR",
+                        payout_status="ON_HOLD",
+                    )
+                )
 
 
 def _apply_verified_capture(
@@ -493,6 +593,20 @@ def _apply_verified_capture(
     if order_obj.fulfilment_status == "PENDING_PAYMENT":
         order_obj.fulfilment_status = "CONFIRMED"
         order_obj.confirmed_at = utcnow()
+
+    _ensure_escrow_payouts_for_order(db, order_obj)
+    if isinstance(order_obj, RetailOrder):
+        consume_order_stock_reservations(
+            db,
+            retail_order_id=order_obj.id,
+            actor_user_id=actor_user_id,
+        )
+    elif isinstance(order_obj, WholesaleOrder):
+        consume_order_stock_reservations(
+            db,
+            wholesale_order_id=order_obj.id,
+            actor_user_id=actor_user_id,
+        )
 
     latest_attempt = repository.get_latest_attempt(db, payment.id)
     if latest_attempt is not None:
@@ -594,6 +708,27 @@ def verify_razorpay_checkout_payment(
         )
 
     rzp_status = rzp_payment.status.lower()
+    # Re-acquire row locks AFTER external Razorpay fetch_payment() I/O
+    payment = repository.get_payment(db, payload.payment_id, for_update=True)
+    assert payment is not None
+    order_obj = repository.get_order_for_payment(db, payment, for_update=True)
+    if order_obj is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Linked order not found.")
+
+    if payment.payment_status in CAPTURED_OR_POST_CAPTURE and payment.provider_payment_id == payload.razorpay_payment_id:
+        return VerifyRazorpayPaymentResponse(
+            payment_id=payment.id,
+            order_scope=order_scope,
+            order_id=order_obj.id,
+            payment_status=payment.payment_status,
+            fulfilment_status=order_obj.fulfilment_status,
+            razorpay_order_id=payment.provider_order_id or "",
+            razorpay_payment_id=payment.provider_payment_id,
+            captured_amount=payment.captured_amount,
+            currency=payment.currency_code,
+            idempotent_replay=True,
+        )
+
     if rzp_status == "captured":
         _apply_verified_capture(
             db,
@@ -631,6 +766,20 @@ def verify_razorpay_checkout_payment(
             payment.payment_status = "FAILED"
             payment.failed_at = utcnow()
             order_obj.payment_status = "FAILED"
+            if isinstance(order_obj, RetailOrder):
+                release_order_stock_reservations(
+                    db,
+                    retail_order_id=order_obj.id,
+                    actor_user_id=principal.user_id,
+                    reason="Razorpay verification reported payment failure; stock released",
+                )
+            elif isinstance(order_obj, WholesaleOrder):
+                release_order_stock_reservations(
+                    db,
+                    wholesale_order_id=order_obj.id,
+                    actor_user_id=principal.user_id,
+                    reason="Razorpay verification reported payment failure; stock released",
+                )
             repository.append_payment_status_history(
                 db,
                 payment=payment,
@@ -641,7 +790,7 @@ def verify_razorpay_checkout_payment(
                 notes=rzp_payment.error_description or "Payment failed at gateway.",
             )
     else:
-        payment.payment_status = "PENDING_VERIFICATION"
+        payment.payment_status = "CHECKOUT_OPENED"
 
     db.commit()
     return VerifyRazorpayPaymentResponse(
@@ -730,13 +879,26 @@ def handle_razorpay_webhook(
         safe_payload_summary_json=safe_summary,
     )
     db.add(webhook_row)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        return WebhookAckResponse(
+            received=True,
+            event_id=event_id,
+            event_type=event_type,
+            processing_status="DUPLICATE_IGNORED",
+        )
 
     payment = None
     if rzp_order_id:
-        payment = repository.get_payment_by_provider_order(db, str(rzp_order_id))
+        payment = repository.get_payment_by_provider_order(
+            db, str(rzp_order_id), for_update=True
+        )
     if payment is None and rzp_payment_id:
-        payment = repository.get_payment_by_provider_payment(db, str(rzp_payment_id))
+        payment = repository.get_payment_by_provider_payment(
+            db, str(rzp_payment_id), for_update=True
+        )
 
     if payment is None:
         webhook_row.processing_status = "IGNORED_UNMATCHED"
@@ -750,16 +912,18 @@ def handle_razorpay_webhook(
         )
 
     webhook_row.payment_id = payment.id
-    order_obj = repository.get_order_for_payment(db, payment)
+    order_obj = repository.get_order_for_payment(db, payment, for_update=True)
 
     if event_type in ("payment.captured", "order.paid"):
-        amount_paise = payment_entity.get("amount") or order_entity.get("amount_paid") or rupees_to_paise(payment.amount)
+        raw_amount = payment_entity.get("amount")
+        if raw_amount is None:
+            raw_amount = order_entity.get("amount_paid")
         currency = str(payment_entity.get("currency") or order_entity.get("currency") or "INR").upper()
         expected_paise = rupees_to_paise(payment.amount)
 
-        if int(amount_paise) != expected_paise or currency != payment.currency_code.upper():
+        if raw_amount is None or int(raw_amount) != expected_paise or currency != payment.currency_code.upper():
             webhook_row.processing_status = "FAILED_AMOUNT_OR_CURRENCY_MISMATCH"
-            webhook_row.error_summary = f"Expected {expected_paise} {payment.currency_code}, got {amount_paise} {currency}"
+            webhook_row.error_summary = f"Expected {expected_paise} {payment.currency_code}, got {raw_amount} {currency}"
             payment.payment_status = "RECONCILIATION_REQUIRED"
         elif order_obj is not None:
             _apply_verified_capture(
@@ -767,7 +931,7 @@ def handle_razorpay_webhook(
                 payment=payment,
                 order_obj=order_obj,
                 provider_payment_id=str(rzp_payment_id or payment.provider_payment_id or ""),
-                captured_amount_rupees=paise_to_rupees(int(amount_paise)),
+                captured_amount_rupees=paise_to_rupees(int(raw_amount)),
                 event_source="WEBHOOK",
             )
             webhook_row.processing_status = "PROCESSED"
@@ -781,6 +945,18 @@ def handle_razorpay_webhook(
             payment.failed_at = utcnow()
             if order_obj is not None:
                 order_obj.payment_status = "FAILED"
+                if isinstance(order_obj, RetailOrder):
+                    release_order_stock_reservations(
+                        db,
+                        retail_order_id=order_obj.id,
+                        reason="Webhook payment.failed; reserved stock released",
+                    )
+                elif isinstance(order_obj, WholesaleOrder):
+                    release_order_stock_reservations(
+                        db,
+                        wholesale_order_id=order_obj.id,
+                        reason="Webhook payment.failed; reserved stock released",
+                    )
             latest_attempt = repository.get_latest_attempt(db, payment.id)
             if latest_attempt is not None:
                 latest_attempt.attempt_status = "FAILED"
@@ -806,7 +982,7 @@ def handle_razorpay_webhook(
                 select(Refund).where(Refund.provider_refund_id == str(provider_refund_id))
             )
         if existing_refund is not None:
-            existing_refund.refund_status = "PROCESSED" if event_type == "refund.processed" else "PROCESSING"
+            existing_refund.refund_status = "PROCESSED" if event_type == "refund.processed" else "PENDING_PROVIDER"
             if event_type == "refund.processed":
                 existing_refund.processed_at = utcnow()
         elif provider_refund_id and refund_amount_paise:
@@ -820,7 +996,7 @@ def handle_razorpay_webhook(
                     refund_type="FULL" if amt >= payment.captured_amount else "PARTIAL",
                     amount=amt,
                     currency_code=payment.currency_code,
-                    refund_status="PROCESSED" if event_type == "refund.processed" else "PROCESSING",
+                    refund_status="PROCESSED" if event_type == "refund.processed" else "PENDING_PROVIDER",
                     reason="Synced from Razorpay refund webhook",
                     initiated_by_user_id=payment.payer_user_id,
                     idempotency_key=f"webhook:{event_id}",
@@ -880,7 +1056,7 @@ def initiate_refund(
             idempotent_replay=True,
         )
 
-    payment = repository.get_payment(db, payment_id)
+    payment = repository.get_payment(db, payment_id, for_update=True)
     if payment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Payment not found.")
     if payment.payment_status not in ("CAPTURED", "PARTIALLY_REFUNDED"):
@@ -921,7 +1097,7 @@ def initiate_refund(
             ),
         )
 
-    # SHORT TRANSACTION #1: record INITIATED refund BEFORE external API call
+    # SHORT TRANSACTION #1: record REQUESTED refund BEFORE external API call
     refund_row = Refund(
         id=new_uuid(),
         refund_reference=f"RFD-{uuid.uuid4().hex[:10].upper()}",
@@ -929,7 +1105,7 @@ def initiate_refund(
         refund_type=payload.refund_type,
         amount=refund_amount,
         currency_code=payment.currency_code,
-        refund_status="INITIATED",
+        refund_status="REQUESTED",
         reason=payload.reason,
         initiated_by_user_id=admin.user_id,
         approved_by_user_id=admin.user_id,
@@ -957,20 +1133,23 @@ def initiate_refund(
             detail=f"Razorpay refund request failed: {exc}",
         ) from exc
 
-    # SHORT TRANSACTION #2: reconcile processed refund & immutable audit log
+    # SHORT TRANSACTION #2: re-lock payment & order after Razorpay refund I/O, reconcile & audit log
+    payment = repository.get_payment(db, payment.id, for_update=True)
+    assert payment is not None
     prev_payment_status = payment.payment_status
     refund_row.provider_refund_id = rzp_refund.id
-    refund_row.refund_status = "PROCESSED" if rzp_refund.status.lower() == "processed" else "PROCESSING"
+    refund_row.refund_status = "PROCESSED" if rzp_refund.status.lower() == "processed" else "PENDING_PROVIDER"
     if refund_row.refund_status == "PROCESSED":
         refund_row.processed_at = utcnow()
+    db.flush()
 
-    new_total_refunded = (already_refunded + refund_amount).quantize(Decimal("0.01"))
+    new_total_refunded = repository.sum_active_and_processed_refunds(db, payment.id)
     if new_total_refunded >= payment.captured_amount:
         payment.payment_status = "REFUNDED"
     else:
         payment.payment_status = "PARTIALLY_REFUNDED"
 
-    order_obj = repository.get_order_for_payment(db, payment)
+    order_obj = repository.get_order_for_payment(db, payment, for_update=True)
     if order_obj is not None:
         order_obj.payment_status = payment.payment_status
 
@@ -979,7 +1158,7 @@ def initiate_refund(
         payment=payment,
         from_status=prev_payment_status,
         to_status=payment.payment_status,
-        event_source="ADMIN_REFUND",
+        event_source="REFUND",
         actor_user_id=admin.user_id,
         provider_event_ref=rzp_refund.id,
         notes=payload.reason,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../state/StoreContext.jsx';
 import {
@@ -17,7 +17,10 @@ import {
 } from '../services/apiClient.js';
 import { IconArrowRight, IconBadgeCheck, IconCheck, IconShield, IconSpark } from '../components/LineIcons.jsx';
 import { hdSrcFor, srcSetFor } from '../data/imageVariants.js';
+import { evaluatePassword } from '../utils/passwordPolicy.js';
+import PasswordChecklist from '../components/PasswordChecklist.jsx';
 import '../styles/portal.css';
+import './AuthPage.inline.css';
 
 function GoogleGlyph() {
   return (
@@ -67,12 +70,26 @@ export default function AuthPage() {
   const [resubmitMode, setResubmitMode] = useState(params.get('edit') === '1');
 
   const [errMsg, setErrMsg] = useState(
-    notRegisteredNotice
-      ? 'No registered HunarLink Artisan account was found for that email. Please register as an Artisan below first.'
-      : ''
+    params.get('role_conflict') === '1'
+      ? params.get('conflict_msg') ||
+          'Role mismatch: this email is registered under a different role in HunarLink.'
+      : notRegisteredNotice
+        ? 'No registered HunarLink Artisan account was found for that email. Please register as an Artisan below first.'
+        : ''
   );
   const [busyProvider, setBusyProvider] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [signInMethod, setSignInMethod] = useState('password'); // 'password' | 'code' | 'forgot'
+  const [forgotStep, setForgotStep] = useState('request'); // 'request' | 'reset'
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [emailStep, setEmailStep] = useState('input'); // 'input' | 'verify'
+  const [pendingFlow, setPendingFlow] = useState('signIn');
+  const [emailBusy, setEmailBusy] = useState(false);
 
   const clerkUser = clerk.clerkUser;
   const signedIn = Boolean(
@@ -80,11 +97,43 @@ export default function AuthPage() {
   );
 
   useEffect(() => {
-    if (params.get('not_registered') === '1') {
-      setAuthMode('register');
+    if (params.get('role_conflict') === '1') {
+      setAuthMode('signin');
+      setPendingFlow('signIn');
+      setEmailStep('input');
+      setCode('');
       setErrMsg(
-        'No registered HunarLink Artisan account was found for that email. Please register as an Artisan below first.'
+        params.get('conflict_msg') ||
+          'Role mismatch: this email is registered under a different role in HunarLink.'
       );
+    } else if (params.get('already_registered') === '1') {
+      setAuthMode('signin');
+      setPendingFlow('signIn');
+      setEmailStep('input');
+      setCode('');
+      setErrMsg(
+        'This account already exists in HunarLink. Switched to Sign In — enter your email & password below to continue.'
+      );
+    } else if (params.get('account_deleted') === '1') {
+      setAuthMode('register');
+      setPendingFlow('signUp');
+      setEmailStep('input');
+      setCode('');
+      setErrMsg(
+        'Your previous HunarLink Artisan account was permanently deleted. Register below with email & password to create a new account.'
+      );
+    } else if (params.get('not_registered') === '1') {
+      setAuthMode('register');
+      setPendingFlow('signUp');
+      setEmailStep('input');
+      setCode('');
+      setErrMsg(
+        'No registered HunarLink Artisan account was found for that email. Register with your email & password below first.'
+      );
+    } else if (params.get('mode') === 'register' || params.get('mode') === 'signup') {
+      setAuthMode('register');
+    } else if (params.get('mode') === 'signin') {
+      setAuthMode('signin');
     }
   }, [params]);
   const clerkEmail = clerkUser?.primaryEmailAddress?.emailAddress || '';
@@ -115,8 +164,13 @@ export default function AuthPage() {
     };
   }, [cardPreviewUrl]);
 
-  const refreshLiveApplicationStatus = useCallback(async () => {
+  const autoCheckedUserIdRef = useRef('');
+  const checkingDbRef = useRef(false);
+
+  const refreshLiveApplicationStatus = useCallback(async (forceRefresh = false) => {
     if (!signedIn || !clerkUser) return;
+    if (checkingDbRef.current && !forceRefresh) return;
+    checkingDbRef.current = true;
     setCheckingDbStatus(true);
     try {
       if (canAttemptBackend() && clerk.getToken) {
@@ -156,27 +210,41 @@ export default function AuthPage() {
             reviewDecisionNotes: sp.review_decision_notes || null
           };
           saveClerkArtisanProfile(clerkUser.id, profileToSave);
-          setUser(
-            {
-              id: clerkUser.id,
-              clerkUserId: clerkUser.id,
-              name: me?.display_name || clerkName || sp.store_name,
-              fullName: me?.display_name || clerkName || sp.store_name,
-              email: me?.email || clerkEmail,
-              phone: me.phone || '',
-              role: 'artisan',
-              isLoggedIn: true,
-              authProvider: 'clerk',
-              sellerProfile: sp,
-              ...profileToSave
-            },
-            { silent: true }
-          );
+
+          const needsUserUpdate =
+            !storeUser ||
+            Boolean(storeUser.artisanVerified) !== isApproved ||
+            storeUser.verificationStatus !== sp.verification_status ||
+            storeUser.profileStatus !== sp.profile_status ||
+            storeUser.sellerProfileId !== sp.seller_profile_id ||
+            storeUser.applicationNumber !== (sp.latest_application_number || null) ||
+            storeUser.business !== (sp.store_name || '');
+
+          if (needsUserUpdate) {
+            setUser(
+              {
+                id: clerkUser.id,
+                clerkUserId: clerkUser.id,
+                name: me?.display_name || clerkName || sp.store_name,
+                fullName: me?.display_name || clerkName || sp.store_name,
+                email: me?.email || clerkEmail,
+                phone: me.phone || '',
+                role: 'artisan',
+                isLoggedIn: true,
+                authProvider: 'clerk',
+                sellerProfile: sp,
+                ...profileToSave
+              },
+              { silent: true }
+            );
+          }
 
           if (isApproved && params.get('edit') !== '1') {
             toast('Your Artisan Workshop has been verified by Admin! Entering Seller Studio.', 'success');
             await hydrateFromBackend(token);
             navigate('/seller', { replace: true });
+          } else if (forceRefresh && !isApproved) {
+            toast(`Status: ${sp.verification_status} — still awaiting Admin review in /admin.`, 'default');
           }
         }
       } else {
@@ -188,14 +256,19 @@ export default function AuthPage() {
     } catch {
       /* User may not be synced yet; Step 2 submission will sync them first */
     } finally {
+      checkingDbRef.current = false;
       setCheckingDbStatus(false);
     }
-  }, [signedIn, clerkUser, clerk, clerkName, clerkEmail, params, navigate, setUser, toast, hydrateFromBackend]);
+  }, [signedIn, clerkUser, clerk, storeUser, clerkName, clerkEmail, params, navigate, setUser, toast, hydrateFromBackend]);
 
   useEffect(() => {
-    if (signedIn && clerkUser) {
-      refreshLiveApplicationStatus();
+    if (!signedIn || !clerkUser?.id) {
+      autoCheckedUserIdRef.current = '';
+      return;
     }
+    if (autoCheckedUserIdRef.current === clerkUser.id) return;
+    autoCheckedUserIdRef.current = clerkUser.id;
+    refreshLiveApplicationStatus();
   }, [signedIn, clerkUser?.id, refreshLiveApplicationStatus]);
 
   function handleCardFileChange(e) {
@@ -245,6 +318,193 @@ export default function AuthPage() {
     } catch (err) {
       setBusyProvider(null);
       setErrMsg(err?.message || 'Sign-in could not start.');
+    }
+  }
+
+  async function handlePasswordSignIn(e) {
+    e.preventDefault();
+    if (!clerk.signInWithPassword) {
+      setErrMsg('Clerk password authentication is unavailable.');
+      return;
+    }
+    setErrMsg('');
+    setEmailBusy(true);
+    try {
+      const res = await clerk.signInWithPassword(email, password, 'artisan');
+      if (res?.status === 'complete') {
+        navigate('/auth?tab=verify', { replace: true });
+        return;
+      }
+      if (res?.status === 'needs_email_code' || res?.status === 'needs_second_factor') {
+        setPendingFlow('signIn');
+        setEmailStep('verify');
+      }
+    } catch (err) {
+      if (err?.code === 'NOT_REGISTERED') {
+        setAuthMode('register');
+        setEmailStep('input');
+        setErrMsg(
+          err.message ||
+            'No registered HunarLink Artisan account was found for that email. Register with your email & password below.'
+        );
+      } else {
+        setErrMsg(err?.message || 'Invalid email or password.');
+      }
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleSendCode(e) {
+    e.preventDefault();
+    if (!clerk.sendEmailCode) {
+      setErrMsg('Clerk email authentication is unavailable.');
+      return;
+    }
+    if (authMode === 'register') {
+      const pwCheck = evaluatePassword(password);
+      if (!pwCheck.isValid) {
+        setErrMsg(pwCheck.errorMessage);
+        return;
+      }
+    }
+    setErrMsg('');
+    setEmailBusy(true);
+    try {
+      const res = await clerk.sendEmailCode(
+        email,
+        'artisan',
+        authMode === 'register' ? 'signup' : 'signin',
+        authMode === 'register' ? password : ''
+      );
+      if (res?.flow === 'complete') {
+        navigate('/auth?tab=verify', { replace: true });
+        return;
+      }
+      setPendingFlow(res.flow || (authMode === 'register' ? 'signUp' : 'signIn'));
+      setEmailStep('verify');
+    } catch (err) {
+      if (err?.code === 'ALREADY_REGISTERED') {
+        setAuthMode('signin');
+        setEmailStep('input');
+        setErrMsg(
+          err.message ||
+            'This email already exists in HunarLink. Switched to Sign In — please sign in below.'
+        );
+      } else if (err?.code === 'NOT_REGISTERED') {
+        setAuthMode('register');
+        setEmailStep('input');
+        setErrMsg(
+          err.message ||
+            'No registered HunarLink Artisan account was found for that email. Register with your email & password below.'
+        );
+      } else {
+        setErrMsg(err?.message || 'Could not send email verification code.');
+      }
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleVerifyCode(e) {
+    e.preventDefault();
+    if (!clerk.verifyEmailCode) return;
+    if (pendingFlow === 'signUp' && password && !evaluatePassword(password).isValid) {
+      setErrMsg(evaluatePassword(password).errorMessage);
+      return;
+    }
+    setErrMsg('');
+    setEmailBusy(true);
+    try {
+      await clerk.verifyEmailCode(code, pendingFlow, password);
+      setEmailStep('input');
+      setCode('');
+      navigate('/auth?tab=verify', { replace: true });
+    } catch (err) {
+      if (err?.code === 'SWITCH_TO_SIGNIN') {
+        setAuthMode('signin');
+        setPendingFlow('signIn');
+        setEmailStep('input');
+        setCode('');
+        setErrMsg(err.message);
+      } else {
+        setErrMsg(err?.message || 'Invalid or expired verification code.');
+      }
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleSendPasswordResetCode(e) {
+    e.preventDefault();
+    if (!clerk.sendPasswordResetCode) {
+      setErrMsg('Clerk password reset is unavailable.');
+      return;
+    }
+    setErrMsg('');
+    setEmailBusy(true);
+    try {
+      await clerk.sendPasswordResetCode(email, 'artisan');
+      setCode('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setForgotStep('reset');
+      toast('Password reset code sent to your email.', 'success');
+    } catch (err) {
+      if (err?.code === 'NOT_REGISTERED') {
+        setAuthMode('register');
+        setSignInMethod('password');
+        setForgotStep('request');
+        setErrMsg(
+          err.message ||
+            'No registered HunarLink Artisan account was found for that email. Register below.'
+        );
+      } else {
+        setErrMsg(err?.message || 'Could not send password reset code.');
+      }
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handleCompletePasswordReset(e) {
+    e.preventDefault();
+    if (!clerk.completePasswordReset) {
+      setErrMsg('Clerk password reset is unavailable.');
+      return;
+    }
+    const pwCheck = evaluatePassword(newPassword);
+    if (!pwCheck.isValid) {
+      setErrMsg(pwCheck.errorMessage);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrMsg('New password and confirmation do not match.');
+      return;
+    }
+    setErrMsg('');
+    setEmailBusy(true);
+    try {
+      const res = await clerk.completePasswordReset(code, newPassword);
+      if (res?.status === 'needs_second_factor') {
+        setPendingFlow('signIn');
+        setSignInMethod('code');
+        setEmailStep('verify');
+        setCode('');
+        toast('Password updated! Enter the 2FA verification code sent to your email.', 'success');
+        return;
+      }
+      setForgotStep('request');
+      setSignInMethod('password');
+      setCode('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast('Password updated & signed in!', 'success');
+      navigate('/auth?tab=verify', { replace: true });
+    } catch (err) {
+      setErrMsg(err?.message || 'Could not reset password.');
+    } finally {
+      setEmailBusy(false);
     }
   }
 
@@ -407,8 +667,9 @@ export default function AuthPage() {
               src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
               alt=""
               className="up-emblem-mark"
+              width="33"
               height="38"
-            />
+            loading="eager" decoding="async" />
             <div>
               <div className="up-brand-title">HunarLink</div>
               <div className="up-brand-sub">Artisan Onboarding &amp; GI Verification</div>
@@ -441,17 +702,28 @@ export default function AuthPage() {
         <div className="login-ambient" aria-hidden="true">
           <picture>
             {srcSetFor('img/artisan-loom-light.jpg') && (
-              <source
-                type="image/webp"
-                srcSet={srcSetFor('img/artisan-loom-light.jpg')}
-                sizes="100vw"
-              />
+              <>
+                <source
+                  type="image/avif"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif')}
+                  sizes="100vw"
+                />
+                <source
+                  type="image/webp"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg')}
+                  sizes="100vw"
+                />
+              </>
             )}
             <img
               className="login-ambient-img"
               src={`${import.meta.env.BASE_URL}img/artisan-loom-light.jpg`}
+              srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif') || undefined}
+              sizes="100vw"
+              width="1774"
+              height="887"
               alt=""
-            />
+            loading="lazy" decoding="async" />
           </picture>
         </div>
 
@@ -491,12 +763,12 @@ export default function AuthPage() {
                   </h2>
                   <p className="login-sub">
                     {authMode === 'register'
-                      ? 'New artisans register below. Already registered in our DB? Switch to Sign In — existing accounts cannot re-register.'
-                      : 'Sign in with Google or Apple. Unverified artisans proceed straight to Verification.'}
+                      ? 'Register with email & password (or Google / Apple) below, then complete Workshop & GI verification.'
+                      : 'Sign in with your email & password (or Google / Apple). Unverified artisans proceed straight to Verification.'}
                   </p>
                 </div>
 
-                <div className="seg" style={{ marginBottom: '0.9rem' }}>
+                <div className="seg pages-authpage-static-001" >
                   <span className="seg-label">Action</span>
                   <div className="seg-track">
                     <button
@@ -504,6 +776,10 @@ export default function AuthPage() {
                       className={`seg-btn${authMode === 'signin' ? ' is-on' : ''}`}
                       onClick={() => {
                         setAuthMode('signin');
+                        setSignInMethod('password');
+                        setForgotStep('request');
+                        setEmailStep('input');
+                        setCode('');
                         setErrMsg('');
                       }}
                     >
@@ -514,6 +790,10 @@ export default function AuthPage() {
                       className={`seg-btn${authMode === 'register' ? ' is-on' : ''}`}
                       onClick={() => {
                         setAuthMode('register');
+                        setSignInMethod('password');
+                        setForgotStep('request');
+                        setEmailStep('input');
+                        setCode('');
                         setErrMsg('');
                       }}
                     >
@@ -523,12 +803,307 @@ export default function AuthPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show" role="alert" style={{ marginBottom: '0.85rem' }}>
+                  <div className="login-error show pages-authpage-static-002" role="alert" >
                     {errMsg}
                   </div>
                 )}
                 {clerk.enabled ? (
                   <div className="login-social-section">
+                    {emailStep === 'input' ? (
+                      authMode === 'signin' && signInMethod === 'forgot' ? (
+                        forgotStep === 'request' ? (
+                          <form onSubmit={handleSendPasswordResetCode}>
+                            <div className="form-field">
+                              <label className="up-label" htmlFor="artisan-clerk-forgot-email-input">
+                                Account Email Address *
+                              </label>
+                              <input
+                                id="artisan-clerk-forgot-email-input"
+                                type="email"
+                                className="up-input"
+                                placeholder="artisan@example.com"
+                                required
+                                autoComplete="email"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                              />
+                            </div>
+                            <button
+                              type="submit"
+                              className="btn-orange pages-authpage-static-003"
+                              disabled={emailBusy}>
+                              <IconShield size={15} />
+                              {emailBusy ? 'Sending reset code…' : 'Send Password Reset Code'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-orange-outline pages-authpage-static-004"
+                              onClick={() => {
+                                setSignInMethod('password');
+                                setForgotStep('request');
+                                setErrMsg('');
+                              }}>
+                              Back to Sign In
+                            </button>
+                          </form>
+                        ) : (
+                          <form onSubmit={handleCompletePasswordReset}>
+                            <div className="form-field">
+                              <label className="up-label" htmlFor="artisan-clerk-reset-code-input">
+                                6-Digit Reset Code sent to {email} *
+                              </label>
+                              <input
+                                id="artisan-clerk-reset-code-input"
+                                type="text"
+                                inputMode="numeric"
+                                className="up-input"
+                                placeholder="Enter 6-digit reset code"
+                                required
+                                autoComplete="one-time-code"
+                                value={code}
+                                onChange={(e) => setCode(e.target.value)}
+                              />
+                            </div>
+                            <div className="form-field">
+                              <label className="up-label" htmlFor="artisan-clerk-reset-new-password-input">
+                                New Password *
+                              </label>
+                              <input
+                                id="artisan-clerk-reset-new-password-input"
+                                type="password"
+                                className="up-input"
+                                placeholder="Create a new strong password"
+                                required
+                                minLength={8}
+                                autoComplete="new-password"
+                                value={newPassword}
+                                onChange={(e) => setNewPassword(e.target.value)}
+                              />
+                              <PasswordChecklist password={newPassword} confirmPassword={confirmPassword} />
+                            </div>
+                            <div className="form-field">
+                              <label className="up-label" htmlFor="artisan-clerk-reset-confirm-password-input">
+                                Confirm New Password *
+                              </label>
+                              <input
+                                id="artisan-clerk-reset-confirm-password-input"
+                                type="password"
+                                className="up-input"
+                                placeholder="Re-enter your new password"
+                                required
+                                minLength={8}
+                                autoComplete="new-password"
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                              />
+                            </div>
+                            <button
+                              type="submit"
+                              className="btn-orange pages-authpage-static-003"
+                              disabled={emailBusy}>
+                              <IconCheck size={15} />
+                              {emailBusy ? 'Updating password…' : 'Reset Password & Sign In'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-orange-outline pages-authpage-static-004"
+                              onClick={() => {
+                                setForgotStep('request');
+                                setCode('');
+                                setErrMsg('');
+                              }}>
+                              Resend code or change email
+                            </button>
+                          </form>
+                        )
+                      ) : authMode === 'signin' && signInMethod === 'password' ? (
+                        <form onSubmit={handlePasswordSignIn}>
+                          <div className="form-field">
+                            <label className="up-label" htmlFor="artisan-clerk-email-input">
+                              Email Address *
+                            </label>
+                            <input
+                              id="artisan-clerk-email-input"
+                              type="email"
+                              className="up-input"
+                              placeholder="artisan@example.com"
+                              required
+                              autoComplete="email"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                            />
+                          </div>
+                          <div className="form-field">
+                            <div className="pages-authpage-static-005" >
+                              <label className="up-label pages-authpage-static-006" htmlFor="artisan-clerk-password-input" >
+                                Password *
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSignInMethod('forgot');
+                                  setForgotStep('request');
+                                  setCode('');
+                                  setErrMsg('');
+                                }} className="pages-authpage-static-007">
+                                Forgot password?
+                              </button>
+                            </div>
+                            <input
+                              id="artisan-clerk-password-input"
+                              type="password"
+                              className="up-input"
+                              placeholder="Enter your password"
+                              required
+                              autoComplete="current-password"
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            className="btn-orange pages-authpage-static-003"
+                            disabled={emailBusy}>
+                            <IconShield size={15} />
+                            {emailBusy ? 'Signing in…' : 'Sign In with Email & Password'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-orange-outline pages-authpage-static-004"
+                            onClick={() => {
+                              setSignInMethod('code');
+                              setErrMsg('');
+                            }}>
+                            Sign in with 6-digit email code instead
+                          </button>
+                        </form>
+                      ) : (
+                        <form onSubmit={handleSendCode}>
+                          <div className="form-field">
+                            <label className="up-label" htmlFor="artisan-clerk-email-input">
+                              Email Address *
+                            </label>
+                            <input
+                              id="artisan-clerk-email-input"
+                              type="email"
+                              className="up-input"
+                              placeholder="artisan@example.com"
+                              required
+                              autoComplete="email"
+                              value={email}
+                              onChange={(e) => setEmail(e.target.value)}
+                            />
+                          </div>
+                          {authMode === 'register' && (
+                            <div className="form-field">
+                              <label className="up-label" htmlFor="artisan-clerk-reg-password-input">
+                                Create Password *
+                              </label>
+                              <input
+                                id="artisan-clerk-reg-password-input"
+                                type="password"
+                                className="up-input"
+                                placeholder="Create a strong password"
+                                required
+                                minLength={8}
+                                autoComplete="new-password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                              />
+                              <PasswordChecklist password={password} />
+                            </div>
+                          )}
+                          <button
+                            type="submit"
+                            className="btn-orange pages-authpage-static-003"
+                            disabled={emailBusy}>
+                            <IconShield size={15} />
+                            {emailBusy
+                              ? authMode === 'register'
+                                ? 'Creating account & sending verification code…'
+                                : 'Checking database & sending code…'
+                              : authMode === 'register'
+                                ? 'Register with Email & Password'
+                                : 'Send Sign-In Code'}
+                          </button>
+                          {authMode === 'signin' && (
+                            <button
+                              type="button"
+                              className="btn-orange-outline pages-authpage-static-004"
+                              onClick={() => {
+                                setSignInMethod('password');
+                                setErrMsg('');
+                              }}>
+                              Sign in with Email &amp; Password instead
+                            </button>
+                          )}
+                        </form>
+                      )
+                    ) : (
+                      <form onSubmit={handleVerifyCode}>
+                        <div className="form-field">
+                          <label className="up-label" htmlFor="artisan-clerk-code-input">
+                            6-Digit Verification Code sent to {email} *
+                          </label>
+                          <input
+                            id="artisan-clerk-code-input"
+                            type="text"
+                            inputMode="numeric"
+                            className="up-input"
+                            placeholder="Enter 6-digit code"
+                            required
+                            autoComplete="one-time-code"
+                            value={code}
+                            onChange={(e) => setCode(e.target.value)}
+                          />
+                        </div>
+                        {pendingFlow === 'signUp' && !evaluatePassword(password).isValid && (
+                          <div className="form-field">
+                            <label className="up-label" htmlFor="artisan-clerk-verify-password-input">
+                              Create Password *
+                            </label>
+                            <input
+                              id="artisan-clerk-verify-password-input"
+                              type="password"
+                              className="up-input"
+                              placeholder="Create a strong password"
+                              required
+                              minLength={8}
+                              autoComplete="new-password"
+                              value={password}
+                              onChange={(e) => setPassword(e.target.value)}
+                            />
+                            <PasswordChecklist password={password} />
+                          </div>
+                        )}
+                        <button
+                          type="submit"
+                          className="btn-orange pages-authpage-static-008"
+                          disabled={emailBusy}>
+                          <IconCheck size={15} />
+                          {emailBusy
+                            ? 'Verifying code…'
+                            : authMode === 'register'
+                              ? 'Verify Email & Continue to Workshop Setup'
+                              : 'Verify & Sign In'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-orange-outline pages-authpage-static-004"
+                          onClick={() => {
+                            setEmailStep('input');
+                            setCode('');
+                            setErrMsg('');
+                          }}>
+                          Use a different email
+                        </button>
+                      </form>
+                    )}
+
+                    <div className="login-social-divider" aria-hidden="true">
+                      <span>or continue with</span>
+                    </div>
+
                     <div className="login-social-stack">
                       <button
                         type="button"
@@ -561,13 +1136,6 @@ export default function AuthPage() {
                         </span>
                       </button>
                     </div>
-                    <p className="login-footer-note" style={{ marginTop: '0.85rem' }}>
-                      Prefer email code? Use{' '}
-                      <Link to={`/login?role=artisan&mode=${authMode}`}>
-                        Artisan Email {authMode === 'register' ? 'Registration' : 'Sign In'}
-                      </Link>
-                      .
-                    </p>
                   </div>
                 ) : (
                   <div className="login-error show" role="alert">
@@ -578,20 +1146,7 @@ export default function AuthPage() {
             ) : isPendingReview ? (
               <div>
                 <div className="login-head">
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      padding: '0.25rem 0.65rem',
-                      borderRadius: '999px',
-                      background: 'rgba(199, 91, 57, 0.12)',
-                      color: '#a34121',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      letterSpacing: '0.04em',
-                      textTransform: 'uppercase',
-                      marginBottom: '0.6rem'
-                    }}
-                  >
+                  <span className="pages-authpage-static-009">
                     ● Staged in Database • Awaiting Admin Verification
                   </span>
                   <h2 className="login-title">Application Under Admin Review</h2>
@@ -603,24 +1158,14 @@ export default function AuthPage() {
                   </p>
                 </div>
 
-                <div
-                  style={{
-                    background: '#faf6f0',
-                    border: '1px solid rgba(0,0,0,0.08)',
-                    borderRadius: '10px',
-                    padding: '0.9rem 1rem',
-                    fontSize: '0.85rem',
-                    marginBottom: '1rem',
-                    lineHeight: 1.65
-                  }}
-                >
+                <div className="pages-authpage-static-010">
                   <div>
                     <strong>Application #:</strong>{' '}
                     <code>{dbSellerProfile.latest_application_number || 'SUBMITTED'}</code>
                   </div>
                   <div>
                     <strong>Assigned Artisan UUID:</strong>{' '}
-                    <code style={{ fontSize: '0.78rem' }}>{dbSellerProfile.seller_profile_id}</code>
+                    <code className="pages-authpage-static-011" >{dbSellerProfile.seller_profile_id}</code>
                   </div>
                   <div>
                     <strong>Track:</strong>{' '}
@@ -639,14 +1184,12 @@ export default function AuthPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                <div className="pages-authpage-static-012" >
                   <button
                     type="button"
-                    className="btn-orange"
-                    style={{ flex: 1, justifyContent: 'center' }}
+                    className="btn-orange pages-authpage-static-013"
                     disabled={checkingDbStatus}
-                    onClick={refreshLiveApplicationStatus}
-                  >
+                    onClick={() => refreshLiveApplicationStatus(true)}>
                     {checkingDbStatus ? 'Checking Database…' : 'Check Approval Status'}
                   </button>
                   <button
@@ -668,16 +1211,14 @@ export default function AuthPage() {
                   </p>
                 </div>
                 {dbSellerProfile.review_decision_notes && (
-                  <div className="login-error show" style={{ marginBottom: '1rem' }}>
+                  <div className="login-error show pages-authpage-static-014" >
                     <strong>Admin Note:</strong> {dbSellerProfile.review_decision_notes}
                   </div>
                 )}
                 <button
                   type="button"
-                  className="btn-orange"
-                  style={{ width: '100%', justifyContent: 'center' }}
-                  onClick={() => setResubmitMode(true)}
-                >
+                  className="btn-orange pages-authpage-static-008"
+                  onClick={() => setResubmitMode(true)}>
                   Submit Updated Artisan Card &amp; Details
                 </button>
               </div>
@@ -691,12 +1232,12 @@ export default function AuthPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show" role="alert" style={{ marginBottom: '0.85rem' }}>
+                  <div className="login-error show pages-authpage-static-002" role="alert" >
                     {errMsg}
                   </div>
                 )}
 
-                <div className="seg" style={{ marginBottom: '1rem' }}>
+                <div className="seg pages-authpage-static-014" >
                   <span className="seg-label">Track</span>
                   <div className="seg-track">
                     <button
@@ -822,44 +1363,28 @@ export default function AuthPage() {
                       className="up-input"
                       onChange={handleCardFileChange}
                     />
-                    <span style={{ display: 'block', fontSize: '0.76rem', opacity: 0.75, marginTop: '0.28rem' }}>
+                    <span className="pages-authpage-static-015" >
                       Sent directly to private DB storage for Admin verification before activating your artisan profile.
                     </span>
                   </div>
                 )}
 
                 {cardFile && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.75rem',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      background: '#f7f3ec',
-                      border: '1px solid rgba(0,0,0,0.08)',
-                      marginBottom: '0.75rem',
-                      fontSize: '0.8rem'
-                    }}
-                  >
+                  <div className="pages-authpage-static-016">
                     {cardPreviewUrl && (
                       <img
                         src={cardPreviewUrl}
                         alt="Artisan card preview"
-                        style={{
-                          width: '54px',
-                          height: '40px',
-                          objectFit: 'cover',
-                          borderRadius: '5px',
-                          border: '1px solid rgba(0,0,0,0.12)'
-                        }}
-                      />
+                        className="pages-authpage-static-017"
+                        width="54"
+                        height="40"
+                      loading="lazy" decoding="async" />
                     )}
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div className="pages-authpage-static-018" >
+                      <div className="pages-authpage-static-019" >
                         {cardFile.name}
                       </div>
-                      <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>
+                      <div className="pages-authpage-static-020" >
                         {(cardFile.size / 1024).toFixed(1)} KB • Ready for ASIGS malware &amp; signature scan
                       </div>
                     </div>
@@ -880,15 +1405,7 @@ export default function AuthPage() {
                   />
                 </div>
 
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '0.5rem',
-                    fontSize: '0.84rem',
-                    margin: '0.75rem 0 1rem'
-                  }}
-                >
+                <label className="pages-authpage-static-021">
                   <input
                     type="checkbox"
                     checked={form.terms}
@@ -902,10 +1419,8 @@ export default function AuthPage() {
 
                 <button
                   type="submit"
-                  className="btn-orange"
-                  style={{ width: '100%', justifyContent: 'center' }}
-                  disabled={submitting}
-                >
+                  className="btn-orange pages-authpage-static-008"
+                  disabled={submitting}>
                   <IconCheck size={15} />
                   {submitting ? 'Uploading & staging in DB…' : 'Submit for Admin Verification'}
                   <IconArrowRight size={14} />

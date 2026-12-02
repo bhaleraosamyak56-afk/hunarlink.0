@@ -136,12 +136,36 @@ def install_mysql_schema(mysql_url: str) -> None:
                 print(f"      Installer complete: {applied} statements applied, {skipped_existing} already existed.")
             else:
                 print("      NOTE: hunarlink_mysql_full_install.sql not found; creating ORM tables directly.")
+
+            sql_dir = REPO_ROOT / "hunarlink-database" / "sql"
+            for ext_name in (
+                "14_craftproof_and_demand_bridge.sql",
+                "15_role_registration_and_login_views.sql",
+                "16_dpdp_consents_and_privacy_controls.sql",
+                "17_security_preferences_and_mfa.sql",
+            ):
+                ext_path = sql_dir / ext_name
+                if not ext_path.exists():
+                    continue
+                for stmt in split_mysql_statements(ext_path.read_text(encoding="utf-8")):
+                    upper = stmt.lstrip().upper()
+                    if upper.startswith("CREATE DATABASE") or upper.startswith("USE "):
+                        continue
+                    try:
+                        cur.execute(stmt)
+                    except pymysql.MySQLError as exc:
+                        if exc.args and exc.args[0] in (1050, 1061, 1304, 1359):
+                            continue
+                        raise
     finally:
         conn.close()
 
-    # Ensure ASIGS guardrail tables + admin_credentials + alembic_version exist cleanly
+    # Ensure ASIGS guardrail tables + admin_credentials + account_role + views exist cleanly
     engine = create_engine(mysql_url, pool_pre_ping=True, future=True)
     Base.metadata.create_all(bind=engine, checkfirst=True)
+    from app.modules.auth.role_views import ensure_login_tracking_and_views
+
+    ensure_login_tracking_and_views(engine)
     with engine.begin() as c:
         c.execute(
             text(
@@ -153,7 +177,7 @@ def install_mysql_schema(mysql_url: str) -> None:
         c.execute(text("DELETE FROM alembic_version"))
         c.execute(
             text("INSERT INTO alembic_version (version_num) VALUES (:ver)"),
-            {"ver": "0003_add_admin_credentials"},
+            {"ver": "0010_add_craft_unboxing_verifications"},
         )
     inspector = inspect(engine)
     tables = inspector.get_table_names()
@@ -223,9 +247,12 @@ def migrate_sqlite_to_mysql(sqlite_path: pathlib.Path, mysql_url: str) -> None:
         (core_models.User, ("id", "email", "clerk_user_id")),
         (core_models.UserRoleAssignment, ("id",)),
         (core_models.UserAddress, ("id",)),
+        (core_models.UserConsent, ("id",)),
+        (core_models.UserPreference, ("id", "user_id")),
         (core_models.AdminProfile, ("id", "user_id")),
         (core_models.AdminUserRole, ("id",)),
         (core_models.AdminCredential, ("id", "user_id", "email")),
+        (core_models.AdminSecurityState, ("id", "user_id")),
         (core_models.SellerProfile, ("id", "store_slug")),
         (core_models.SellerVerificationApplication, ("id", "application_number")),
         (core_models.SellerDocument, ("id", "storage_key")),
@@ -234,6 +261,8 @@ def migrate_sqlite_to_mysql(sqlite_path: pathlib.Path, mysql_url: str) -> None:
         (core_models.ProductVariant, ("id", "variant_sku")),
         (core_models.ProductImage, ("id",)),
         (core_models.SellerProductListing, ("id",)),
+        (core_models.Wishlist, ("id",)),
+        (core_models.WishlistItem, ("id",)),
         (core_models.RetailOrder, ("id", "order_number")),
         (core_models.RetailOrderItem, ("id",)),
         (core_models.Payment, ("id", "payment_reference")),

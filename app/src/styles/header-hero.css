@@ -1,0 +1,421 @@
+/* Focused token application for the storefront header, hero, and shared buttons. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--color-ivory);
+  border-bottom: 1px solid var(--color-border);
+  transition: box-shadow var(--duration-standard) var(--ease-standard);
+}
+
+.site-header .header-inner {
+  min-height: var(--header-h);
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.site-header .brand-logo {
+  gap: var(--space-3);
+}
+
+.site-header .brand-title {
+  color: var(--color-primary-900);
+  font-family: var(--font-display);
+}
+
+.site-header .brand-subtitle {
+  color: var(--color-text-500);
+  gap: var(--space-2);
+}
+
+.site-header .header-divider {
+  margin-inline: var(--space-4);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--color-border-strong) 26%,
+    var(--color-border-strong) 74%,
+    transparent
+  );
+}
+
+.site-header .header-search-box {
+  border-color: var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.site-header .header-search-box:focus-within {
+  border-color: var(--color-primary-700);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary-700) 14%, transparent);
+}
+
+.site-header .header-controls {
+  gap: var(--space-3);
+}
+
+.site-header .icon-badge-btn {
+  color: var(--color-primary-800);
+  border-color: var(--color-border);
+  border-radius: var(--radius-pill);
+  transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.site-header .icon-badge-btn:hover {
+  color: var(--color-primary-950);
+  background: var(--color-primary-50);
+}
+
+.site-header .badge-counter {
+  background: var(--color-primary-900);
+  box-shadow: 0 0 0 2px var(--color-ivory);
+}
+
+.site-header .badge-counter.gold {
+  background: var(--color-accent-600);
+}
+
+.site-header .profile-avatar-btn {
+  border-color: var(--color-accent-500);
+}
+
+.site-header .profile-menu {
+  border-color: var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.site-header .profile-menu-item {
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-700);
+  transition: color var(--duration-fast) ease, background-color var(--duration-fast) ease;
+}
+
+.site-header .profile-menu-item:hover {
+  color: var(--color-primary-900);
+  background: var(--color-primary-50);
+}
+
+.site-header .profile-menu-item--signout {
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-700);
+}
+
+.site-header .header-menu-toggle {
+  display: none;
+  width: 2.5rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-primary-900);
+  background: var(--color-surface);
+}
+
+.site-header .header-menu-toggle:hover {
+  background: var(--color-primary-50);
+}
+
+.site-header .header-menu-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.site-header .header-menu-toggle:focus-visible,
+.site-header .profile-menu-item--signout:focus-visible {
+  outline: 2px solid var(--color-accent-600);
+  outline-offset: 2px;
+}
+
+.section-nav-bar {
+  background: var(--color-ivory);
+  border-bottom-color: var(--color-border);
+}
+
+.snav-item {
+  padding: var(--space-4) var(--space-6);
+  color: var(--color-text-500);
+  transition: color var(--duration-standard) ease;
+}
+
+.snav-item:hover,
+.snav-item.active {
+  color: var(--color-primary-900);
+}
+
+.snav-item.active::after {
+  height: 2px;
+  background: var(--color-accent-600);
+}
+
+/* Hero rhythm and colour stay on the same shared scale as the header. */
+.hero-section {
+  padding-block: var(--space-8) var(--space-10);
+  border-bottom-color: var(--color-border);
+  background:
+    radial-gradient(circle at 82% 22%, color-mix(in srgb, var(--color-accent-500) 12%, transparent), transparent 48%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-ivory) 78%, transparent), color-mix(in srgb, var(--color-ivory-alt) 82%, transparent));
+}
+
+.hero-grid {
+  gap: var(--space-10);
+}
+
+.hero-copy {
+  gap: var(--space-3);
+}
+
+.hero-overline,
+.hero-section .section-kicker {
+  margin-bottom: var(--space-2);
+  color: var(--color-accent-700);
+}
+
+.hero-title {
+  margin-bottom: var(--space-3);
+  color: var(--color-primary-950);
+  font-family: var(--font-display);
+}
+
+.hero-title em {
+  color: var(--color-primary-700);
+}
+
+.hero-subtitle {
+  margin-bottom: var(--space-4);
+  color: var(--color-text-700);
+}
+
+.hero-cta-row {
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.hero-location-pill {
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-color: var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-primary-800);
+  background: var(--color-surface);
+}
+
+.hero-location-pill .pill-pin {
+  background: var(--color-accent-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 22%, transparent);
+}
+
+.hero-artisan-proof {
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  border-color: var(--color-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+}
+
+.hero-proof-title,
+.proof-title {
+  color: var(--color-primary-900);
+}
+
+.proof-sub {
+  color: var(--color-text-500);
+}
+
+.hero-bento {
+  gap: var(--space-3);
+}
+
+.bento-card {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.bento-overlay {
+  color: var(--color-surface);
+}
+
+.bento-top-pill {
+  color: var(--color-primary-900);
+}
+
+.hero-atmosphere {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--color-ivory) 94%, transparent) 0%, color-mix(in srgb, var(--color-ivory) 80%, transparent) 34%, color-mix(in srgb, var(--color-ivory) 50%, transparent) 62%, color-mix(in srgb, var(--color-ivory) 62%, transparent) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-ivory) 60%, transparent), transparent 42%, color-mix(in srgb, var(--color-ivory) 85%, transparent));
+}
+
+.ha-img {
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+/* Shared filled and outlined buttons use forest green and gold only. */
+.btn-primary-forest,
+.btn-login,
+.btn-acquire,
+.btn-gold,
+.btn-card-buy,
+.btn-subscribe,
+.auth-submit-btn,
+.verify-quick-btn,
+.verify-nav-btn.primary {
+  border-color: var(--color-primary-900);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary-900);
+  color: var(--color-surface);
+  box-shadow: var(--btn-lift);
+  transition:
+    background-color var(--duration-standard) var(--ease-standard),
+    border-color var(--duration-standard) var(--ease-standard),
+    color var(--duration-standard) var(--ease-standard),
+    box-shadow var(--duration-standard) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.btn-primary-forest:hover,
+.btn-login:hover,
+.btn-acquire:hover,
+.btn-gold:hover,
+.btn-card-buy:hover,
+.btn-subscribe:hover,
+.auth-submit-btn:hover,
+.verify-quick-btn:hover,
+.verify-nav-btn.primary:hover:not(:disabled) {
+  border-color: var(--color-primary-700);
+  background-color: var(--color-primary-700);
+  color: var(--color-surface);
+  box-shadow: var(--btn-lift-hover);
+}
+
+.btn-primary-forest:active,
+.btn-login:active,
+.btn-acquire:active,
+.btn-gold:active,
+.btn-card-buy:active,
+.btn-subscribe:active,
+.auth-submit-btn:active,
+.verify-quick-btn:active {
+  background-color: var(--color-primary-950);
+  border-color: var(--color-primary-950);
+  box-shadow: var(--btn-press);
+}
+
+.btn-outline-ivory,
+.btn-card-cart,
+.verify-nav-btn {
+  border: 1px solid var(--color-accent-600);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-primary-900);
+  box-shadow: var(--shadow-sm);
+  transition:
+    background-color var(--duration-standard) var(--ease-standard),
+    border-color var(--duration-standard) var(--ease-standard),
+    color var(--duration-standard) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.btn-outline-ivory:hover,
+.btn-card-cart:hover,
+.verify-nav-btn:hover:not(:disabled) {
+  border-color: var(--color-accent-700);
+  background-color: var(--color-accent-100);
+  color: var(--color-primary-950);
+}
+
+.btn-primary-forest:focus-visible,
+.btn-login:focus-visible,
+.btn-outline-ivory:focus-visible,
+.btn-acquire:focus-visible,
+.btn-gold:focus-visible,
+.btn-card-buy:focus-visible,
+.btn-card-cart:focus-visible,
+.btn-subscribe:focus-visible,
+.btn-white-solid:focus-visible,
+.btn-outline-dark:focus-visible,
+.auth-submit-btn:focus-visible,
+.verify-quick-btn:focus-visible,
+.verify-nav-btn:focus-visible {
+  outline: 2px solid var(--color-accent-600);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .site-header .header-menu-toggle {
+    display: inline-flex;
+  }
+
+  .section-nav-bar {
+    display: none;
+    position: sticky;
+    top: var(--header-h);
+    z-index: 90;
+  }
+
+  .section-nav-bar.is-mobile-open {
+    display: block;
+  }
+
+  .section-nav-bar .section-nav-inner {
+    display: grid;
+    justify-content: stretch;
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+  }
+
+  .section-nav-bar .snav-item {
+    min-height: 2.75rem;
+    justify-content: flex-start;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-sm);
+  }
+
+  .section-nav-bar .snav-item.active {
+    background: var(--color-primary-50);
+  }
+
+  .section-nav-bar .snav-item.active::after {
+    display: none;
+  }
+
+  .hero-section {
+    padding-block: var(--space-6) var(--space-8);
+  }
+
+  .hero-grid {
+    gap: var(--space-6);
+  }
+
+  .hero-cta-row {
+    gap: var(--space-2);
+  }
+
+  .hero-cta-row > button {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .site-header .header-controls {
+    gap: var(--space-2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .site-header *,
+  .hero-section *,
+  .btn-primary-forest,
+  .btn-login,
+  .btn-outline-ivory {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+  }
+}

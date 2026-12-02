@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import PortalScope from '../components/PortalScope.jsx';
 import DemandBridgePanel from '../components/wholesale/DemandBridgePanel.jsx';
+import B2BQuotesPanel from '../components/wholesale/B2BQuotesPanel.jsx';
 import { useStore } from '../state/StoreContext';
 import { formatINR, loadStorage, saveStorage } from '../utils/legacy';
 import { appHref } from '../utils/href.js';
 import { asset } from '../utils/legacy.js';
+import './WholesalePage.inline.css';
 
 /* ==========================================================================
    WholesalePage
@@ -284,8 +286,9 @@ export default function WholesalePage() {
           src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
           alt=""
           className="up-emblem-mark"
+          width="35"
           height="40"
-        />
+        loading="eager" decoding="async" />
         <div>
           <div className="wp-brand-name">HunarLink Wholesale</div>
           <div className="wp-brand-sub">Direct Artisan Bulk Desk &amp; Local Seller Trade Hub</div>
@@ -440,7 +443,7 @@ export default function WholesalePage() {
                   className={`wp-prod-option${p.id === selected.id ? ' selected' : ''}`}
                   onClick={() => setSelectedId(p.id)}
                 >
-                  <img src={asset(p.image)} alt={p.title} className="wp-prod-thumb" />
+                  <img src={asset(p.image)} alt={p.title} className="wp-prod-thumb" width="52" height="52" loading="lazy" decoding="async" />
                   <div className="wp-prod-meta">
                     <div className="wp-prod-title">{p.title}</div>
                     <div className="wp-prod-artisan">Artisan: {p.artisan} ({p.district})</div>
@@ -459,7 +462,7 @@ export default function WholesalePage() {
               <>
                 <div className="wp-target-badge">Direct Routing → Specified HunarLink Seller (Artisan)</div>
                 <div className="wp-target-header">
-                  <img src={asset(selected.image)} alt={selected.title} className="wp-target-img" />
+                  <img src={asset(selected.image)} alt={selected.title} className="wp-target-img" width="68" height="68" loading="lazy" decoding="async" />
                   <div>
                     <div className="wp-target-name">{selected.title}</div>
                     <div className="wp-target-artisan-row">
@@ -483,7 +486,7 @@ export default function WholesalePage() {
                 <div className="wp-calc-label">Wholesale Rate / Unit</div>
                 <div className="wp-calc-val accent">
                   {formatINR(unitWholesale)}{' '}
-                  <span style={{fontSize: '0.72rem', textDecoration: 'line-through', opacity: 0.7}}>
+                  <span className="pages-wholesalepage-static-001" >
                     {formatINR(unitRetail)}
                   </span>
                 </div>
@@ -494,7 +497,7 @@ export default function WholesalePage() {
               </div>
               <div className="wp-calc-cell">
                 <div className="wp-calc-label">Total Bulk Savings</div>
-                <div className="wp-calc-val" style={{color: '#86EFAC'}}>
+                <div className="wp-calc-val pages-wholesalepage-static-002" >
                   −{formatINR(totalSavings)} ({discountPct}% Off)
                 </div>
               </div>
@@ -613,7 +616,7 @@ export default function WholesalePage() {
             {buyerReceipt && (
               <>
                 <div className="wp-receipt-title">Buyer Details Transferred to Specified HunarLink Seller!</div>
-                <p style={{fontSize: '0.82rem', color: '#14532D'}}>
+                <p className="pages-wholesalepage-static-003" >
                   Reference <strong>{buyerReceipt.id}</strong> has been routed directly to{' '}
                   <strong>{buyerReceipt.artisan}</strong> ({buyerReceipt.district}) for{' '}
                   <strong>{buyerReceipt.productTitle}</strong>.
@@ -636,13 +639,15 @@ export default function WholesalePage() {
           </div>
         </div>
       </div>
+
+      <B2BQuotesPanel toast={toast} isDealerOrAdmin={true} />
     </section>
 
     {/* ====================================================================
          TAB 2: LOCAL SELLER -> TRANSFERRED TO HUNARLINK ADMIN
          ==================================================================== */}
     <section className={`wp-panel${tab === 'local-seller' ? ' active' : ''}`} id="panel-local-seller">
-      <div className="wp-card" style={{maxWidth: '920px', margin: '0 auto'}}>
+      <div className="wp-card pages-wholesalepage-static-004" >
         <div className="wp-admin-notice">
           <span className="wp-admin-notice-icon">️</span>
           <div>
@@ -781,7 +786,7 @@ export default function WholesalePage() {
             {adminReceipt && (
               <>
                 <div className="wp-receipt-title">Local Seller Information Transferred to HunarLink Admin!</div>
-                <p style={{fontSize: '0.82rem', color: '#14532D'}}>
+                <p className="pages-wholesalepage-static-003" >
                   Admin Reference <strong>{adminReceipt.id}</strong> has been delivered to the{' '}
                   <strong>HunarLink Admin Trade Desk</strong> for verification &amp; wholesale buyer matching.
                 </p>
@@ -847,7 +852,7 @@ export default function WholesalePage() {
                   <div className="wp-req-target-strip">Transferred to Specified HunarLink Seller: {r.sellerName} ({r.sellerDistrict}) • GI: {r.giId}
                   </div>
                   {r.sellerReply && (
-                    <div style={{marginTop: '8px', fontSize: '0.78rem', color: '#166534', background: '#ECFDF5', padding: '7px 10px', borderRadius: '6px'}}>
+                    <div className="pages-wholesalepage-static-005" >
                       <strong>Artisan Response:</strong> {r.sellerReply}
                     </div>
                   )}
@@ -893,7 +898,7 @@ export default function WholesalePage() {
                     <div><strong>District:</strong> {a.district} ({a.sellerCategory})</div>
                     <div><strong>Wholesale Rate:</strong> {formatINR(a.wholesaleRate)} / unit</div>
                   </div>
-                  <div style={{fontSize: '0.76rem', color: 'var(--text-500)', marginBottom: '6px'}}>
+                  <div className="u-muted pages-wholesalepage-static-006" >
                     <strong>GI Status:</strong> {a.giStatus} • <strong>Address:</strong> {a.address}
                   </div>
                   <div className="wp-req-target-strip admin">Routed to: HunarLink Admin Trade Desk</div>
