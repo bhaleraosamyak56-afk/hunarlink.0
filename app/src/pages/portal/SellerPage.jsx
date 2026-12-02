@@ -19,6 +19,7 @@ import { IconGrid, IconPlus, IconPalette, IconPackage, IconChat, IconHeart, Icon
 import ListingPassportModal from '../../components/seller/ListingPassportModal.jsx';
 import ClusterOffersPanel from '../../components/seller/ClusterOffersPanel.jsx';
 import SellerTrustPanel from '../../components/seller/SellerTrustPanel.jsx';
+import './SellerPage.inline.css';
 
 /* ==========================================================================
    SellerPage — artisan workspace (dashboard.html)
@@ -864,11 +865,11 @@ export default function SellerPage() {
             customize product details, and receive real-time customer orders.
           </p>
           <div className="gate-actions">
-            <a href={appHref('/auth?mode=login&role=artisan')} className="btn-forest" style={{ width: '100%' }}>Sign In as Verified Artisan →
+            <a href={appHref('/auth?mode=login&role=artisan')} className="btn-forest pages-portal-sellerpage-static-001" >Sign In as Verified Artisan →
             </a>
-            <a href={appHref('/auth?mode=register&role=artisan')} className="btn-gold" style={{ width: '100%' }}>Complete Seller Registration &amp; Verification
+            <a href={appHref('/auth?mode=register&role=artisan')} className="btn-gold pages-portal-sellerpage-static-001" >Complete Seller Registration &amp; Verification
             </a>
-            <a href={appHref('/')} className="btn-outline" style={{ width: '100%' }}>
+            <a href={appHref('/')} className="btn-outline pages-portal-sellerpage-static-001" >
               ← Back to HunarLink Marketplace
             </a>
           </div>
@@ -971,9 +972,7 @@ export default function SellerPage() {
             </Link>
             <Link
               to="/profile?action=delete"
-              className="btn-outline sidebar-storefront-link"
-              style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
-            >
+              className="btn-outline sidebar-storefront-link pages-portal-sellerpage-static-002">
               Delete Artisan Account
             </Link>
             <button type="button" className="btn-outline" onClick={logout}>Sign Out</button>
@@ -1035,16 +1034,14 @@ export default function SellerPage() {
                     )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="pages-portal-sellerpage-static-003" >
                   <button type="button" className="btn-gold" onClick={() => switchTab('list')}>
                     ＋ List a Craft Now
                   </button>
                   <button
                     type="button"
-                    className="btn-outline"
-                    style={{ background: 'rgba(255,255,255,0.12)', color: '#FFF', borderColor: 'rgba(255,255,255,0.3)' }}
-                    onClick={() => switchTab('orders')}
-                  >
+                    className="btn-outline pages-portal-sellerpage-static-004"
+                    onClick={() => switchTab('orders')}>
                     View Orders →
                   </button>
                 </div>
@@ -1101,7 +1098,7 @@ export default function SellerPage() {
                 </div>
                 <div id="overview-latest-orders">
                   {orders.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '28px', color: 'var(--text-500)', fontSize: '0.86rem' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-005" >
                       No orders received yet. When a user orders on HunarLink, complete customer and item details
                       appear here instantly!
                     </div>
@@ -1112,28 +1109,21 @@ export default function SellerPage() {
                       const stageLbl = TRACKING_STAGES[(o.stage || 1) - 1] || TRACKING_STAGES[0];
                       return (
                         <div
-                          key={o.id}
-                          style={{
-                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                            gap: '14px', flexWrap: 'wrap', padding: '14px',
-                            background: 'var(--ivory-bg)', border: '1px solid var(--border-light)',
-                            borderRadius: '12px', marginBottom: '10px'
-                          }}
-                        >
+                          key={o.id} className="pages-portal-sellerpage-static-006">
                           <div>
-                            <div style={{ fontWeight: 800, color: 'var(--forest-950)', fontSize: '0.92rem' }}>
+                            <div className="pages-portal-sellerpage-static-007" >
                               {o.id}
                               {o.isNewForSeller && (
-                                <span className="status-chip new-order" style={{ marginLeft: '6px' }}>
+                                <span className="status-chip new-order pages-portal-sellerpage-static-008" >
                                   NEW ORDER
                                 </span>
                               )}
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-700)', marginTop: '2px' }}>
+                            <div className="pages-portal-sellerpage-static-009" >
                               <strong>Buyer:</strong> {buyerName} • {(o.items || []).length} item(s) •{' '}
                               <strong>{formatINR(o.total)}</strong>
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-500)', marginTop: '2px' }}>
+                            <div className="u-muted pages-portal-sellerpage-static-010" >
                               {o.date || 'Recent'} • {o.paymentMethod || 'Razorpay Checkout'} • Stage: {stageLbl}
                             </div>
                           </div>
@@ -1154,7 +1144,7 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">List a New Craft on HunarLink</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Published products appear immediately on the live HunarLink storefront &amp; product detail pages.
                     </p>
                   </div>
@@ -1211,7 +1201,7 @@ export default function SellerPage() {
                     )}
                   </div>
 
-                  <div className="form-grid-3" style={{ marginTop: '14px' }}>
+                  <div className="form-grid-3 pages-portal-sellerpage-static-012" >
                     <div className="field-group">
                       <label className="field-label" htmlFor="np-price">Selling Price (₹) *</label>
                       <input
@@ -1243,7 +1233,7 @@ export default function SellerPage() {
                     </div>
                   </div>
 
-                  <div className="form-grid-3" style={{ marginTop: '14px' }}>
+                  <div className="form-grid-3 pages-portal-sellerpage-static-012" >
                     <div className="field-group">
                       <label className="field-label" htmlFor="np-hours">Crafting / Loom Hours *</label>
                       <input
@@ -1281,7 +1271,7 @@ export default function SellerPage() {
                     </div>
                   </div>
 
-                  <div className="form-grid-2" style={{ marginTop: '14px' }}>
+                  <div className="form-grid-2 pages-portal-sellerpage-static-012" >
                     <div className="field-group">
                       <label className="field-label" htmlFor="np-purity">Material Purity &amp; Craft Specification *</label>
                       <input
@@ -1303,7 +1293,7 @@ export default function SellerPage() {
                     </div>
                   </div>
 
-                  <div className="field-group full" style={{ marginTop: '16px' }}>
+                  <div className="field-group full pages-portal-sellerpage-static-013" >
                     <span className="field-label" id="np-photo-label">Product Photograph (Select Preset or Upload Custom Photo) *</span>
                     <div className="image-preset-grid" id="np-image-presets" aria-labelledby="np-photo-label">
                       {IMAGE_PRESETS.map((p) => (
@@ -1320,9 +1310,9 @@ export default function SellerPage() {
                       ))}
                     </div>
                     <div className="custom-photo-upload-row">
-                      <label className="btn-outline" style={{ cursor: 'pointer' }}>Upload Product Image
+                      <label className="btn-outline pages-portal-sellerpage-static-014" >Upload Product Image
                         <input
-                          type="file" id="np-photo-file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
+                          type="file" id="np-photo-file" accept="image/jpeg,image/png,image/webp"
                           ref={fileRef}
                           disabled={photoUploadBusy}
                           onChange={(e) => {
@@ -1332,7 +1322,7 @@ export default function SellerPage() {
                               setNewPhotoName(file.name);
                             });
                             e.target.value = '';
-                          }}
+                          }} className="pages-portal-sellerpage-static-015"
                         />
                       </label>
                       <img
@@ -1352,7 +1342,7 @@ export default function SellerPage() {
                     </div>
                   </div>
 
-                  <div className="field-group full" style={{ marginTop: '16px' }}>
+                  <div className="field-group full pages-portal-sellerpage-static-013" >
                     <label className="field-label" htmlFor="np-description">Craft Story &amp; Detailed Product Description *</label>
                     <textarea
                       id="np-description" className="field-textarea" required
@@ -1364,22 +1354,12 @@ export default function SellerPage() {
 
                   {asigsResult?.error && (
                     <div
-                      role="alert"
-                      style={{
-                        marginTop: '16px',
-                        padding: '12px 14px',
-                        borderRadius: '10px',
-                        background: '#fef2f2',
-                        border: '1px solid #fecaca',
-                        fontSize: '0.82rem',
-                        color: '#991b1b'
-                      }}
-                    >
+                      role="alert" className="pages-portal-sellerpage-static-016">
                       <strong>Please check your listing details:</strong>{' '}
                       {asigsResult.error}
                       {asigsResult.status === 401 && ' Please sign in again to continue.'}
                       {Array.isArray(asigsResult.detail?.field_errors) && asigsResult.detail.field_errors.length > 1 && (
-                        <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                        <ul className="pages-portal-sellerpage-static-017" >
                           {asigsResult.detail.field_errors.map((fe, idx) => (
                             <li key={`${fe.rule_code}-${idx}`}>{fe.message}</li>
                           ))}
@@ -1389,19 +1369,9 @@ export default function SellerPage() {
                   )}
 
                   {Array.isArray(asigsResult?.response?.warnings) && asigsResult.response.warnings.length > 0 && (
-                    <div
-                      style={{
-                        marginTop: '16px',
-                        padding: '12px 14px',
-                        borderRadius: '10px',
-                        background: '#fffbeb',
-                        border: '1px solid #fde68a',
-                        fontSize: '0.82rem',
-                        color: '#92400e'
-                      }}
-                    >
+                    <div className="pages-portal-sellerpage-static-018">
                       <strong>Listing submitted for review:</strong>
-                      <ul style={{ margin: '6px 0 0 18px', padding: 0 }}>
+                      <ul className="pages-portal-sellerpage-static-017" >
                         {asigsResult.response.warnings.map((w, idx) => (
                           <li key={`${w.rule_code}-${idx}`}>{w.message}</li>
                         ))}
@@ -1409,7 +1379,7 @@ export default function SellerPage() {
                     </div>
                   )}
 
-                  <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+                  <div className="pages-portal-sellerpage-static-019" >
                     <button
                       type="reset"
                       className="btn-outline"
@@ -1436,15 +1406,14 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">My Listed Crafts — Customize Any Detail</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Edit pricing, stock, descriptions, photos, dimensions, GI specs, or pause listings anytime.
                       Changes reflect immediately on HunarLink.
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <div className="pages-portal-sellerpage-static-020" >
                     <input
-                      type="text" id="seller-prod-search" aria-label="Search my crafts" className="field-input"
-                      style={{ width: '220px', padding: '8px 12px' }}
+                      type="text" id="seller-prod-search" aria-label="Search my crafts" className="field-input pages-portal-sellerpage-static-021"
                       placeholder="Search my crafts..."
                       value={prodQuery}
                       onChange={(e) => setProdQuery(e.target.value)}
@@ -1455,10 +1424,10 @@ export default function SellerPage() {
 
                 <div className="seller-products-grid" id="seller-products-grid">
                   {filteredProducts.length === 0 ? (
-                    <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '38px 16px', color: 'var(--text-500)' }}>
-                      <div style={{ marginBottom: '8px', color: 'var(--forest-700)' }}><IconPalette size={30} /></div>
-                      <strong style={{ color: 'var(--forest-950)' }}>No crafts listed yet</strong>
-                      <p style={{ fontSize: '0.82rem', margin: '6px 0 14px' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-022" >
+                      <div className="pages-portal-sellerpage-static-023" ><IconPalette size={30} /></div>
+                      <strong className="pages-portal-sellerpage-static-024" >No crafts listed yet</strong>
+                      <p className="pages-portal-sellerpage-static-025" >
                         Publish your first Kashmiri craft to make it available to HunarLink buyers worldwide.
                       </p>
                       <button type="button" className="btn-gold" onClick={() => switchTab('list')}>
@@ -1507,12 +1476,12 @@ export default function SellerPage() {
                                 <span className="sp-price">{formatINR(p.price)}</span>
                                 {p.mrp > p.price && <span className="sp-mrp">{formatINR(p.mrp)}</span>}
                                 {discPct > 0 && (
-                                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--success-600)' }}>
+                                  <span className="pages-portal-sellerpage-static-026" >
                                     {discPct}% OFF
                                   </span>
                                 )}
                               </div>
-                              <p style={{ fontSize: '0.76rem', color: 'var(--text-500)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                              <p className="u-muted pages-portal-sellerpage-static-027" >
                                 {p.description}
                               </p>
                               <div className="sp-metrics-strip">
@@ -1569,18 +1538,16 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">Customer Orders — Complete Information &amp; Fulfillment</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Every order placed by buyers on HunarLink arrives here with full customer contact, shipping
                       address, payment status, GI items, and live tracking controls.
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <div className="pages-portal-sellerpage-static-020" >
                     <select
-                      id="order-stage-filter" aria-label="Filter orders by stage" className="field-select"
-                      style={{ width: 'auto', padding: '8px 12px' }}
+                      id="order-stage-filter" aria-label="Filter orders by stage" className="field-select pages-portal-sellerpage-static-028"
                       value={orderFilter}
-                      onChange={(e) => setOrderFilter(e.target.value)}
-                    >
+                      onChange={(e) => setOrderFilter(e.target.value)}>
                       <option value="all">All Orders</option>
                       <option value="active">Active / In Progress</option>
                       <option value="delivered">Delivered (Stage 5)</option>
@@ -1590,10 +1557,10 @@ export default function SellerPage() {
 
                 <div id="orders-container">
                   {visibleOrders.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-500)' }}>
-                      <div style={{ marginBottom: '8px', color: 'var(--forest-700)' }}><IconPackage size={32} /></div>
-                      <strong style={{ color: 'var(--forest-950)' }}>No matching orders yet</strong>
-                      <p style={{ fontSize: '0.82rem', margin: '6px 0 0' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-029" >
+                      <div className="pages-portal-sellerpage-static-023" ><IconPackage size={32} /></div>
+                      <strong className="pages-portal-sellerpage-static-024" >No matching orders yet</strong>
+                      <p className="pages-portal-sellerpage-static-030" >
                         When a buyer places a verified order on HunarLink, complete customer, shipping,
                         payment, and item details will appear here automatically.
                       </p>
@@ -1619,7 +1586,7 @@ export default function SellerPage() {
                                 {o.isNewForSeller ? ' • NEW' : ''}
                               </div>
                             </div>
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <div className="pages-portal-sellerpage-static-031" >
                               <span className="status-chip live">
                                 {TRACKING_STAGES[stage - 1] || TRACKING_STAGES[0]}
                               </span>
@@ -1704,14 +1671,14 @@ export default function SellerPage() {
                 <div className="section-card-head">
                   <div>
                     <h3 className="section-card-title">Product Performance &amp; Buyer Responses</h3>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-500)' }}>
+                    <p className="u-muted pages-portal-sellerpage-static-011" >
                       Track wishlist saves, active shopping bag interest, and reply directly to customer reviews and
                       product questions.
                     </p>
                   </div>
                 </div>
 
-                <div className="kpi-grid" id="engagement-kpi-grid" style={{ marginBottom: '20px' }}>
+                <div className="kpi-grid pages-portal-sellerpage-static-032" id="engagement-kpi-grid" >
                   <div className="kpi-card">
                     <div className="kpi-top">
                       <span className="kpi-label">Wishlist Saves</span>
@@ -1744,7 +1711,7 @@ export default function SellerPage() {
 
                 <div id="responses-list">
                   {responses.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '32px', color: 'var(--text-500)', fontSize: '0.85rem' }}>
+                    <div className="u-muted pages-portal-sellerpage-static-033" >
                       No buyer responses yet. Reviews and questions from collectors will appear here.
                     </div>
                   ) : (
@@ -1836,7 +1803,7 @@ export default function SellerPage() {
                   )}
                 </div>
 
-                <div className="form-grid-3" style={{ marginTop: '12px' }}>
+                <div className="form-grid-3 pages-portal-sellerpage-static-034" >
                   <div className="field-group">
                     <label className="field-label" htmlFor="edit-price">Selling Price (₹) *</label>
                     <input
@@ -1863,7 +1830,7 @@ export default function SellerPage() {
                   </div>
                 </div>
 
-                <div className="form-grid-3" style={{ marginTop: '12px' }}>
+                <div className="form-grid-3 pages-portal-sellerpage-static-034" >
                   <div className="field-group">
                     <label className="field-label" htmlFor="edit-hours">Loom / Carving Hours</label>
                     <input
@@ -1902,7 +1869,7 @@ export default function SellerPage() {
                   </div>
                 </div>
 
-                <div className="form-grid-2" style={{ marginTop: '12px' }}>
+                <div className="form-grid-2 pages-portal-sellerpage-static-034" >
                   <div className="field-group">
                     <label className="field-label" htmlFor="edit-purity">Material Purity Specification</label>
                     <input
@@ -1921,26 +1888,26 @@ export default function SellerPage() {
                   </div>
                 </div>
 
-                <div className="field-group full" style={{ marginTop: '12px' }}>
+                <div className="field-group full pages-portal-sellerpage-static-034" >
                   <span className="field-label" id="edit-photo-label">Update Product Photograph</span>
-                  <div className="custom-photo-upload-row" style={{ marginTop: '2px' }}>
+                  <div className="custom-photo-upload-row pages-portal-sellerpage-static-035" >
                     <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" />
-                    <label className="btn-outline" style={{ cursor: 'pointer' }}>Change Photo
+                    <label className="btn-outline pages-portal-sellerpage-static-014" >Change Photo
                       <input
-                        type="file" id="edit-photo-file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }}
+                        type="file" id="edit-photo-file" accept="image/jpeg,image/png,image/webp"
                         ref={editFileRef}
                         disabled={photoUploadBusy}
                         onChange={(e) => {
                           const file = e.target.files && e.target.files[0];
                           void readPhoto(file, (imageUrl) => setEditImage(imageUrl));
                           e.target.value = '';
-                        }}
+                        }} className="pages-portal-sellerpage-static-015"
                       />
                     </label>
                   </div>
                 </div>
 
-                <div className="field-group full" style={{ marginTop: '12px' }}>
+                <div className="field-group full pages-portal-sellerpage-static-034" >
                   <label className="field-label" htmlFor="edit-description">Product Description &amp; Craft Story *</label>
                   <textarea
                     id="edit-description" className="field-textarea" required
@@ -1949,7 +1916,7 @@ export default function SellerPage() {
                   ></textarea>
                 </div>
 
-                <div style={{ marginTop: '18px', display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                <div className="pages-portal-sellerpage-static-036" >
                   <button type="button" className="btn-outline" onClick={closeEdit}>Cancel</button>
                   <button type="submit" className="btn-forest" disabled={asigsBusy || photoUploadBusy}>
                     {photoUploadBusy ? 'Uploading Photo…' : asigsBusy ? 'Saving…' : 'Save Customized Details →'}

@@ -122,6 +122,14 @@
   --color-legacy-faf8f3: #faf8f3;
   --color-legacy-064e3b: #064e3b;
 
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-fca5a5: #fca5a5;
+  --color-legacy-rgb-e8db479080: rgba(255,255,255,0.12);
+  --color-legacy-rgb-338f97acb0: rgba(255,255,255,0.3);
+  --color-legacy-fffbeb: #fffbeb;
+  --color-legacy-fde68a: #fde68a;
+  --color-legacy-92400e: #92400e;
+
   /* Existing semantic aliases keep untouched sections compatible. */
   --bg-ivory: var(--color-ivory);
   --bg-ivory-alt: var(--color-ivory-alt);
