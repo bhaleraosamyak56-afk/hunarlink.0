@@ -562,6 +562,11 @@ def main() -> int:
         help="empty the whole catalogue and re-seed from scratch",
     )
     parser.add_argument(
+        "--no-seed",
+        action="store_true",
+        help="with --reset, stop after emptying instead of re-seeding",
+    )
+    parser.add_argument(
         "--backup",
         metavar="DIRECTORY",
         default=None,
@@ -593,7 +598,10 @@ def main() -> int:
         return 0
 
     if args.reset:
-        return _commit_reset(engine, graph)
+        code = _commit_reset(engine, graph)
+        if code == 0 and not args.no_seed:
+            _reseed()
+        return code
     return _commit(engine, graph, args.keep_users, purge_history)
 
 
@@ -660,9 +668,12 @@ RESET_TABLES = [
     "seller_documents",
     "seller_profiles",
     "products",
-    "artisan_accounts",
     "user_role_assignments",
 ]
+# artisan_accounts is deliberately absent. It is the login row behind an
+# artisan, it hangs off users (which survive), and seed_real_artisans.py does
+# not recreate it -- so deleting it would leave every rebuilt artisan unable
+# to sign in.
 
 
 def _deletion_order(graph: "Graph", tables: list[str]) -> list[str]:
@@ -721,7 +732,26 @@ def _plan_reset(conn, graph: Graph) -> None:
         print(f"  KEPT          {table:40} {n}")
     print(THIN)
     print("  Admin and buyer accounts stay: deleting them locks you out.")
+    print("  Artisan logins (artisan_accounts) stay for the same reason.")
+    print()
     print("  Re-seed afterwards with  python scripts/seed_real_artisans.py")
+    print("  The seeder rebuilds products, listings, profiles, documents and")
+    print("  applications. It does NOT rebuild craft passports, artisan")
+    print("  capabilities or verification evidence -- those cascade away with")
+    print("  the rows they belong to and start empty again.")
+
+
+def _reseed() -> None:
+    """Rebuild the catalogue from the seed file, after a reset."""
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+
+    print()
+    print("RE-SEEDING")
+    print(RULE)
+    result = seed_artisans_and_catalog()
+    print(f"  {result.get('total_products', 0)} products, "
+          f"{result.get('total_artisans', 0)} artisans")
+    print(THIN)
 
 
 def _commit_reset(engine: Engine, graph: Graph) -> int:

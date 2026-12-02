@@ -427,6 +427,18 @@ def test_passport_evidence_no_longer_blocks_when_purging(tmp_path):
     assert left == 0, "every retired product should be gone after a purge"
 
 
+def test_artisan_logins_are_never_reset():
+    """artisan_accounts is the login behind an artisan.
+
+    seed_real_artisans.py does not recreate it, so emptying it during a reset
+    would leave every rebuilt artisan unable to sign in.
+    """
+    from scripts.cleanup_inactive_catalogue import RESET_TABLES
+
+    assert "artisan_accounts" not in RESET_TABLES
+    assert "users" not in RESET_TABLES
+
+
 def test_reset_empties_the_catalogue_and_can_be_re_seeded(tmp_path):
     """--reset is the blunt path: everything goes, then the seeder rebuilds.
 
@@ -448,7 +460,9 @@ def test_reset_empties_the_catalogue_and_can_be_re_seeded(tmp_path):
     assert "Nothing was changed" in report
     assert "LEFT ALONE" in report
 
-    result = _run(db, "--reset", "--commit")
+    # --no-seed stops after emptying, so the empty state can be inspected;
+    # without it --reset re-seeds in the same command
+    result = _run(db, "--reset", "--commit", "--no-seed")
     assert result.returncode == 0, result.stderr
 
     with engine.connect() as c:
