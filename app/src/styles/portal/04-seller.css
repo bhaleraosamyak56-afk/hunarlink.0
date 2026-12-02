@@ -93,7 +93,7 @@ button, input, select, textarea {
 
 .gate-emblem-mark {
   height: 58px;
-  width: auto !important;
+  width: auto;
   display: block;
   margin: 0 auto 16px;
 }
