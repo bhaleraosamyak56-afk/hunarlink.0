@@ -8,6 +8,7 @@ import {
   releaseAdminPayout,
   runAdminRetentionPurge
 } from '../../services/apiClient.js';
+import './AdminTrustOpsTab.inline.css';
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
@@ -122,17 +123,17 @@ export default function AdminTrustOpsTab({ adminToken, toast }) {
   }
 
   return (
-    <div style={{ display: 'grid', gap: '1.1rem' }}>
+    <div className="components-craftproof-admintrustopstab-static-001" >
       {/* BI Analytics Summary */}
-      <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: '0.85rem' }}>
+      <section className="fk-panel-card components-craftproof-admintrustopstab-static-002" >
+        <div className="components-craftproof-admintrustopstab-static-003" >
           <div>
-            <h2 style={{ margin: 0 }}>Buyer Trust BI &amp; Escrow Operations</h2>
-            <p style={{ margin: '4px 0 0', fontSize: '0.84rem', opacity: 0.75 }}>
+            <h2 className="components-craftproof-admintrustopstab-static-004" >Buyer Trust BI &amp; Escrow Operations</h2>
+            <p className="components-craftproof-admintrustopstab-static-005" >
               Live marketplace metrics, escrow payout holds, customer return moderation, and DPDP retention controls.
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="components-craftproof-admintrustopstab-static-006" >
             <button
               type="button"
               className="btn-orange-outline"
@@ -153,32 +154,32 @@ export default function AdminTrustOpsTab({ adminToken, toast }) {
         </div>
 
         {analytics && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '0.85rem' }}>
-            <div style={{ padding: '0.85rem', borderRadius: 10, background: '#faf7f2' }}>
-              <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>Captured GMV</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>{inr(analytics.captured_gmv_inr)}</div>
+          <div className="components-craftproof-admintrustopstab-static-007" >
+            <div className="components-craftproof-admintrustopstab-static-008" >
+              <div className="components-craftproof-admintrustopstab-static-009" >Captured GMV</div>
+              <div className="components-craftproof-admintrustopstab-static-010" >{inr(analytics.captured_gmv_inr)}</div>
             </div>
-            <div style={{ padding: '0.85rem', borderRadius: 10, background: '#fff7ed' }}>
-              <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>Escrow Held</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#9a3412' }}>{inr(analytics.escrow_held_inr)}</div>
+            <div className="components-craftproof-admintrustopstab-static-011" >
+              <div className="components-craftproof-admintrustopstab-static-009" >Escrow Held</div>
+              <div className="components-craftproof-admintrustopstab-static-012" >{inr(analytics.escrow_held_inr)}</div>
             </div>
-            <div style={{ padding: '0.85rem', borderRadius: 10, background: '#ecfdf5' }}>
-              <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>Escrow Settled</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#166534' }}>{inr(analytics.escrow_settled_inr)}</div>
+            <div className="components-craftproof-admintrustopstab-static-013" >
+              <div className="components-craftproof-admintrustopstab-static-009" >Escrow Settled</div>
+              <div className="components-craftproof-admintrustopstab-static-014" >{inr(analytics.escrow_settled_inr)}</div>
             </div>
-            <div style={{ padding: '0.85rem', borderRadius: 10, background: '#faf7f2' }}>
-              <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>Open Returns</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>{analytics.open_returns_count}</div>
+            <div className="components-craftproof-admintrustopstab-static-008" >
+              <div className="components-craftproof-admintrustopstab-static-009" >Open Returns</div>
+              <div className="components-craftproof-admintrustopstab-static-010" >{analytics.open_returns_count}</div>
             </div>
-            <div style={{ padding: '0.85rem', borderRadius: 10, background: '#faf7f2' }}>
-              <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>Unboxing Authentic / Total</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>
+            <div className="components-craftproof-admintrustopstab-static-008" >
+              <div className="components-craftproof-admintrustopstab-static-009" >Unboxing Authentic / Total</div>
+              <div className="components-craftproof-admintrustopstab-static-010" >
                 {analytics.craftproof_unboxing?.authentic_checks || 0} / {analytics.craftproof_unboxing?.total_checks || 0}
               </div>
             </div>
-            <div style={{ padding: '0.85rem', borderRadius: 10, background: '#faf7f2' }}>
-              <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>B2B RFQs / Accepted</div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>
+            <div className="components-craftproof-admintrustopstab-static-008" >
+              <div className="components-craftproof-admintrustopstab-static-009" >B2B RFQs / Accepted</div>
+              <div className="components-craftproof-admintrustopstab-static-010" >
                 {analytics.b2b_quotes?.rfqs_total || 0} / {analytics.b2b_quotes?.quotes_accepted_or_converted || 0}
               </div>
             </div>
@@ -186,84 +187,79 @@ export default function AdminTrustOpsTab({ adminToken, toast }) {
         )}
 
         {retentionResult && (
-          <div style={{ padding: '0.75rem 1rem', borderRadius: 8, background: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: '0.82rem' }}>
+          <div className="components-craftproof-admintrustopstab-static-015" >
             <strong>Retention {retentionResult.executed ? 'Executed' : 'Dry Run'}:</strong>{' '}
             {retentionResult.login_logs_purged} login logs, {retentionResult.orphan_scans_purged} orphan scans,{' '}
             {retentionResult.webhook_events_purged} webhooks.
           </div>
         )}
 
-        <div style={{ marginTop: '0.75rem' }}>
-          <label htmlFor="admin-trust-reason" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, marginBottom: 4 }}>
+        <div className="components-craftproof-admintrustopstab-static-016" >
+          <label htmlFor="admin-trust-reason" className="components-craftproof-admintrustopstab-static-017" >
             Audit Reason / Operator Note (for Hold, Release Override, or Return Decision)
           </label>
           <input
             id="admin-trust-reason"
             type="text"
-            className="up-input"
+            className="up-input components-craftproof-admintrustopstab-static-018"
             placeholder="Optional audit note (min 10 chars when overriding escrow blocks)..."
             value={reasonNote}
             onChange={(e) => setReasonNote(e.target.value)}
-            style={{ width: '100%', maxWidth: 540, padding: '0.5rem 0.75rem' }}
           />
         </div>
       </section>
 
       {/* Escrow Payouts */}
-      <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-        <h3 style={{ marginTop: 0 }}>Artisan Payout Escrow Queue ({payouts.length})</h3>
+      <section className="fk-panel-card components-craftproof-admintrustopstab-static-002" >
+        <h3 className="components-craftproof-admintrustopstab-static-019" >Artisan Payout Escrow Queue ({payouts.length})</h3>
         {loading ? (
-          <p style={{ opacity: 0.7 }}>Loading escrow payouts…</p>
+          <p className="components-craftproof-admintrustopstab-static-020" >Loading escrow payouts…</p>
         ) : payouts.length === 0 ? (
-          <p style={{ opacity: 0.7 }}>No payout obligations created yet.</p>
+          <p className="components-craftproof-admintrustopstab-static-020" >No payout obligations created yet.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+          <div className="components-craftproof-admintrustopstab-static-021" >
+            <table className="components-craftproof-admintrustopstab-static-022" >
               <thead>
-                <tr style={{ textAlign: 'left', borderBottom: '1px solid rgba(0,0,0,0.1)' }}>
-                  <th style={{ padding: '0.5rem' }}>Reference</th>
-                  <th style={{ padding: '0.5rem' }}>Recipient</th>
-                  <th style={{ padding: '0.5rem' }}>Order</th>
-                  <th style={{ padding: '0.5rem' }}>Net Payout</th>
-                  <th style={{ padding: '0.5rem' }}>Status</th>
-                  <th style={{ padding: '0.5rem' }}>Actions</th>
+                <tr className="components-craftproof-admintrustopstab-static-023" >
+                  <th className="components-craftproof-admintrustopstab-static-024" >Reference</th>
+                  <th className="components-craftproof-admintrustopstab-static-024" >Recipient</th>
+                  <th className="components-craftproof-admintrustopstab-static-024" >Order</th>
+                  <th className="components-craftproof-admintrustopstab-static-024" >Net Payout</th>
+                  <th className="components-craftproof-admintrustopstab-static-024" >Status</th>
+                  <th className="components-craftproof-admintrustopstab-static-024" >Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {payouts.map((p) => (
-                  <tr key={p.payout_id} style={{ borderBottom: '1px solid rgba(0,0,0,0.06)' }}>
-                    <td style={{ padding: '0.5rem', fontFamily: 'monospace', fontSize: '0.76rem' }}>{p.payout_reference}</td>
-                    <td style={{ padding: '0.5rem' }}>{p.recipient_name || p.recipient_type}</td>
-                    <td style={{ padding: '0.5rem' }}>{p.order_number || '—'}</td>
-                    <td style={{ padding: '0.5rem', fontWeight: 700 }}>{inr(p.net_payout_amount)}</td>
-                    <td style={{ padding: '0.5rem' }}>
+                  <tr key={p.payout_id} className="components-craftproof-admintrustopstab-static-025" >
+                    <td className="components-craftproof-admintrustopstab-static-026" >{p.payout_reference}</td>
+                    <td className="components-craftproof-admintrustopstab-static-024" >{p.recipient_name || p.recipient_type}</td>
+                    <td className="components-craftproof-admintrustopstab-static-024" >{p.order_number || '—'}</td>
+                    <td className="components-craftproof-admintrustopstab-static-027" >{inr(p.net_payout_amount)}</td>
+                    <td className="components-craftproof-admintrustopstab-static-024" >
                       <strong>{p.payout_status}</strong>
                       {p.escrow_blocked && (
-                        <div style={{ fontSize: '0.72rem', color: '#b91c1c' }}>
+                        <div className="components-craftproof-admintrustopstab-static-028" >
                           Dispute hold ({p.open_return_count} returns / {p.unboxing_alert_count} unboxing alerts)
                         </div>
                       )}
                     </td>
-                    <td style={{ padding: '0.5rem', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <td className="components-craftproof-admintrustopstab-static-029" >
                       {p.payout_status !== 'SETTLED' && p.payout_status !== 'ON_HOLD' && (
                         <button
                           type="button"
-                          className="btn-orange-outline"
-                          style={{ padding: '0.28rem 0.6rem', fontSize: '0.76rem' }}
+                          className="btn-orange-outline components-craftproof-admintrustopstab-static-030"
                           disabled={busyId === p.payout_id}
-                          onClick={() => handleHoldPayout(p.payout_id)}
-                        >
+                          onClick={() => handleHoldPayout(p.payout_id)}>
                           Hold
                         </button>
                       )}
                       {p.payout_status !== 'SETTLED' && (
                         <button
                           type="button"
-                          className="btn-orange"
-                          style={{ padding: '0.28rem 0.6rem', fontSize: '0.76rem' }}
+                          className="btn-orange components-craftproof-admintrustopstab-static-030"
                           disabled={busyId === p.payout_id}
-                          onClick={() => handleReleasePayout(p, p.escrow_blocked)}
-                        >
+                          onClick={() => handleReleasePayout(p, p.escrow_blocked)}>
                           {p.escrow_blocked ? 'Override & Settle' : 'Release & Settle'}
                         </button>
                       )}
@@ -277,48 +273,37 @@ export default function AdminTrustOpsTab({ adminToken, toast }) {
       </section>
 
       {/* Customer Return Requests */}
-      <section className="fk-panel-card" style={{ padding: '1.25rem' }}>
-        <h3 style={{ marginTop: 0 }}>Customer Return &amp; Dispute Queue ({returns.length})</h3>
+      <section className="fk-panel-card components-craftproof-admintrustopstab-static-002" >
+        <h3 className="components-craftproof-admintrustopstab-static-019" >Customer Return &amp; Dispute Queue ({returns.length})</h3>
         {returns.length === 0 ? (
-          <p style={{ opacity: 0.7 }}>No return requests filed yet.</p>
+          <p className="components-craftproof-admintrustopstab-static-020" >No return requests filed yet.</p>
         ) : (
-          <div style={{ display: 'grid', gap: '0.75rem' }}>
+          <div className="components-craftproof-admintrustopstab-static-031" >
             {returns.map((r) => (
               <div
-                key={r.return_id}
-                style={{
-                  padding: '0.85rem',
-                  borderRadius: 10,
-                  border: '1px solid rgba(0,0,0,0.1)',
-                  background: '#faf7f2'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                key={r.return_id} className="components-craftproof-admintrustopstab-static-032">
+                <div className="components-craftproof-admintrustopstab-static-033" >
                   <strong>{r.return_number} &middot; {r.order_number || r.retail_order_id}</strong>
                   <strong>{r.return_status}</strong>
                 </div>
-                <div style={{ fontSize: '0.82rem', marginTop: 4 }}>
+                <div className="components-craftproof-admintrustopstab-static-034" >
                   Reason: <strong>{r.reason_code}</strong> ({inr(r.requested_refund_amount)}) — {r.reason_details}
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                <div className="components-craftproof-admintrustopstab-static-035" >
                   {r.return_status === 'REQUESTED' && (
                     <>
                       <button
                         type="button"
-                        className="btn-orange"
-                        style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                        className="btn-orange components-craftproof-admintrustopstab-static-036"
                         disabled={busyId === r.return_id}
-                        onClick={() => handleReturnTransition(r.return_id, 'APPROVED')}
-                      >
+                        onClick={() => handleReturnTransition(r.return_id, 'APPROVED')}>
                         Approve
                       </button>
                       <button
                         type="button"
-                        className="btn-orange-outline"
-                        style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                        className="btn-orange-outline components-craftproof-admintrustopstab-static-036"
                         disabled={busyId === r.return_id}
-                        onClick={() => handleReturnTransition(r.return_id, 'REJECTED')}
-                      >
+                        onClick={() => handleReturnTransition(r.return_id, 'REJECTED')}>
                         Reject
                       </button>
                     </>
@@ -326,44 +311,36 @@ export default function AdminTrustOpsTab({ adminToken, toast }) {
                   {r.return_status === 'APPROVED' && (
                     <button
                       type="button"
-                      className="btn-orange"
-                      style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                      className="btn-orange components-craftproof-admintrustopstab-static-036"
                       disabled={busyId === r.return_id}
-                      onClick={() => handleReturnTransition(r.return_id, 'RECEIVED')}
-                    >
+                      onClick={() => handleReturnTransition(r.return_id, 'RECEIVED')}>
                       Mark Received
                     </button>
                   )}
                   {r.return_status === 'RECEIVED' && (
                     <button
                       type="button"
-                      className="btn-orange"
-                      style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                      className="btn-orange components-craftproof-admintrustopstab-static-036"
                       disabled={busyId === r.return_id}
-                      onClick={() => handleReturnTransition(r.return_id, 'INSPECTED')}
-                    >
+                      onClick={() => handleReturnTransition(r.return_id, 'INSPECTED')}>
                       Mark Inspected
                     </button>
                   )}
                   {r.return_status === 'INSPECTED' && (
                     <button
                       type="button"
-                      className="btn-orange"
-                      style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                      className="btn-orange components-craftproof-admintrustopstab-static-036"
                       disabled={busyId === r.return_id}
-                      onClick={() => handleReturnTransition(r.return_id, 'REFUND_INITIATED')}
-                    >
+                      onClick={() => handleReturnTransition(r.return_id, 'REFUND_INITIATED')}>
                       Initiate Refund
                     </button>
                   )}
                   {r.return_status === 'REFUND_INITIATED' && (
                     <button
                       type="button"
-                      className="btn-orange"
-                      style={{ padding: '0.3rem 0.65rem', fontSize: '0.76rem' }}
+                      className="btn-orange components-craftproof-admintrustopstab-static-036"
                       disabled={busyId === r.return_id}
-                      onClick={() => handleReturnTransition(r.return_id, 'CLOSED')}
-                    >
+                      onClick={() => handleReturnTransition(r.return_id, 'CLOSED')}>
                       Close Return
                     </button>
                   )}
