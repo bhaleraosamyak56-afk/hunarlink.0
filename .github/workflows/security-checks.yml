@@ -128,7 +128,7 @@ jobs:
           SERVER_PID=$!
           trap "kill $SERVER_PID 2>/dev/null || true" EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8123/hunarlink/ >/dev/null; then
+            if curl -fsS http://127.0.0.1:8123/hunarlink.0/ >/dev/null; then
               break
             fi
             sleep 0.5
@@ -140,7 +140,7 @@ jobs:
           SERVER_PID=$!
           trap "kill $SERVER_PID 2>/dev/null || true" EXIT
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8123/hunarlink/ >/dev/null; then
+            if curl -fsS http://127.0.0.1:8123/hunarlink.0/ >/dev/null; then
               break
             fi
             sleep 0.5
