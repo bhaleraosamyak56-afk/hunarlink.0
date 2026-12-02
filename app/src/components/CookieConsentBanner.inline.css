@@ -1,0 +1,62 @@
+/* Exact static styles extracted from components/CookieConsentBanner.jsx; compare before altering. */
+
+.components-cookieconsentbanner-static-001.components-cookieconsentbanner-static-001 {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 950;
+  max-width: 460px;
+  background: var(--color-legacy-10281e);
+  color: var(--color-ivory);
+  border: 1px solid var(--color-legacy-rgb-95854c4d1c);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: 0 14px 36px var(--color-legacy-rgb-a85bf71da7);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.components-cookieconsentbanner-static-002.components-cookieconsentbanner-static-002 {
+  font-weight: 700;
+  margin-bottom: 4px;
+  color: var(--color-legacy-f3d285);
+}
+
+.components-cookieconsentbanner-static-003.components-cookieconsentbanner-static-003 {
+  margin: 0 0 10px;
+  opacity: 0.92;
+}
+
+.components-cookieconsentbanner-static-004.components-cookieconsentbanner-static-004 {
+  color: var(--color-legacy-f3d285);
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.components-cookieconsentbanner-static-005.components-cookieconsentbanner-static-005 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.components-cookieconsentbanner-static-006.components-cookieconsentbanner-static-006 {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-legacy-rgb-572ab42368);
+  background: transparent;
+  color: var(--color-surface);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.components-cookieconsentbanner-static-007.components-cookieconsentbanner-static-007 {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: none;
+  background: var(--color-legacy-d97724);
+  color: var(--color-surface);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}

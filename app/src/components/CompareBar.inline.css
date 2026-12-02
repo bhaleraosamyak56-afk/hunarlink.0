@@ -1,0 +1,16 @@
+/* Exact static styles extracted from components/CompareBar.jsx; compare before altering. */
+
+.components-comparebar-static-001.components-comparebar-static-001 {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.components-comparebar-static-002.components-comparebar-static-002 {
+  padding: 7px 14px;
+  font-size: 0.74rem;
+}
+
+.components-comparebar-static-003.components-comparebar-static-003 {
+  color: var(--color-legacy-rgb-8c3bc20510);
+  font-size: 0.74rem;
+}

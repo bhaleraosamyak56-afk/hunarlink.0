@@ -4,6 +4,7 @@ import { useStore } from '../../state/StoreContext.jsx';
 import { formatINR, asset } from '../../utils/legacy.js';
 import Modal from '../Modal.jsx';
 import { IconPackage } from '../../components/LineIcons.jsx';
+import './OrdersModal.inline.css';
 
 /* ==========================================================================
    OrdersModal — receipt ledger for placed orders
@@ -31,11 +32,11 @@ export default function OrdersModal() {
     >
       <div className="modal-body" id="orders-modal-body">
         {orders.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '30px 10px' }}>
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.4rem', marginBottom: 8 }}>
+          <div className="components-modals-ordersmodal-static-001" >
+            <h3 className="components-modals-ordersmodal-static-002" >
               No orders yet
             </h3>
-            <p style={{ color: 'var(--text-500)', fontSize: '0.86rem', marginBottom: 16 }}>
+            <p className="u-muted components-modals-ordersmodal-static-003" >
               Every acquisition is processed via verified Razorpay Standard Checkout or Insured COD, insured in transit, and arrives with a GI
               passport.
             </p>
@@ -59,59 +60,40 @@ export default function OrdersModal() {
           orders.map((o) => {
             const isOpen = open === o.id;
             return (
-              <article key={o.id} className="order-row" style={{ borderBottom: '1px solid var(--border-light)' }}>
+              <article key={o.id} className="order-row components-modals-ordersmodal-static-004" >
                 <button
                   type="button"
-                  className="order-row-head"
+                  className="order-row-head components-modals-ordersmodal-static-005"
                   aria-expanded={isOpen}
-                  onClick={() => setOpen(isOpen ? null : o.id)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    padding: '14px 0',
-                    textAlign: 'left',
-                    flexWrap: 'wrap'
-                  }}
-                >
+                  onClick={() => setOpen(isOpen ? null : o.id)}>
                   <span>
-                    <strong style={{ fontSize: '0.9rem' }}>{o.id}</strong>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--text-500)' }}>
+                    <strong className="components-modals-ordersmodal-static-006" >{o.id}</strong>
+                    <div className="u-muted components-modals-ordersmodal-static-007" >
                       {o.date} &bull; {o.time} &bull; {o.paymentMethod}
                     </div>
                   </span>
-                  <span style={{ textAlign: 'right' }}>
-                    <strong style={{ fontSize: '0.9rem' }}>{formatINR(o.total)}</strong>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--forest-700)' }}>
+                  <span className="components-modals-ordersmodal-static-008" >
+                    <strong className="components-modals-ordersmodal-static-006" >{formatINR(o.total)}</strong>
+                    <div className="components-modals-ordersmodal-static-009" >
                       {o.paymentStatus}
                     </div>
                   </span>
                 </button>
 
                 {isOpen && (
-                  <div style={{ paddingBottom: 16 }}>
+                  <div className="components-modals-ordersmodal-static-010" >
                     {(o.items || []).map((it) => (
                       <div
-                        key={it.productId}
-                        style={{
-                          display: 'flex',
-                          gap: 10,
-                          alignItems: 'center',
-                          padding: '8px 0',
-                          fontSize: '0.82rem'
-                        }}
-                      >
+                        key={it.productId} className="components-modals-ordersmodal-static-011">
                         {it.image && (
                           <img
                             src={asset(it.image)}
-                            alt=""
-                            style={{ width: 46, height: 46, objectFit: 'cover', borderRadius: 6 }}
+                            alt="" className="components-modals-ordersmodal-static-012"
                           />
                         )}
-                        <span style={{ flex: 1 }}>
+                        <span className="components-modals-ordersmodal-static-013" >
                           <strong>{it.title}</strong>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-500)' }}>
+                          <div className="u-muted components-modals-ordersmodal-static-014" >
                             {it.artisan} &bull; {it.giId}
                           </div>
                         </span>
@@ -121,25 +103,13 @@ export default function OrdersModal() {
                       </div>
                     ))}
 
-                    <div className="order-track" style={{ display: 'flex', gap: 6, marginTop: 14 }}>
+                    <div className="order-track components-modals-ordersmodal-static-015" >
                       {STAGES.map((s, i) => {
                         const done = i < (o.stage || 1);
                         return (
                           <div
                             key={s}
-                            style={{
-                              flex: 1,
-                              textAlign: 'center',
-                              fontSize: '0.66rem',
-                              fontWeight: 700,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.05em',
-                              padding: '8px 4px',
-                              borderRadius: 6,
-                              background: done ? 'var(--forest-100)' : 'var(--bg-ivory)',
-                              color: done ? 'var(--forest-900)' : 'var(--text-500)'
-                            }}
-                          >
+                            className="components-modals-ordersmodal-static-016" style={{ background: done ? 'var(--forest-100)' : 'var(--bg-ivory)', color: done ? 'var(--forest-900)' : 'var(--text-500)' }}>
                             {done ? '' : ''}
                             {s}
                           </div>
@@ -147,11 +117,11 @@ export default function OrdersModal() {
                       })}
                     </div>
 
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-500)', marginTop: 10 }}>
+                    <div className="u-muted components-modals-ordersmodal-static-017" >
                       Shipping to: {o.address}
                     </div>
 
-                    <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                    <div className="components-modals-ordersmodal-static-018" >
                       <button
                         type="button"
                         className="btn-outline-ivory"

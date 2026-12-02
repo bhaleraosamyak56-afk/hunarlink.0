@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconCheck, IconShield } from '../components/LineIcons.jsx';
+import './PrivacyPromisePage.inline.css';
 
 const COPY = {
   en: {
@@ -138,101 +139,41 @@ export default function PrivacyPromisePage() {
   return (
     <main
       id="main-content"
-      dir={isRtl ? 'rtl' : 'ltr'}
-      style={{
-        maxWidth: '920px',
-        margin: '0 auto',
-        padding: '36px 20px 72px'
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '12px',
-          flexWrap: 'wrap',
-          marginBottom: '20px'
-        }}
-      >
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '6px 14px',
-            borderRadius: '999px',
-            background: '#edf5ef',
-            border: '1px solid rgba(11, 58, 38, 0.2)',
-            color: '#0B3A26',
-            fontSize: '0.78rem',
-            fontWeight: 700
-          }}
-        >
+      dir={isRtl ? 'rtl' : 'ltr'} className="pages-privacypromisepage-static-001">
+      <div className="pages-privacypromisepage-static-002">
+        <span className="pages-privacypromisepage-static-003">
           <IconShield size={14} />
           {content.badge}
         </span>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Notice Language">
+        <div  role="group" aria-label="Notice Language" className="pages-privacypromisepage-static-004">
           {Object.entries(COPY).map(([code, entry]) => (
             <button
               key={code}
               type="button"
               onClick={() => setLang(code)}
-              style={{
-                padding: '6px 12px',
-                borderRadius: '999px',
-                border: lang === code ? '1px solid #0B3A26' : '1px solid rgba(20,56,42,0.2)',
-                background: lang === code ? '#0B3A26' : '#fff',
-                color: lang === code ? '#fff' : '#14382a',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
+              className="pages-privacypromisepage-static-005" style={{ border: lang === code ? '1px solid var(--color-legacy-0b3a26)' : '1px solid var(--color-legacy-rgb-71aed093aa)', background: lang === code ? 'var(--color-legacy-0b3a26)' : 'var(--color-legacy-fff)', color: lang === code ? 'var(--color-legacy-fff)' : 'var(--color-pdp-forest)' }}>
               {entry.langLabel}
             </button>
           ))}
         </div>
       </div>
 
-      <h1
-        style={{
-          fontFamily: 'var(--font-serif)',
-          fontSize: 'clamp(1.85rem, 3.2vw, 2.45rem)',
-          color: '#10281e',
-          marginBottom: '10px'
-        }}
-      >
+      <h1 className="pages-privacypromisepage-static-006">
         {content.title}
       </h1>
-      <p style={{ fontSize: '1rem', lineHeight: 1.65, color: '#394b41', marginBottom: '28px' }}>
+      <p className="pages-privacypromisepage-static-007" >
         {content.subtitle}
       </p>
 
-      <div style={{ display: 'grid', gap: '16px', marginBottom: '26px' }}>
+      <div className="pages-privacypromisepage-static-008" >
         {content.cards.map((card) => (
           <section
-            key={card.heading}
-            style={{
-              background: '#ffffff',
-              border: '1px solid rgba(20,56,42,0.14)',
-              borderRadius: '14px',
-              padding: '20px 22px',
-              boxShadow: '0 4px 16px rgba(16,40,30,0.04)'
-            }}
-          >
-            <h2
-              style={{
-                fontFamily: 'var(--font-serif)',
-                fontSize: '1.18rem',
-                color: '#0B3A26',
-                marginBottom: '10px'
-              }}
-            >
+            key={card.heading} className="pages-privacypromisepage-static-009">
+            <h2 className="pages-privacypromisepage-static-010">
               {card.heading}
             </h2>
-            <ul style={{ margin: 0, paddingInlineStart: '20px', display: 'grid', gap: '8px', color: '#2b3c33', fontSize: '0.92rem', lineHeight: 1.6 }}>
+            <ul className="pages-privacypromisepage-static-011" >
               {card.items.map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -241,44 +182,30 @@ export default function PrivacyPromisePage() {
         ))}
       </div>
 
-      <section
-        style={{
-          background: '#f7f5ee',
-          border: '1px solid rgba(184,133,40,0.35)',
-          borderRadius: '14px',
-          padding: '18px 22px',
-          marginBottom: '24px'
-        }}
-      >
-        <h2 style={{ fontSize: '1.05rem', color: '#14382a', marginBottom: '6px' }}>
+      <section className="pages-privacypromisepage-static-012">
+        <h2 className="pages-privacypromisepage-static-013" >
           {content.grievanceTitle}
         </h2>
-        <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.6, color: '#35453d' }}>
+        <p className="pages-privacypromisepage-static-014" >
           {content.grievanceBody}
         </p>
       </section>
 
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+      <div className="pages-privacypromisepage-static-015" >
         <Link
           to="/profile"
-          className="btn-primary-forest"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}
-        >
+          className="btn-primary-forest pages-privacypromisepage-static-016">
           <IconCheck size={15} />
           {content.ctaProfile}
         </Link>
         <Link
           to="/terms"
-          className="btn-orange-outline"
-          style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
-        >
+          className="btn-orange-outline pages-privacypromisepage-static-017">
           Terms &amp; Refund SLA
         </Link>
         <Link
           to="/"
-          className="btn-orange-outline"
-          style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
-        >
+          className="btn-orange-outline pages-privacypromisepage-static-017">
           {content.ctaHome}
         </Link>
       </div>

@@ -1,0 +1,35 @@
+/* Exact static styles extracted from pages/WholesalePage.jsx; compare before altering. */
+
+.pages-wholesalepage-static-001.pages-wholesalepage-static-001 {
+  font-size: 0.72rem;
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.pages-wholesalepage-static-002.pages-wholesalepage-static-002 {
+  color: var(--color-legacy-86efac);
+}
+
+.pages-wholesalepage-static-003.pages-wholesalepage-static-003 {
+  font-size: 0.82rem;
+  color: var(--color-passport-verified-forest);
+}
+
+.pages-wholesalepage-static-004.pages-wholesalepage-static-004 {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.pages-wholesalepage-static-005.pages-wholesalepage-static-005 {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--color-passport-success-deep);
+  background: var(--color-passport-success-bg);
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+
+.pages-wholesalepage-static-006.pages-wholesalepage-static-006 {
+  font-size: 0.76rem;
+  margin-bottom: 6px;
+}

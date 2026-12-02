@@ -20,6 +20,7 @@ import { hdSrcFor, srcSetFor } from '../data/imageVariants.js';
 import { evaluatePassword } from '../utils/passwordPolicy.js';
 import PasswordChecklist from '../components/PasswordChecklist.jsx';
 import '../styles/portal.css';
+import './AuthPage.inline.css';
 
 function GoogleGlyph() {
   return (
@@ -755,7 +756,7 @@ export default function AuthPage() {
                   </p>
                 </div>
 
-                <div className="seg" style={{ marginBottom: '0.9rem' }}>
+                <div className="seg pages-authpage-static-001" >
                   <span className="seg-label">Action</span>
                   <div className="seg-track">
                     <button
@@ -790,7 +791,7 @@ export default function AuthPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show" role="alert" style={{ marginBottom: '0.85rem' }}>
+                  <div className="login-error show pages-authpage-static-002" role="alert" >
                     {errMsg}
                   </div>
                 )}
@@ -817,23 +818,19 @@ export default function AuthPage() {
                             </div>
                             <button
                               type="submit"
-                              className="btn-orange"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                              disabled={emailBusy}
-                            >
+                              className="btn-orange pages-authpage-static-003"
+                              disabled={emailBusy}>
                               <IconShield size={15} />
                               {emailBusy ? 'Sending reset code…' : 'Send Password Reset Code'}
                             </button>
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                              className="btn-orange-outline pages-authpage-static-004"
                               onClick={() => {
                                 setSignInMethod('password');
                                 setForgotStep('request');
                                 setErrMsg('');
-                              }}
-                            >
+                              }}>
                               Back to Sign In
                             </button>
                           </form>
@@ -890,23 +887,19 @@ export default function AuthPage() {
                             </div>
                             <button
                               type="submit"
-                              className="btn-orange"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                              disabled={emailBusy}
-                            >
+                              className="btn-orange pages-authpage-static-003"
+                              disabled={emailBusy}>
                               <IconCheck size={15} />
                               {emailBusy ? 'Updating password…' : 'Reset Password & Sign In'}
                             </button>
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                              className="btn-orange-outline pages-authpage-static-004"
                               onClick={() => {
                                 setForgotStep('request');
                                 setCode('');
                                 setErrMsg('');
-                              }}
-                            >
+                              }}>
                               Resend code or change email
                             </button>
                           </form>
@@ -929,8 +922,8 @@ export default function AuthPage() {
                             />
                           </div>
                           <div className="form-field">
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <label className="up-label" htmlFor="artisan-clerk-password-input" style={{ marginBottom: 0 }}>
+                            <div className="pages-authpage-static-005" >
+                              <label className="up-label pages-authpage-static-006" htmlFor="artisan-clerk-password-input" >
                                 Password *
                               </label>
                               <button
@@ -940,18 +933,7 @@ export default function AuthPage() {
                                   setForgotStep('request');
                                   setCode('');
                                   setErrMsg('');
-                                }}
-                                style={{
-                                  border: 'none',
-                                  background: 'transparent',
-                                  color: '#c75b39',
-                                  fontSize: '0.78rem',
-                                  fontWeight: 600,
-                                  cursor: 'pointer',
-                                  padding: 0,
-                                  textDecoration: 'underline'
-                                }}
-                              >
+                                }} className="pages-authpage-static-007">
                                 Forgot password?
                               </button>
                             </div>
@@ -968,22 +950,18 @@ export default function AuthPage() {
                           </div>
                           <button
                             type="submit"
-                            className="btn-orange"
-                            style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                            disabled={emailBusy}
-                          >
+                            className="btn-orange pages-authpage-static-003"
+                            disabled={emailBusy}>
                             <IconShield size={15} />
                             {emailBusy ? 'Signing in…' : 'Sign In with Email & Password'}
                           </button>
                           <button
                             type="button"
-                            className="btn-orange-outline"
-                            style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                            className="btn-orange-outline pages-authpage-static-004"
                             onClick={() => {
                               setSignInMethod('code');
                               setErrMsg('');
-                            }}
-                          >
+                            }}>
                             Sign in with 6-digit email code instead
                           </button>
                         </form>
@@ -1025,10 +1003,8 @@ export default function AuthPage() {
                           )}
                           <button
                             type="submit"
-                            className="btn-orange"
-                            style={{ width: '100%', justifyContent: 'center', marginTop: '0.25rem' }}
-                            disabled={emailBusy}
-                          >
+                            className="btn-orange pages-authpage-static-003"
+                            disabled={emailBusy}>
                             <IconShield size={15} />
                             {emailBusy
                               ? authMode === 'register'
@@ -1041,13 +1017,11 @@ export default function AuthPage() {
                           {authMode === 'signin' && (
                             <button
                               type="button"
-                              className="btn-orange-outline"
-                              style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                              className="btn-orange-outline pages-authpage-static-004"
                               onClick={() => {
                                 setSignInMethod('password');
                                 setErrMsg('');
-                              }}
-                            >
+                              }}>
                               Sign in with Email &amp; Password instead
                             </button>
                           )}
@@ -1092,10 +1066,8 @@ export default function AuthPage() {
                         )}
                         <button
                           type="submit"
-                          className="btn-orange"
-                          style={{ width: '100%', justifyContent: 'center' }}
-                          disabled={emailBusy}
-                        >
+                          className="btn-orange pages-authpage-static-008"
+                          disabled={emailBusy}>
                           <IconCheck size={15} />
                           {emailBusy
                             ? 'Verifying code…'
@@ -1105,14 +1077,12 @@ export default function AuthPage() {
                         </button>
                         <button
                           type="button"
-                          className="btn-orange-outline"
-                          style={{ width: '100%', justifyContent: 'center', marginTop: '0.5rem' }}
+                          className="btn-orange-outline pages-authpage-static-004"
                           onClick={() => {
                             setEmailStep('input');
                             setCode('');
                             setErrMsg('');
-                          }}
-                        >
+                          }}>
                           Use a different email
                         </button>
                       </form>
@@ -1164,20 +1134,7 @@ export default function AuthPage() {
             ) : isPendingReview ? (
               <div>
                 <div className="login-head">
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      padding: '0.25rem 0.65rem',
-                      borderRadius: '999px',
-                      background: 'rgba(199, 91, 57, 0.12)',
-                      color: '#a34121',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      letterSpacing: '0.04em',
-                      textTransform: 'uppercase',
-                      marginBottom: '0.6rem'
-                    }}
-                  >
+                  <span className="pages-authpage-static-009">
                     ● Staged in Database • Awaiting Admin Verification
                   </span>
                   <h2 className="login-title">Application Under Admin Review</h2>
@@ -1189,24 +1146,14 @@ export default function AuthPage() {
                   </p>
                 </div>
 
-                <div
-                  style={{
-                    background: '#faf6f0',
-                    border: '1px solid rgba(0,0,0,0.08)',
-                    borderRadius: '10px',
-                    padding: '0.9rem 1rem',
-                    fontSize: '0.85rem',
-                    marginBottom: '1rem',
-                    lineHeight: 1.65
-                  }}
-                >
+                <div className="pages-authpage-static-010">
                   <div>
                     <strong>Application #:</strong>{' '}
                     <code>{dbSellerProfile.latest_application_number || 'SUBMITTED'}</code>
                   </div>
                   <div>
                     <strong>Assigned Artisan UUID:</strong>{' '}
-                    <code style={{ fontSize: '0.78rem' }}>{dbSellerProfile.seller_profile_id}</code>
+                    <code className="pages-authpage-static-011" >{dbSellerProfile.seller_profile_id}</code>
                   </div>
                   <div>
                     <strong>Track:</strong>{' '}
@@ -1225,14 +1172,12 @@ export default function AuthPage() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
+                <div className="pages-authpage-static-012" >
                   <button
                     type="button"
-                    className="btn-orange"
-                    style={{ flex: 1, justifyContent: 'center' }}
+                    className="btn-orange pages-authpage-static-013"
                     disabled={checkingDbStatus}
-                    onClick={() => refreshLiveApplicationStatus(true)}
-                  >
+                    onClick={() => refreshLiveApplicationStatus(true)}>
                     {checkingDbStatus ? 'Checking Database…' : 'Check Approval Status'}
                   </button>
                   <button
@@ -1254,16 +1199,14 @@ export default function AuthPage() {
                   </p>
                 </div>
                 {dbSellerProfile.review_decision_notes && (
-                  <div className="login-error show" style={{ marginBottom: '1rem' }}>
+                  <div className="login-error show pages-authpage-static-014" >
                     <strong>Admin Note:</strong> {dbSellerProfile.review_decision_notes}
                   </div>
                 )}
                 <button
                   type="button"
-                  className="btn-orange"
-                  style={{ width: '100%', justifyContent: 'center' }}
-                  onClick={() => setResubmitMode(true)}
-                >
+                  className="btn-orange pages-authpage-static-008"
+                  onClick={() => setResubmitMode(true)}>
                   Submit Updated Artisan Card &amp; Details
                 </button>
               </div>
@@ -1277,12 +1220,12 @@ export default function AuthPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show" role="alert" style={{ marginBottom: '0.85rem' }}>
+                  <div className="login-error show pages-authpage-static-002" role="alert" >
                     {errMsg}
                   </div>
                 )}
 
-                <div className="seg" style={{ marginBottom: '1rem' }}>
+                <div className="seg pages-authpage-static-014" >
                   <span className="seg-label">Track</span>
                   <div className="seg-track">
                     <button
@@ -1408,44 +1351,25 @@ export default function AuthPage() {
                       className="up-input"
                       onChange={handleCardFileChange}
                     />
-                    <span style={{ display: 'block', fontSize: '0.76rem', opacity: 0.75, marginTop: '0.28rem' }}>
+                    <span className="pages-authpage-static-015" >
                       Sent directly to private DB storage for Admin verification before activating your artisan profile.
                     </span>
                   </div>
                 )}
 
                 {cardFile && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.75rem',
-                      padding: '0.55rem 0.75rem',
-                      borderRadius: '8px',
-                      background: '#f7f3ec',
-                      border: '1px solid rgba(0,0,0,0.08)',
-                      marginBottom: '0.75rem',
-                      fontSize: '0.8rem'
-                    }}
-                  >
+                  <div className="pages-authpage-static-016">
                     {cardPreviewUrl && (
                       <img
                         src={cardPreviewUrl}
-                        alt="Artisan card preview"
-                        style={{
-                          width: '54px',
-                          height: '40px',
-                          objectFit: 'cover',
-                          borderRadius: '5px',
-                          border: '1px solid rgba(0,0,0,0.12)'
-                        }}
+                        alt="Artisan card preview" className="pages-authpage-static-017"
                       />
                     )}
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div className="pages-authpage-static-018" >
+                      <div className="pages-authpage-static-019" >
                         {cardFile.name}
                       </div>
-                      <div style={{ fontSize: '0.74rem', opacity: 0.7 }}>
+                      <div className="pages-authpage-static-020" >
                         {(cardFile.size / 1024).toFixed(1)} KB • Ready for ASIGS malware &amp; signature scan
                       </div>
                     </div>
@@ -1466,15 +1390,7 @@ export default function AuthPage() {
                   />
                 </div>
 
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '0.5rem',
-                    fontSize: '0.84rem',
-                    margin: '0.75rem 0 1rem'
-                  }}
-                >
+                <label className="pages-authpage-static-021">
                   <input
                     type="checkbox"
                     checked={form.terms}
@@ -1488,10 +1404,8 @@ export default function AuthPage() {
 
                 <button
                   type="submit"
-                  className="btn-orange"
-                  style={{ width: '100%', justifyContent: 'center' }}
-                  disabled={submitting}
-                >
+                  className="btn-orange pages-authpage-static-008"
+                  disabled={submitting}>
                   <IconCheck size={15} />
                   {submitting ? 'Uploading & staging in DB…' : 'Submit for Admin Verification'}
                   <IconArrowRight size={14} />

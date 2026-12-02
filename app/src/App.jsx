@@ -53,6 +53,7 @@ import NotFound from './pages/NotFound.jsx';
 import SpaRedirect from './pages/SpaRedirect.jsx';
 import usePageTitle from './utils/usePageTitle.js';
 import LegacyRoutes from './pages/LegacyRoutes.jsx';
+import './App.inline.css';
 
 const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'));
 
@@ -74,12 +75,10 @@ const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'));
 function PageFallback() {
   return (
     <main
-      className="up-container"
-      style={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}
+      className="up-container app-static-001"
       aria-busy="true"
-      aria-live="polite"
-    >
-      <span style={{ color: 'var(--text-500)', fontSize: '0.85rem' }}>Loading&hellip;</span>
+      aria-live="polite">
+      <span className="u-muted app-static-002" >Loading&hellip;</span>
     </main>
   );
 }
@@ -144,26 +143,14 @@ export default function App() {
   if (isWaitingForClerk || shouldRedirectToLogin) {
     return (
       <main
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '14px',
-          background: '#faf7f1',
-          color: '#1f2b22',
-          fontFamily: 'system-ui, -apple-system, sans-serif'
-        }}
-        aria-busy="true"
-      >
+        aria-busy="true" className="app-static-003">
         <img
           src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
           alt="HunarLink"
           width="40"
           height="46"
         />
-        <p style={{ fontSize: '0.95rem', opacity: 0.78 }}>
+        <p className="app-static-004" >
           {shouldRedirectToLogin
             ? 'Redirecting to sign in\u2026'
             : 'Verifying your HunarLink session\u2026'}

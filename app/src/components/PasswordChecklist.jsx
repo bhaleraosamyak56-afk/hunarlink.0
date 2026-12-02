@@ -1,5 +1,6 @@
 import React from 'react';
 import { evaluatePassword } from '../utils/passwordPolicy.js';
+import './PasswordChecklist.inline.css';
 
 export default function PasswordChecklist({ password = '', confirmPassword = null }) {
   const pwd = String(password || '');
@@ -10,65 +11,24 @@ export default function PasswordChecklist({ password = '', confirmPassword = nul
 
   return (
     <div
-      className="hl-pw-checklist"
-      aria-live="polite"
-      style={{
-        marginTop: '0.45rem',
-        padding: '0.65rem 0.78rem',
-        borderRadius: '10px',
-        background: '#f7f5ee',
-        border: '1px solid rgba(20, 56, 42, 0.14)',
-        fontSize: '0.76rem',
-        lineHeight: 1.45
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '0.35rem',
-          fontWeight: 700,
-          color: '#14382a'
-        }}
-      >
+      className="hl-pw-checklist components-passwordchecklist-static-001"
+      aria-live="polite">
+      <div className="components-passwordchecklist-static-002">
         <span>Password Requirements</span>
         {pwd.length > 0 && (
-          <span style={{ color: evalRes.strengthColor, fontSize: '0.73rem' }}>
+          <span className="components-passwordchecklist-static-003" style={{ color: evalRes.strengthColor }}>
             {evalRes.strengthLabel}
           </span>
         )}
       </div>
 
-      <div
-        style={{
-          height: '4px',
-          width: '100%',
-          background: 'rgba(20, 56, 42, 0.1)',
-          borderRadius: '999px',
-          overflow: 'hidden',
-          marginBottom: '0.5rem'
-        }}
-      >
+      <div className="components-passwordchecklist-static-004">
         <div
-          style={{
-            height: '100%',
-            width: `${progressPct}%`,
-            background: evalRes.strengthColor,
-            transition: 'width 180ms ease, background 180ms ease'
-          }}
+          className="components-passwordchecklist-static-005" style={{ width: `${progressPct}%`, background: evalRes.strengthColor }}
         />
       </div>
 
-      <ul
-        style={{
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          display: 'grid',
-          gap: '0.24rem'
-        }}
-      >
+      <ul className="components-passwordchecklist-static-006">
         {evalRes.results.map((rule) => {
           const activeColor = rule.passed
             ? '#15803d'
@@ -78,30 +38,10 @@ export default function PasswordChecklist({ password = '', confirmPassword = nul
           return (
             <li
               key={rule.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.42rem',
-                color: activeColor,
-                fontWeight: rule.passed ? 600 : 400
-              }}
-            >
+              className="components-passwordchecklist-static-007" style={{ color: activeColor, fontWeight: rule.passed ? 600 : 400 }}>
               <span
                 aria-hidden="true"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '14px',
-                  height: '14px',
-                  borderRadius: '50%',
-                  fontSize: '0.66rem',
-                  fontWeight: 800,
-                  background: rule.passed ? '#dcfce7' : 'rgba(20, 56, 42, 0.08)',
-                  color: rule.passed ? '#15803d' : '#64748b',
-                  flexShrink: 0
-                }}
-              >
+                className="components-passwordchecklist-static-008" style={{ background: rule.passed ? 'var(--color-legacy-dcfce7)' : 'var(--color-legacy-rgb-6288b8e04c)', color: rule.passed ? 'var(--color-passport-success)' : 'var(--color-legacy-64748b)' }}>
                 {rule.passed ? '✓' : '•'}
               </span>
               <span>{rule.label}</span>
@@ -111,31 +51,10 @@ export default function PasswordChecklist({ password = '', confirmPassword = nul
 
         {hasConfirm && String(confirmPassword || '').length > 0 && (
           <li
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.42rem',
-              color: confirmMatches ? '#15803d' : '#b91c1c',
-              fontWeight: 600,
-              marginTop: '0.15rem'
-            }}
-          >
+            className="components-passwordchecklist-static-009" style={{ color: confirmMatches ? 'var(--color-passport-success)' : 'var(--color-passport-danger-strong)' }}>
             <span
               aria-hidden="true"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '14px',
-                height: '14px',
-                borderRadius: '50%',
-                fontSize: '0.66rem',
-                fontWeight: 800,
-                background: confirmMatches ? '#dcfce7' : '#fee2e2',
-                color: confirmMatches ? '#15803d' : '#b91c1c',
-                flexShrink: 0
-              }}
-            >
+              className="components-passwordchecklist-static-008" style={{ background: confirmMatches ? 'var(--color-legacy-dcfce7)' : 'var(--color-legacy-fee2e2)', color: confirmMatches ? 'var(--color-passport-success)' : 'var(--color-passport-danger-strong)' }}>
               {confirmMatches ? '✓' : '✕'}
             </span>
             <span>{confirmMatches ? 'Passwords match' : 'Passwords do not match'}</span>

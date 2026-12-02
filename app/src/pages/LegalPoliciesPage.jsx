@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { IconCheck, IconShield } from '../components/LineIcons.jsx';
+import './LegalPoliciesPage.inline.css';
 
 const POLICIES = {
   terms: {
@@ -82,92 +83,64 @@ export default function LegalPoliciesPage({ kind = 'terms' }) {
   return (
     <main
       id="main-content"
-      className="up-container"
-      style={{ paddingBlock: '2.5rem 4rem', maxWidth: '880px', marginInline: 'auto' }}
-    >
-      <div style={{ marginBottom: '1.5rem' }}>
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            color: '#14382a',
-            marginBottom: '0.5rem'
-          }}
-        >
+      className="up-container pages-legalpoliciespage-static-001">
+      <div className="pages-legalpoliciespage-static-002" >
+        <div className="pages-legalpoliciespage-static-003">
           <IconShield size={14} />
           <span>{doc.eyebrow}</span>
         </div>
-        <h1 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', margin: '0 0 0.45rem', color: '#1b1a17' }}>
+        <h1 className="pages-legalpoliciespage-static-004" >
           {doc.title}
         </h1>
-        <p style={{ margin: '0 0 0.75rem', fontSize: '0.82rem', color: 'var(--text-500)' }}>
+        <p className="u-muted pages-legalpoliciespage-static-005" >
           {doc.updated}
         </p>
-        <p style={{ margin: 0, fontSize: '0.96rem', lineHeight: 1.65, color: '#35453d' }}>{doc.intro}</p>
+        <p className="pages-legalpoliciespage-static-006" >{doc.intro}</p>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1.75rem' }}>
+      <div className="pages-legalpoliciespage-static-007" >
         <Link
           to="/terms"
-          className={kind === 'terms' ? 'btn-orange' : 'btn-orange-outline'}
-          style={{ textDecoration: 'none' }}
-        >
+          className={`${kind === 'terms' ? 'btn-orange' : 'btn-orange-outline'} pages-legalpoliciespage-static-008`}>
           Terms of Service
         </Link>
         <Link
           to="/returns-policy"
-          className={kind === 'returns' ? 'btn-orange' : 'btn-orange-outline'}
-          style={{ textDecoration: 'none' }}
-        >
+          className={`${kind === 'returns' ? 'btn-orange' : 'btn-orange-outline'} pages-legalpoliciespage-static-008`}>
           Returns &amp; Refunds SLA
         </Link>
         <Link
           to="/shipping-policy"
-          className={kind === 'shipping' ? 'btn-orange' : 'btn-orange-outline'}
-          style={{ textDecoration: 'none' }}
-        >
+          className={`${kind === 'shipping' ? 'btn-orange' : 'btn-orange-outline'} pages-legalpoliciespage-static-008`}>
           Insured Shipping Policy
         </Link>
-        <Link to="/privacy" className="btn-orange-outline" style={{ textDecoration: 'none' }}>
+        <Link to="/privacy" className="btn-orange-outline pages-legalpoliciespage-static-008" >
           Privacy &amp; DPDP Promise
         </Link>
       </div>
 
-      <div style={{ display: 'grid', gap: '1rem', marginBottom: '2rem' }}>
+      <div className="pages-legalpoliciespage-static-009" >
         {doc.sections.map((sec) => (
           <section
-            key={sec.heading}
-            style={{
-              background: '#fffdf9',
-              border: '1px solid rgba(20, 56, 42, 0.14)',
-              borderRadius: '14px',
-              padding: '1.2rem 1.35rem'
-            }}
-          >
-            <h2 style={{ margin: '0 0 0.45rem', fontSize: '1.05rem', color: '#14382a' }}>
+            key={sec.heading} className="pages-legalpoliciespage-static-010">
+            <h2 className="pages-legalpoliciespage-static-011" >
               {sec.heading}
             </h2>
-            <p style={{ margin: 0, fontSize: '0.92rem', lineHeight: 1.65, color: '#35453d' }}>
+            <p className="pages-legalpoliciespage-static-012" >
               {sec.body}
             </p>
           </section>
         ))}
       </div>
 
-      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+      <div className="pages-legalpoliciespage-static-013" >
         <Link
           to="/orders"
-          className="btn-primary-forest"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}
-        >
+          className="btn-primary-forest pages-legalpoliciespage-static-014">
           <IconCheck size={15} />
           Manage My Orders
         </Link>
-        <Link to="/" className="btn-orange-outline" style={{ textDecoration: 'none' }}>
+        <Link to="/" className="btn-orange-outline pages-legalpoliciespage-static-008" >
           Back to Storefront
         </Link>
       </div>

@@ -62,6 +62,62 @@
   --color-passport-danger-bg: #fef2f2;
   --color-passport-ivory-white: #fffdf8;
 
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-c75b39: #c75b39;
+  --color-legacy-rgb-90801a1d12: rgba(199, 91, 57, 0.12);
+  --color-legacy-a34121: #a34121;
+  --color-legacy-faf6f0: #faf6f0;
+  --color-legacy-rgb-348c93722b: rgba(0,0,0,0.08);
+  --color-legacy-f7f3ec: #f7f3ec;
+  --color-legacy-rgb-cead0cbd5e: rgba(0,0,0,0.12);
+
+  /* Exact legacy literal-color tokens extracted from remaining inline styles. */
+  --color-legacy-faf7f1: #faf7f1;
+  --color-legacy-1f2b22: #1f2b22;
+  --color-legacy-eef7f1: #eef7f1;
+  --color-legacy-b6dec5: #b6dec5;
+  --color-legacy-124229: #124229;
+  --color-legacy-edf5ef: #edf5ef;
+  --color-legacy-rgb-ac6b24f1fc: rgba(11, 58, 38, 0.2);
+  --color-legacy-0b3a26: #0B3A26;
+  --color-legacy-rgb-71aed093aa: rgba(20,56,42,0.2);
+  --color-legacy-fff: #fff;
+  --color-legacy-10281e: #10281e;
+  --color-legacy-394b41: #394b41;
+  --color-legacy-rgb-6b84f58500: rgba(20,56,42,0.14);
+  --color-legacy-rgb-5204569826: rgba(16,40,30,0.04);
+  --color-legacy-2b3c33: #2b3c33;
+  --color-legacy-rgb-b855b3f8ed: rgba(184,133,40,0.35);
+  --color-legacy-35453d: #35453d;
+  --color-legacy-1b1a17: #1b1a17;
+  --color-legacy-fffdf9: #fffdf9;
+  --color-legacy-12211b: #12211B;
+  --color-legacy-4b5b53: #4B5B53;
+  --color-legacy-86efac: #86EFAC;
+  --color-legacy-9a3412: #9A3412;
+  --color-legacy-4a5a52: #4A5A52;
+  --color-legacy-efece2: #EFECE2;
+  --color-legacy-7a2d0e: #7A2D0E;
+  --color-legacy-rgb-e9ceed07ea: rgba(20, 56, 42, 0.1);
+  --color-legacy-dcfce7: #dcfce7;
+  --color-legacy-rgb-6288b8e04c: rgba(20, 56, 42, 0.08);
+  --color-legacy-64748b: #64748b;
+  --color-legacy-fee2e2: #fee2e2;
+  --color-legacy-rgb-95854c4d1c: rgba(184, 133, 40, 0.45);
+  --color-legacy-rgb-a85bf71da7: rgba(0, 0, 0, 0.28);
+  --color-legacy-f3d285: #f3d285;
+  --color-legacy-rgb-572ab42368: rgba(255,255,255,0.35);
+  --color-legacy-d97724: #d97724;
+  --color-legacy-rgb-8c3bc20510: rgba(255,255,255,0.75);
+  --color-legacy-f8faf8: #f8faf8;
+  --color-legacy-cbd5e1: #cbd5e1;
+  --color-legacy-fff8eb: #FFF8EB;
+  --color-legacy-e8c988: #E8C988;
+  --color-legacy-734d0d: #734D0D;
+  --color-legacy-rgb-095bed86ec: rgba(13, 43, 29, 0.14);
+  --color-legacy-f8faf7: #f8faf7;
+  --color-legacy-rgb-c4f8fe1690: rgba(20,56,42,0.18);
+
   /* Existing semantic aliases keep untouched sections compatible. */
   --bg-ivory: var(--color-ivory);
   --bg-ivory-alt: var(--color-ivory-alt);

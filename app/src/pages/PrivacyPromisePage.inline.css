@@ -1,0 +1,128 @@
+/* Exact static styles extracted from pages/PrivacyPromisePage.jsx; compare before altering. */
+
+.pages-privacypromisepage-static-001.pages-privacypromisepage-static-001 {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 36px 20px 72px;
+}
+
+.pages-privacypromisepage-static-002.pages-privacypromisepage-static-002 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.pages-privacypromisepage-static-003.pages-privacypromisepage-static-003 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--color-legacy-edf5ef);
+  border: 1px solid var(--color-legacy-rgb-ac6b24f1fc);
+  color: var(--color-legacy-0b3a26);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pages-privacypromisepage-static-004.pages-privacypromisepage-static-004 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pages-privacypromisepage-static-005.pages-privacypromisepage-static-005 {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pages-privacypromisepage-static-006.pages-privacypromisepage-static-006 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.85rem, 3.2vw, 2.45rem);
+  color: var(--color-legacy-10281e);
+  margin-bottom: 10px;
+}
+
+.pages-privacypromisepage-static-007.pages-privacypromisepage-static-007 {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--color-legacy-394b41);
+  margin-bottom: 28px;
+}
+
+.pages-privacypromisepage-static-008.pages-privacypromisepage-static-008 {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.pages-privacypromisepage-static-009.pages-privacypromisepage-static-009 {
+  background: var(--color-surface);
+  border: 1px solid var(--color-legacy-rgb-6b84f58500);
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 4px 16px var(--color-legacy-rgb-5204569826);
+}
+
+.pages-privacypromisepage-static-010.pages-privacypromisepage-static-010 {
+  font-family: var(--font-serif);
+  font-size: 1.18rem;
+  color: var(--color-legacy-0b3a26);
+  margin-bottom: 10px;
+}
+
+.pages-privacypromisepage-static-011.pages-privacypromisepage-static-011 {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 8px;
+  color: var(--color-legacy-2b3c33);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.pages-privacypromisepage-static-012.pages-privacypromisepage-static-012 {
+  background: var(--color-ivory);
+  border: 1px solid var(--color-legacy-rgb-b855b3f8ed);
+  border-radius: 14px;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+}
+
+.pages-privacypromisepage-static-013.pages-privacypromisepage-static-013 {
+  font-size: 1.05rem;
+  color: var(--color-pdp-forest);
+  margin-bottom: 6px;
+}
+
+.pages-privacypromisepage-static-014.pages-privacypromisepage-static-014 {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--color-legacy-35453d);
+}
+
+.pages-privacypromisepage-static-015.pages-privacypromisepage-static-015 {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pages-privacypromisepage-static-016.pages-privacypromisepage-static-016 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.pages-privacypromisepage-static-017.pages-privacypromisepage-static-017 {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

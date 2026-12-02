@@ -1,0 +1,104 @@
+/* Exact static styles extracted from components/modals/OrdersModal.jsx; compare before altering. */
+
+.components-modals-ordersmodal-static-001.components-modals-ordersmodal-static-001 {
+  text-align: center;
+  padding: 30px 10px;
+}
+
+.components-modals-ordersmodal-static-002.components-modals-ordersmodal-static-002 {
+  font-family: var(--font-serif);
+  font-size: 1.4rem;
+  margin-bottom: 8px;
+}
+
+.components-modals-ordersmodal-static-003.components-modals-ordersmodal-static-003 {
+  font-size: 0.86rem;
+  margin-bottom: 16px;
+}
+
+.components-modals-ordersmodal-static-004.components-modals-ordersmodal-static-004 {
+  border-bottom: 1px solid var(--border-light);
+}
+
+.components-modals-ordersmodal-static-005.components-modals-ordersmodal-static-005 {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  text-align: left;
+  flex-wrap: wrap;
+}
+
+.components-modals-ordersmodal-static-006.components-modals-ordersmodal-static-006 {
+  font-size: 0.9rem;
+}
+
+.components-modals-ordersmodal-static-007.components-modals-ordersmodal-static-007 {
+  font-size: 0.74rem;
+}
+
+.components-modals-ordersmodal-static-008.components-modals-ordersmodal-static-008 {
+  text-align: right;
+}
+
+.components-modals-ordersmodal-static-009.components-modals-ordersmodal-static-009 {
+  font-size: 0.74rem;
+  color: var(--forest-700);
+}
+
+.components-modals-ordersmodal-static-010.components-modals-ordersmodal-static-010 {
+  padding-bottom: 16px;
+}
+
+.components-modals-ordersmodal-static-011.components-modals-ordersmodal-static-011 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 0.82rem;
+}
+
+.components-modals-ordersmodal-static-012.components-modals-ordersmodal-static-012 {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.components-modals-ordersmodal-static-013.components-modals-ordersmodal-static-013 {
+  flex: 1;
+}
+
+.components-modals-ordersmodal-static-014.components-modals-ordersmodal-static-014 {
+  font-size: 0.72rem;
+}
+
+.components-modals-ordersmodal-static-015.components-modals-ordersmodal-static-015 {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.components-modals-ordersmodal-static-016.components-modals-ordersmodal-static-016 {
+  flex: 1;
+  text-align: center;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 4px;
+  border-radius: 6px;
+}
+
+.components-modals-ordersmodal-static-017.components-modals-ordersmodal-static-017 {
+  font-size: 0.76rem;
+  margin-top: 10px;
+}
+
+.components-modals-ordersmodal-static-018.components-modals-ordersmodal-static-018 {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}

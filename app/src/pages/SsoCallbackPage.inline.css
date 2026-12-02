@@ -1,0 +1,22 @@
+/* Exact static styles extracted from pages/SsoCallbackPage.jsx; compare before altering. */
+
+.pages-ssocallbackpage-static-001.pages-ssocallbackpage-static-001 {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background: var(--color-ivory);
+  color: var(--color-legacy-12211b);
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.pages-ssocallbackpage-static-002.pages-ssocallbackpage-static-002 {
+  text-align: center;
+  max-width: 420px;
+}
+
+.pages-ssocallbackpage-static-003.pages-ssocallbackpage-static-003 {
+  font-size: 0.92rem;
+  color: var(--color-legacy-4b5b53);
+  margin-bottom: 12px;
+}

@@ -3,6 +3,7 @@ import { useStore } from '../../state/StoreContext.jsx';
 import { formatINR } from '../../utils/legacy.js';
 import Modal from '../Modal.jsx';
 import { asset } from '../../utils/legacy.js';
+import './CompareModal.inline.css';
 
 /* ==========================================================================
    CompareModal — side-by-side craft comparison
@@ -36,31 +37,22 @@ export default function CompareModal() {
       onClose={closeModal}
     >
       <div className="modal-body">
-        <div style={{ overflowX: 'auto' }}>
+        <div className="components-modals-comparemodal-static-001" >
           <table className="compare-table">
             <thead>
               <tr>
-                <th style={{ minWidth: 140 }}>Attribute</th>
+                <th className="components-modals-comparemodal-static-002" >Attribute</th>
                 {compareItems.map((p) => (
-                  <th key={p.id} style={{ minWidth: 180 }}>
+                  <th key={p.id} className="components-modals-comparemodal-static-003" >
                     <img
                       src={asset(p.image)}
-                      alt=""
-                      style={{
-                        width: '100%',
-                        height: 110,
-                        objectFit: 'cover',
-                        borderRadius: 8,
-                        marginBottom: 8
-                      }}
+                      alt="" className="components-modals-comparemodal-static-004"
                     />
-                    <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>{p.title}</div>
+                    <div className="components-modals-comparemodal-static-005" >{p.title}</div>
                     <button
                       type="button"
-                      className="wl-remove"
-                      style={{ marginTop: 6 }}
-                      onClick={() => toggleCompare(p.id)}
-                    >
+                      className="wl-remove components-modals-comparemodal-static-006"
+                      onClick={() => toggleCompare(p.id)}>
                       Remove
                     </button>
                   </th>
@@ -97,7 +89,7 @@ export default function CompareModal() {
           </table>
         </div>
         {compareList.length === 0 && (
-          <p style={{ textAlign: 'center', color: 'var(--text-500)', padding: 30 }}>
+          <p className="u-muted components-modals-comparemodal-static-007" >
             Nothing selected to compare yet.
           </p>
         )}

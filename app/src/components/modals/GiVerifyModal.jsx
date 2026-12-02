@@ -4,6 +4,7 @@ import { useStore } from '../../state/StoreContext.jsx';
 import Modal from '../Modal.jsx';
 import { IconShield } from '../../components/LineIcons.jsx';
 import { lookupPassports } from '../../services/craftproofApi.js';
+import './GiVerifyModal.inline.css';
 
 /* ==========================================================================
    GiVerifyModal — GI registry & live CraftProof lookup
@@ -96,23 +97,20 @@ export default function GiVerifyModal() {
       onClose={closeModal}
     >
       <div className="modal-body">
-        <p style={{ fontSize: '0.86rem', color: 'var(--text-500)', marginBottom: 14 }}>
+        <p className="u-muted components-modals-giverifymodal-static-001" >
           Every HunarLink piece carries a tamper-proof Government GI laser tag. Enter the code on
           the seal to see its origin record, lab audit and artisan.
         </p>
 
         <form
-          style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}
           onSubmit={(e) => {
             e.preventDefault();
             lookup();
-          }}
-        >
+          }} className="components-modals-giverifymodal-static-002">
           <input
             type="text"
             id="gi-lookup-input"
-            className="verify-quick-input"
-            style={{ flex: 1, minWidth: 220 }}
+            className="verify-quick-input components-modals-giverifymodal-static-003"
             placeholder="e.g. GI-JK-PASH-8821"
             aria-label="GI tag code"
             value={code}
@@ -126,17 +124,7 @@ export default function GiVerifyModal() {
         <div id="gi-lookup-result" aria-live="polite" key={checkSeq}>
           {checking && (
             <div
-              className="gi-verify-status-card"
-              style={{
-                background: '#f8faf8',
-                border: '1px solid #cbd5e1',
-                borderRadius: 8,
-                padding: 12,
-                marginTop: 12,
-                fontSize: '0.82rem',
-                color: 'var(--forest-900)'
-              }}
-            >
+              className="gi-verify-status-card components-modals-giverifymodal-static-004">
               Checking GI Registry &amp; live CraftProof database for{' '}
               <strong>{code.trim()}</strong>…
             </div>
@@ -144,17 +132,7 @@ export default function GiVerifyModal() {
 
           {!checking && result?.kind === 'empty' && (
             <div
-              className="gi-verify-status-card"
-              style={{
-                background: '#FFF8EB',
-                border: '1px solid #E8C988',
-                borderRadius: 8,
-                padding: 14,
-                marginTop: 12,
-                color: '#734D0D',
-                fontSize: '0.82rem'
-              }}
-            >
+              className="gi-verify-status-card components-modals-giverifymodal-static-005">
               <strong>&#9888;&#65039; Please enter a GI tag code to verify.</strong>
               <br />
               Try a verified sample like <code>GI-JK-PASH-8821</code>, <code>GI #JK-WNT-1180</code>,
@@ -164,17 +142,7 @@ export default function GiVerifyModal() {
 
           {!checking && result?.kind === 'miss' && (
             <div
-              className="gi-verify-status-card"
-              style={{
-                background: '#FFF8EB',
-                border: '1px solid #E8C988',
-                borderRadius: 8,
-                padding: 14,
-                marginTop: 12,
-                color: '#734D0D',
-                fontSize: '0.82rem'
-              }}
-            >
+              className="gi-verify-status-card components-modals-giverifymodal-static-005">
               <strong>&#9888;&#65039; No matching GI record found for &ldquo;{result.value}&rdquo;.</strong>
               <br />
               Double-check the tag code or try a verified sample like{' '}
@@ -185,17 +153,7 @@ export default function GiVerifyModal() {
 
           {!checking && result?.kind === 'db_only' && (
             <div
-              className="gi-verify-status-card"
-              style={{
-                background: 'var(--forest-50)',
-                border: '1px solid var(--forest-700)',
-                borderRadius: 8,
-                padding: 14,
-                marginTop: 12,
-                color: 'var(--forest-900)',
-                fontSize: '0.82rem'
-              }}
-            >
+              className="gi-verify-status-card components-modals-giverifymodal-static-006">
               <strong>&#10003; LIVE CRAFTPROOF PASSPORT VERIFIED</strong>
               {checkedAt ? ` • Verified at ${checkedAt}` : ''}
             </div>
@@ -203,47 +161,16 @@ export default function GiVerifyModal() {
 
           {!checking && result?.kind === 'ok' && (
             <div
-              className="gi-verify-status-card"
-              style={{
-                background: 'var(--forest-50)',
-                border: '1px solid var(--forest-700)',
-                borderRadius: 8,
-                padding: 14,
-                marginTop: 12
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 8,
-                  flexWrap: 'wrap',
-                  gap: 6
-                }}
-              >
-                <span style={{ fontWeight: 700, color: 'var(--forest-900)' }}>
+              className="gi-verify-status-card components-modals-giverifymodal-static-007">
+              <div className="components-modals-giverifymodal-static-008">
+                <span className="components-modals-giverifymodal-static-009" >
                   &#10003; CRYPTOGRAPHIC GI SEAL VERIFIED
                 </span>
-                <code
-                  style={{
-                    background: 'var(--forest-900)',
-                    color: 'var(--gold-400)',
-                    padding: '2px 8px',
-                    borderRadius: 4
-                  }}
-                >
+                <code className="components-modals-giverifymodal-static-010">
                   {result.product.giId}
                 </code>
               </div>
-              <div
-                style={{
-                  fontSize: '0.8rem',
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr',
-                  gap: 6
-                }}
-              >
+              <div className="components-modals-giverifymodal-static-011">
                 <div>
                   <strong>Craft Title:</strong> {result.product.title}
                 </div>
@@ -257,20 +184,8 @@ export default function GiVerifyModal() {
                   <strong>Lab Purity Audit:</strong> {result.product.purityMetric}
                 </div>
               </div>
-              <div
-                style={{
-                  marginTop: 10,
-                  paddingTop: 8,
-                  borderTop: '1px solid rgba(13, 43, 29, 0.14)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  fontSize: '0.76rem'
-                }}
-              >
-                <span style={{ color: 'var(--text-500)' }}>
+              <div className="u-row u-row--gap-2 u-row--between u-row--wrap components-modals-giverifymodal-static-012">
+                <span className="u-muted" >
                   {checkedAt ? `Verified at ${checkedAt}` : 'Verified'}
                 </span>
                 <Link
@@ -287,16 +202,16 @@ export default function GiVerifyModal() {
 
         {/* Live CraftProof Database Passport Matches */}
         {!checking && dbPassports.length > 0 && (
-          <div style={{ marginTop: 14, padding: 12, borderRadius: 10, background: '#f8faf7', border: '1px solid rgba(20,56,42,0.18)' }}>
-            <div className="cp-kicker" style={{ marginBottom: 6 }}>
+          <div className="components-modals-giverifymodal-static-013" >
+            <div className="cp-kicker components-modals-giverifymodal-static-014" >
               Live Database CraftProof Passports ({dbPassports.length})
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="components-modals-giverifymodal-static-015" >
               {dbPassports.slice(0, 4).map((cp) => (
-                <div key={cp.passport_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '0.8rem' }}>
+                <div key={cp.passport_id} className="u-row u-row--gap-2 u-row--between u-row--wrap components-modals-giverifymodal-static-016" >
                   <div>
                     <strong>{cp.product?.name}</strong> &middot;{' '}
-                    <span style={{ fontFamily: 'monospace' }}>{cp.passport_code}</span>{' '}
+                    <span className="components-modals-giverifymodal-static-017" >{cp.passport_code}</span>{' '}
                     <span className={`cp-badge cp-badge--${cp.overall_trust_level}`}>
                       {cp.overall_trust_level.replace(/_/g, ' ')}
                     </span>
@@ -314,7 +229,7 @@ export default function GiVerifyModal() {
           </div>
         )}
 
-        <div className="verify-sample-chips" style={{ marginTop: 14 }}>
+        <div className="verify-sample-chips components-modals-giverifymodal-static-018" >
           <span className="verify-sample-label">Try sample:</span>
           {['GI-JK-PASH-8821', 'GI #JK-WNT-1180', 'GI-JK-PAPR-3109'].map((s) => (
             <button

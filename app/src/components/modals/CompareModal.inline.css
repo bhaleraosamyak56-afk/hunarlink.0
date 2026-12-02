@@ -1,0 +1,35 @@
+/* Exact static styles extracted from components/modals/CompareModal.jsx; compare before altering. */
+
+.components-modals-comparemodal-static-001.components-modals-comparemodal-static-001 {
+  overflow-x: auto;
+}
+
+.components-modals-comparemodal-static-002.components-modals-comparemodal-static-002 {
+  min-width: 140px;
+}
+
+.components-modals-comparemodal-static-003.components-modals-comparemodal-static-003 {
+  min-width: 180px;
+}
+
+.components-modals-comparemodal-static-004.components-modals-comparemodal-static-004 {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.components-modals-comparemodal-static-005.components-modals-comparemodal-static-005 {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.components-modals-comparemodal-static-006.components-modals-comparemodal-static-006 {
+  margin-top: 6px;
+}
+
+.components-modals-comparemodal-static-007.components-modals-comparemodal-static-007 {
+  text-align: center;
+  padding: 30px;
+}

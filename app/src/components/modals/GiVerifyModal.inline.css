@@ -1,0 +1,120 @@
+/* Exact static styles extracted from components/modals/GiVerifyModal.jsx; compare before altering. */
+
+.components-modals-giverifymodal-static-001.components-modals-giverifymodal-static-001 {
+  font-size: 0.86rem;
+  margin-bottom: 14px;
+}
+
+.components-modals-giverifymodal-static-002.components-modals-giverifymodal-static-002 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.components-modals-giverifymodal-static-003.components-modals-giverifymodal-static-003 {
+  flex: 1;
+  min-width: 220px;
+}
+
+.components-modals-giverifymodal-static-004.components-modals-giverifymodal-static-004 {
+  background: var(--color-legacy-f8faf8);
+  border: 1px solid var(--color-legacy-cbd5e1);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 12px;
+  font-size: 0.82rem;
+  color: var(--forest-900);
+}
+
+.components-modals-giverifymodal-static-005.components-modals-giverifymodal-static-005 {
+  background: var(--color-legacy-fff8eb);
+  border: 1px solid var(--color-legacy-e8c988);
+  border-radius: 8px;
+  padding: 14px;
+  margin-top: 12px;
+  color: var(--color-legacy-734d0d);
+  font-size: 0.82rem;
+}
+
+.components-modals-giverifymodal-static-006.components-modals-giverifymodal-static-006 {
+  background: var(--forest-50);
+  border: 1px solid var(--forest-700);
+  border-radius: 8px;
+  padding: 14px;
+  margin-top: 12px;
+  color: var(--forest-900);
+  font-size: 0.82rem;
+}
+
+.components-modals-giverifymodal-static-007.components-modals-giverifymodal-static-007 {
+  background: var(--forest-50);
+  border: 1px solid var(--forest-700);
+  border-radius: 8px;
+  padding: 14px;
+  margin-top: 12px;
+}
+
+.components-modals-giverifymodal-static-008.components-modals-giverifymodal-static-008 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.components-modals-giverifymodal-static-009.components-modals-giverifymodal-static-009 {
+  font-weight: 700;
+  color: var(--forest-900);
+}
+
+.components-modals-giverifymodal-static-010.components-modals-giverifymodal-static-010 {
+  background: var(--forest-900);
+  color: var(--gold-400);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.components-modals-giverifymodal-static-011.components-modals-giverifymodal-static-011 {
+  font-size: 0.8rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.components-modals-giverifymodal-static-012.components-modals-giverifymodal-static-012 {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-legacy-rgb-095bed86ec);
+  font-size: 0.76rem;
+}
+
+.components-modals-giverifymodal-static-013.components-modals-giverifymodal-static-013 {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-legacy-f8faf7);
+  border: 1px solid var(--color-legacy-rgb-c4f8fe1690);
+}
+
+.components-modals-giverifymodal-static-014.components-modals-giverifymodal-static-014 {
+  margin-bottom: 6px;
+}
+
+.components-modals-giverifymodal-static-015.components-modals-giverifymodal-static-015 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.components-modals-giverifymodal-static-016.components-modals-giverifymodal-static-016 {
+  font-size: 0.8rem;
+}
+
+.components-modals-giverifymodal-static-017.components-modals-giverifymodal-static-017 {
+  font-family: monospace;
+}
+
+.components-modals-giverifymodal-static-018.components-modals-giverifymodal-static-018 {
+  margin-top: 14px;
+}

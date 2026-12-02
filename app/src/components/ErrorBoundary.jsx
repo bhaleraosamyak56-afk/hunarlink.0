@@ -1,4 +1,5 @@
 import React from 'react';
+import './ErrorBoundary.inline.css';
 
 /* ==========================================================================
    ErrorBoundary
@@ -84,88 +85,35 @@ export default class ErrorBoundary extends React.Component {
        self-sufficient. Nothing external is referenced. */
     return (
       <div
-        role="alert"
-        style={{
-          minHeight: '100vh',
-          display: 'grid',
-          placeItems: 'center',
-          padding: '32px 22px',
-          background: '#F7F5EE',
-          fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
-          color: '#112A20'
-        }}
-      >
-        <div style={{ maxWidth: 520, textAlign: 'center' }}>
+        role="alert" className="components-errorboundary-static-001">
+        <div className="components-errorboundary-static-002" >
           <img
             src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
             alt=""
             width="48"
-            height="56"
-            style={{ width: 'auto', height: 56, marginBottom: 26 }}
+            height="56" className="components-errorboundary-static-003"
           />
-          <h1
-            style={{
-              fontFamily: "'Cormorant Garamond', Georgia, serif",
-              fontSize: '1.9rem',
-              fontWeight: 700,
-              margin: '0 0 12px',
-              color: '#9A3412'
-            }}
-          >
+          <h1 className="components-errorboundary-static-004">
             Something in this view failed to render
           </h1>
-          <p style={{ margin: '0 0 26px', lineHeight: 1.65, color: '#4A5A52', fontSize: '0.95rem' }}>
+          <p className="components-errorboundary-static-005" >
             The rest of HunarLink is still running. Reloading usually fixes it; if it keeps
             happening, the catalogue and your saved cart are safe — nothing you did was lost.
           </p>
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <div className="components-errorboundary-static-006" >
             <button
               type="button"
-              onClick={this.handleReload}
-              style={{
-                background: '#0B3A26',
-                color: '#F7F5EE',
-                border: 0,
-                borderRadius: 8,
-                padding: '13px 24px',
-                fontSize: '0.92rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
+              onClick={this.handleReload} className="components-errorboundary-static-007">
               Reload the page
             </button>
             <button
               type="button"
-              onClick={this.handleHome}
-              style={{
-                background: 'transparent',
-                color: '#0B3A26',
-                border: '1px solid #0B3A26',
-                borderRadius: 8,
-                padding: '13px 24px',
-                fontSize: '0.92rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
+              onClick={this.handleHome} className="components-errorboundary-static-008">
               Back to the storefront
             </button>
           </div>
           {process.env.NODE_ENV !== 'production' && (
-            <pre
-              style={{
-                marginTop: 28,
-                textAlign: 'left',
-                fontSize: '0.72rem',
-                lineHeight: 1.5,
-                background: '#EFECE2',
-                padding: 14,
-                borderRadius: 8,
-                overflow: 'auto',
-                color: '#7A2D0E'
-              }}
-            >
+            <pre className="components-errorboundary-static-009">
               {String(error?.stack || error)}
             </pre>
           )}

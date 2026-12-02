@@ -1,0 +1,32 @@
+/* Exact static styles extracted from pages/auth/AuthMarkup.jsx; compare before altering. */
+
+.pages-auth-authmarkup-static-001.pages-auth-authmarkup-static-001 {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  background: var(--color-legacy-eef7f1);
+  border: 1px solid var(--color-legacy-b6dec5);
+  color: var(--color-legacy-124229);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.pages-auth-authmarkup-static-002.pages-auth-authmarkup-static-002 {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.pages-auth-authmarkup-static-003.pages-auth-authmarkup-static-003 {
+  margin-bottom: 0;
+}
+
+.pages-auth-authmarkup-static-004.pages-auth-authmarkup-static-004 {
+  text-decoration: underline;
+}
+
+.pages-auth-authmarkup-static-005.pages-auth-authmarkup-static-005 {
+  margin-top: 8px;
+}
