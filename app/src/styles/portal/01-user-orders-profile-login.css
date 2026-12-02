@@ -1165,3 +1165,108 @@ h1, h2, h3, h4 {
   text-decoration: none;
 }
 
+/* ==========================================================================
+   .login-error — the sign-in notice
+   --------------------------------------------------------------------------
+   The class was emitted by AuthPage and LoginPage for every auth failure but
+   never had a rule behind it, so a role conflict, a wrong password and a
+   "Clerk is not configured" message all rendered as loose black body text
+   dropped between the form and the social buttons.
+
+   Two things it has to do that a plain red box would not:
+     1. Separate itself from the form above it. It is a consequence of what
+        was just submitted, so it gets its own surface, a left rule and room
+        to breathe rather than sitting flush against the inputs.
+     2. Stay readable in the middle of a dense card. Body copy at 0.86rem on
+        the ivory page, not 10px metadata type.
+
+   Colour: #8A3418 on #FDF6EF is 7.58:1 — comfortably AA even though it is a
+   warning, which is where red-on-cream usually fails. The tint and the rule
+   share the hue so the block reads as one object.
+   ========================================================================== */
+.login-error {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0 0 1.1rem;
+  padding: 0.85rem 0.95rem 0.85rem 1.05rem;
+  background: linear-gradient(180deg, #FDF6EF 0%, #FBF0E7 100%);
+  border: 1px solid #E9CFC2;
+  border-left: 3px solid #B4471F;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1px 2px rgba(138, 52, 24, 0.06);
+  color: #8A3418;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  font-weight: 500;
+  text-align: left;
+}
+
+/* A small warning mark, so the block is not a wall of text and is not
+   distinguished by colour alone (WCAG 1.4.1). Decorative: the message is
+   already announced by role="alert". */
+.login-error::before {
+  content: "!";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.9px;
+  border-radius: 50%;
+  background: #B4471F;
+  color: #FDF6EF;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.login-error code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 3px;
+  background: rgba(138, 52, 24, 0.09);
+  font-size: 0.94em;
+  font-weight: 600;
+}
+
+/* The role-conflict case is a redirect, not a validation slip: the person
+   needs to choose between registering separately or returning to the buyer
+   sign-in. Give it a little more weight than "that password was wrong". */
+.login-error.is-role-conflict {
+  border-left-color: var(--gold-700);
+  background: linear-gradient(180deg, #FBF4DF 0%, #F8EED3 100%);
+  border-color: #E4D2AE;
+  color: #6B5012;
+}
+
+.login-error.is-role-conflict::before {
+  background: var(--gold-700);
+  color: #FBF4DF;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-error {
+    animation: login-error-in 180ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+}
+
+@keyframes login-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The seller gate and the buyer card are both narrow at this width and the
+   notice would otherwise steal the first screen from the form. */
+@media (max-width: 560px) {
+  .login-error {
+    font-size: 0.82rem;
+    padding: 0.7rem 0.75rem 0.7rem 0.85rem;
+  }
+}

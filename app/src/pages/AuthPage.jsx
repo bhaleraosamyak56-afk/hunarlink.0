@@ -68,6 +68,10 @@ export default function AuthPage() {
   const [dbSellerProfile, setDbSellerProfile] = useState(null);
   const [checkingDbStatus, setCheckingDbStatus] = useState(false);
   const [resubmitMode, setResubmitMode] = useState(params.get('edit') === '1');
+  /* A role conflict is a different situation from a wrong password: the
+     credentials were fine, the account is simply the wrong kind. It gets its
+     own treatment so the two are not read as the same failure. */
+  const isRoleConflict = params.get('role_conflict') === '1';
 
   const [errMsg, setErrMsg] = useState(
     params.get('role_conflict') === '1'
@@ -803,7 +807,10 @@ export default function AuthPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show pages-authpage-static-002" role="alert" >
+                  <div
+                    className={`login-error show pages-authpage-static-002${isRoleConflict ? ' is-role-conflict' : ''}`}
+                    role="alert"
+                  >
                     {errMsg}
                   </div>
                 )}
@@ -1232,7 +1239,10 @@ export default function AuthPage() {
                 </div>
 
                 {errMsg && (
-                  <div className="login-error show pages-authpage-static-002" role="alert" >
+                  <div
+                    className={`login-error show pages-authpage-static-002${isRoleConflict ? ' is-role-conflict' : ''}`}
+                    role="alert"
+                  >
                     {errMsg}
                   </div>
                 )}
