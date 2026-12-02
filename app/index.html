@@ -50,14 +50,16 @@
     <!-- Fonts are self-hosted. The previous version linked a stylesheet from
          fonts.googleapis.com, which blocked first paint on a third-party DNS
          lookup, TLS handshake and CSS round trip (measured at 2,250 ms). Now
-         the browser already has the connection open, and the two faces used
-         above the fold are preloaded so text paints with the first frame
+         the browser already has the connection open, and the three faces the
+         hero paints in are preloaded so text paints with the first frame
          instead of swapping in afterwards.
 
-         Preload only what the first screen needs: the sans at 400 (body) and
-         the serif at 700 (the h1). Everything else loads when used. Each file
-         is the `latin` subset; `latin-ext` and the other weights are declared
-         in fonts.css and fetched on demand. -->
+         Preload only what the first screen needs, and nothing else: the sans
+         at 400 (body copy), the serif at 700 (the h1's roman run) and the
+         serif at 500 italic (the `<em>` inside that same h1). Those three are
+         the only faces the first viewport paints in. Each file is the `latin`
+         subset; `latin-ext` and the other weights are declared in fonts.css
+         and fetched on demand by whichever page asks for them first. -->
     <link
       rel="preload"
       href="%BASE_URL%fonts/PlusJakartaSans-400-normal-latin.woff2"
@@ -68,6 +70,13 @@
     <link
       rel="preload"
       href="%BASE_URL%fonts/CormorantGaramond-700-normal-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="%BASE_URL%fonts/CormorantGaramond-500-italic-latin.woff2"
       as="font"
       type="font/woff2"
       crossorigin
