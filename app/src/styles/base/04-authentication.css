@@ -474,12 +474,9 @@
   }
 }
 
+/* Storefront print rules (hide the header, footer, drawers) live in
+   base/02-home-sections.css now that this sheet only loads with /auth. */
 @media print {
-  .utility-bar, .site-header, .hero-section, .verification-section,
-  .guilds-section, .marketplace-section,
-  .b2b-section, .site-footer, .slide-drawer, .compare-floating-bar {
-    display: none !important;
-  }
   .backdrop-overlay.open {
     position: static;
     background: none;

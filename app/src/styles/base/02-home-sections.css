@@ -1023,3 +1023,32 @@
   background: rgba(255, 255, 255, 0.16);
 }
 
+/* ==========================================================================
+   Print — the storefront
+   --------------------------------------------------------------------------
+   Ctrl+P on any page should hand back the content, not the chrome. This block
+   used to live in 04-authentication.css, which now loads only with the /auth
+   chunk; leaving it there meant printing the storefront kept the header,
+   footer, drawers and compare bar.
+
+   The chrome targets carry `position: sticky/fixed` and `display: flex` in
+   their own rules, and a bare class cannot beat those on a later declaration.
+   `!important` is the wrong tool: the selectors are qualified instead, which
+   is both higher specificity and honest about what is being suppressed.
+   ========================================================================== */
+@media print {
+  body .utility-bar,
+  body .site-header,
+  body .section-nav-bar,
+  body .site-footer,
+  body .slide-drawer,
+  body .compare-floating-bar {
+    display: none;
+  }
+
+  body .backdrop-overlay.open {
+    position: static;
+    background: none;
+    padding: 0;
+  }
+}
