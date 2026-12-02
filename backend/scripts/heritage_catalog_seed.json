@@ -158,7 +158,8 @@
       "purityMetric": "14.2 Micron Changthangi Fleece • 100% Hand-Spun",
       "loomHours": 420,
       "dimensions": "205 cm × 102 cm",
-      "stock": 4,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/pashmina_01.jpg",
       "description": "Unbleached natural Khudrang Ladakhi Changthangi pashmina hand-woven on a traditional wooden loom in Srinagar with delicate Sozni hand-embroidered border."
     },
@@ -180,7 +181,8 @@
       "purityMetric": "14.5 Micron Changthangi • Natural Indigo & Madder Dyes",
       "loomHours": 980,
       "dimensions": "200 cm × 100 cm",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/pashmina_02.jpg",
       "description": "Heirloom Kani-border wrap blending deep forest-emerald field work with traditional Badam paisley motifs, dyed with natural valley indigo."
     },
@@ -202,7 +204,8 @@
       "purityMetric": "13.9 Micron Fleece • 180 Wooden Tujis Bobbins",
       "loomHours": 1820,
       "dimensions": "210 cm × 105 cm",
-      "stock": 2,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/sozni_01.jpg",
       "description": "Woven over 1,800 hours using coded Talim notation and 180 Tujis bobbins — this full-field Jamawar Kani stole carries a laser-etched GI authenticity seal."
     },
@@ -224,7 +227,8 @@
       "purityMetric": "13.8 Micron • Passes Through Finger Ring",
       "loomHours": 360,
       "dimensions": "200 cm × 98 cm",
-      "stock": 5,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/pashmina_03.jpg",
       "description": "So fine it passes through a finger ring — this pure ivory pashmina is hand-spun from 13.8 micron Changthangi fleece by Srinagar's finest women weavers."
     },
@@ -246,7 +250,8 @@
       "purityMetric": "GI-certified Jammu & Kashmir handcraft",
       "loomHours": 300,
       "dimensions": "Made to order",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/pashmina_08.jpg",
       "description": "Kashmir Tweed"
     },
@@ -268,7 +273,8 @@
       "purityMetric": "GI-certified Jammu & Kashmir handcraft",
       "loomHours": 300,
       "dimensions": "Made to order",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/sozni_04.jpg",
       "description": "Kashmir Chain Stitch"
     },
@@ -290,7 +296,8 @@
       "purityMetric": "GI-certified Jammu & Kashmir handcraft",
       "loomHours": 300,
       "dimensions": "Made to order",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/sozni_05.jpg",
       "description": "Kashmir Crewel"
     },
@@ -312,7 +319,8 @@
       "purityMetric": "GI-certified Jammu & Kashmir handcraft",
       "loomHours": 300,
       "dimensions": "Made to order",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/silkrug_02.jpg",
       "description": "Kashmir Namda"
     },
@@ -334,7 +342,8 @@
       "purityMetric": "GI-certified Jammu & Kashmir handcraft",
       "loomHours": 300,
       "dimensions": "Made to order",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/silkrug_03.jpg",
       "description": "Kashmir Wagguv"
     },
@@ -356,7 +365,8 @@
       "purityMetric": "GI-certified Jammu & Kashmir handcraft",
       "loomHours": 300,
       "dimensions": "Made to order",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/silkrug_04.jpg",
       "description": "Gabba"
     },
@@ -378,7 +388,8 @@
       "purityMetric": "100% Mulberry Silk Warp & Weft • 625 Knots/Sq.In",
       "loomHours": 2400,
       "dimensions": "183 cm × 122 cm (6×4 ft)",
-      "stock": 2,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/silkrug_01.jpg",
       "description": "Hand-knotted silk-on-silk Persian medallion carpet crafted with traditional Kashmiri Talim script — luminous turquoise, emerald, and gold pile."
     },
@@ -400,7 +411,8 @@
       "purityMetric": "Seasoned Juglans Regia Walnut • 5-Yr Cured",
       "loomHours": 220,
       "dimensions": "42 cm × 26 cm × 22 cm",
-      "stock": 2,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/walnut_01.jpg",
       "description": "Single-block seasoned Kashmiri walnut root chest chiseled with intricate chinar leaf openwork and traditional jali patterns, finished with natural beeswax polish."
     },
@@ -422,7 +434,8 @@
       "purityMetric": "Kiln & Air Seasoned Walnut • Pinjrakari Jali Geometry",
       "loomHours": 380,
       "dimensions": "165 cm × 120 cm (3-Panel)",
-      "stock": 3,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/walnut_02.jpg",
       "description": "Three-panel architectural room divider carved with geometric Pinjrakari lattice work and bordered by hand-relieved Kashmiri Chinar foliage."
     },
@@ -444,7 +457,8 @@
       "purityMetric": "250-Yr Walnut • Full Undercut Chinar & Grape Motif",
       "loomHours": 180,
       "dimensions": "35 cm Dia × 12 cm H (Set of 3)",
-      "stock": 5,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/walnut_03.jpg",
       "description": "Nesting fruit bowl set chiseled from a single walnut burl with interlocking Chinar and grape vine motifs in deep undercut relief — functional heirloom art."
     },
@@ -466,7 +480,8 @@
       "purityMetric": "300-Yr Walnut Slab • Full-Surface Deep Relief Carving",
       "loomHours": 1200,
       "dimensions": "120 cm × 70 cm × 45 cm",
-      "stock": 1,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/walnut_04.jpg",
       "description": "Statement coffee table with a full-surface deep relief carved top depicting the Dal Lake Shikara panorama — each wave and mountain individually chiseled."
     },
@@ -488,7 +503,8 @@
       "purityMetric": "Kiln-Dried Walnut • Mughal Jali Arch Border",
       "loomHours": 60,
       "dimensions": "30 cm × 25 cm (5×7 inch photo)",
-      "stock": 12,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/walnut_05.jpg",
       "description": "Classic Mughal pointed-arch photo frame hand-carved with interlaced Jali border and Chinar corner medallions — perfect heritage gift item."
     },
@@ -510,7 +526,8 @@
       "purityMetric": "Hand-Pounded Sakhta Pulp • 24K Gold Leaf Naqash",
       "loomHours": 140,
       "dimensions": "32 cm H × 19 cm Dia",
-      "stock": 6,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/papier_01.jpg",
       "description": "Museum-grade Kashmiri papier-mâché royal urn painted freehand with squirrel-hair Kalam brushes using natural mineral pigments and genuine gold leaf."
     },
@@ -532,7 +549,8 @@
       "purityMetric": "Layered Sakhta Pulp • Hazara Rose & Bulbul Motif",
       "loomHours": 175,
       "dimensions": "36 cm H × 18 cm Dia",
-      "stock": 5,
+      "stock": 10,
+      "minOrder": 5,
       "image": "assets/products/papier_02.jpg",
       "description": "Classic long-necked Kashmiri Persian Guldan finished in deep forest black lacquer and illuminated with thousand-flower Hazara Naqash gold-leaf detailing."
     }
