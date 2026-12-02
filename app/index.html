@@ -45,6 +45,17 @@
       type="font/woff2"
       crossorigin
     />
+    <!-- The primary hero visual is the largest above-the-fold image. Mirror
+         HeroSection's responsive source so the browser preloads only the
+         width appropriate to its viewport. -->
+    <link
+      rel="preload"
+      as="image"
+      href="%BASE_URL%assets/image_2-784.webp"
+      imagesrcset="%BASE_URL%assets/image_2-640.webp 640w, %BASE_URL%assets/image_2-784.webp 784w"
+      imagesizes="(max-width: 760px) 100vw, 52vw"
+      fetchpriority="high"
+    />
     <!-- @font-face declarations only, so this one stays render-blocking and
          cheap: 15 KB, no visual styles, and it prevents a flash of fallback
          type. -->
