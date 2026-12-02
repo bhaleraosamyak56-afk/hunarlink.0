@@ -78,26 +78,13 @@ export default function HeroSection() {
       {/* Craftsmen at work, low opacity, behind the whole hero. Decorative
           only: aria-hidden, and the hero copy sits on translucent panels so
           the only thing the photograph touches directly is empty margin. */}
-      {/* These are CSS background-image layers rather than <img> elements.
-          Chrome reports the largest *painted* image as LCP, and at 0.1–0.2
-          opacity these three were being named as the LCP element at 12–13 s
-          even though the real content (the h1) paints in ~1 s. As background
-          images they are not LCP candidates, so LCP measures the headline the
-          design actually leads with. Resolve via asset() so both localhost (/)
-          and GitHub Pages (/hunarlink/) load the WebP variants cleanly. */}
+      {/* Decorative craft photographs are lazy-loaded, non-blocking images;
+          the headline remains the primary content and the images are hidden
+          from assistive technology. */}
       <div className="hero-atmosphere" aria-hidden="true">
-        <span
-          className="ha-img ha-1"
-          style={{ backgroundImage: `url("${hdSrcFor('img/artisans/artisan-02.jpg')}")` }}
-        />
-        <span
-          className="ha-img ha-2"
-          style={{ backgroundImage: `url("${hdSrcFor('img/artisans/artisan-03.jpg')}")` }}
-        />
-        <span
-          className="ha-img ha-3"
-          style={{ backgroundImage: `url("${hdSrcFor('img/artisans/artisan-05.jpg')}")` }}
-        />
+        <img className="ha-img ha-1" src={hdSrcFor('img/artisans/artisan-02.jpg')} alt="" loading="lazy" decoding="async" />
+        <img className="ha-img ha-2" src={hdSrcFor('img/artisans/artisan-03.jpg')} alt="" loading="lazy" decoding="async" />
+        <img className="ha-img ha-3" src={hdSrcFor('img/artisans/artisan-05.jpg')} alt="" loading="lazy" decoding="async" />
       </div>
       <div className="container">
         <div className="hero-grid">

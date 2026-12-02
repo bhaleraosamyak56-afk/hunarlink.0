@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "screenshots": "node scripts/capture-responsive.mjs",
     "build:root": "vite build --mode root",
     "preview": "vite preview",
     "serve": "python3 ../tools/serve_pages.py",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
     "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
     "vite": "^8.3.8"
   },
   "type": "module"

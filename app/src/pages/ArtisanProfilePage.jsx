@@ -219,9 +219,9 @@ export default function ArtisanProfilePage() {
   if (loading && !artisan) {
     return (
       <main className="ap-page" id="main-content">
-        <div className="container ap-wrap" style={{ paddingBlock: '5rem', textAlign: 'center' }}>
+        <div className="container ap-wrap ap-loading-state">
           <p className="ap-kicker">VERIFIED ARTISAN REGISTRY</p>
-          <p style={{ opacity: 0.76, marginTop: '0.5rem' }}>
+          <p className="ap-loading-copy">
             Loading artisan workshop from HunarLink database&hellip;
           </p>
         </div>

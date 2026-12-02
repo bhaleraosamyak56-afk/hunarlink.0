@@ -9,6 +9,7 @@ import {
   productProfileHref
 } from '../../utils/artisans.js';
 import { Star } from '../Icons.jsx';
+import '../../styles/artisans-section.css';
 
 /* ==========================================================================
    ArtisansSection — DB-hydrated featured master artisans on a 12-second loop
@@ -142,7 +143,6 @@ export default function ArtisansSection() {
             <span
               key={`${index}-${running}`}
               className={`artisan-progress-fill${running ? ' is-running' : ''}`}
-              style={{ animationDuration: `${SLIDE_MS}ms` }}
             />
           </div>
 
@@ -151,8 +151,7 @@ export default function ArtisansSection() {
             <div className="artisan-portrait-col">
               <Link
                 to={artisanUrl}
-                className="artisan-portrait"
-                style={{ display: 'block', textDecoration: 'none' }}
+                className="artisan-portrait artisan-portrait-link artisan-link-reset"
                 aria-label={`Open ${artisan.name}'s full profile`}
               >
                 <picture>
@@ -184,7 +183,7 @@ export default function ArtisansSection() {
               <h3 className="artisan-name">
                 <Link
                   to={artisanUrl}
-                  style={{ color: 'inherit', textDecoration: 'none' }}
+                  className="artisan-name-link artisan-link-reset"
                 >
                   {artisan.name}
                 </Link>

@@ -1,0 +1,5 @@
+/* Static alignment rule extracted from the wholesale banner action. */
+.b2b-concierge-btn {
+  justify-content: center;
+  text-align: center;
+}

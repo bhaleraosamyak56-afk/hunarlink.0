@@ -10,6 +10,7 @@ import {
 import { useStore } from '../state/StoreContext.jsx';
 import { formatINR, asset } from '../utils/legacy.js';
 import '../styles/portal.css';
+import '../styles/orders-page.css';
 import PortalScope from '../components/PortalScope.jsx';
 import { IconHome, IconLogin, IconPackage, IconReceipt, IconSearchScan, IconShield, IconTruck, IconUser } from '../components/LineIcons.jsx';
 
@@ -204,101 +205,53 @@ export default function OrdersPage() {
         </div>
       </header>
 
-      <main className="up-container" id="main-content">
+      <main className="up-container orders-page" id="main-content">
 
         <h1 className="up-page-h1">Live Order Tracking</h1>
         <div className="orders-layout">
           <aside className="orders-filter-card">
-            <div
-              style={{
-                paddingBottom: 14,
-                marginBottom: 14,
-                borderBottom: '1px solid var(--border-light)'
-              }}
-            >
-              <div
-                style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.08em',
-                  color: 'var(--text-500)',
-                  marginBottom: 6
-                }}
-              >
+            <div className="orders-static-001">
+              <div className="orders-static-002">
                 User Account
               </div>
 
               {signedIn ? (
                 <div id="trk-identity">
                   <div
-                    style={{
-                      fontFamily: 'var(--font-serif)',
-                      fontSize: '1.25rem',
-                      fontWeight: 700,
-                      color: 'var(--heading-color)'
-                    }}
-                    id="trk-user-name"
-                  >
+
+                    id="trk-user-name" className="orders-static-003">
                     {user?.fullName || user?.name || 'Verified Buyer'}
                   </div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-700)' }} id="trk-user-contact">
+                  <div  id="trk-user-contact" className="orders-static-004">
                     {user?.email || ''}
                   </div>
                   <Link
                     to="/profile"
-                    className="btn-link-edit"
-                    style={{ display: 'inline-block', paddingLeft: 0, marginTop: 6 }}
-                  >
+                    className="btn-link-edit orders-static-005">
                     &#9999;&#65039; Customize Profile &rarr;
                   </Link>
                 </div>
               ) : (
                 <div id="trk-signed-out">
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-serif)',
-                      fontSize: '1.15rem',
-                      fontWeight: 700,
-                      color: 'var(--heading-color)'
-                    }}
-                  >
+                  <div className="orders-static-006">
                     Not signed in
                   </div>
-                  <p
-                    style={{
-                      fontSize: '0.76rem',
-                      color: 'var(--text-700)',
-                      lineHeight: 1.5,
-                      margin: '6px 0 10px'
-                    }}
-                  >
+                  <p className="orders-static-007">
                     Sign in to see your own orders and live loom-to-door tracking.
                   </p>
                   <Link
                     to="/login"
-                    className="btn-orange"
-                    style={{ width: '100%', justifyContent: 'center' }}
-                  >
+                    className="btn-orange orders-static-008">
                     <IconLogin size={15} /> Sign in to view orders
                   </Link>
                 </div>
               )}
             </div>
 
-            <h3 style={{ fontSize: '1.15rem', marginBottom: 12 }}>Filters</h3>
+            <h3 className="orders-static-009">Filters</h3>
 
-            <div style={{ marginBottom: 16 }}>
-              <div
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: 'var(--text-500)',
-                  marginBottom: 8
-                }}
-              >
+            <div className="orders-static-010">
+              <div className="orders-static-011">
                 ORDER STATUS
               </div>
               {[
@@ -307,10 +260,8 @@ export default function OrdersPage() {
                 { v: 'delivered', label: 'Delivered' }
               ].map((o) => (
                 <label
-                  className="gender-radio-label"
-                  key={o.v}
-                  style={{ display: 'flex', marginBottom: 8 }}
-                >
+                  className="gender-radio-label orders-static-012"
+                  key={o.v}>
                   <input
                     type="radio"
                     name="status-filter"
@@ -341,10 +292,10 @@ export default function OrdersPage() {
 
             <div id="orders-list-wrap">
               {!signedIn ? (
-                <div className="fk-panel-card" style={{ textAlign: 'center', padding: '42px 20px' }}>
-                  <div style={{ fontSize: '2.2rem', marginBottom: 8 }}><IconUser size={15} /></div>
+                <div className="fk-panel-card orders-static-013">
+                  <div className="orders-static-014"><IconUser size={15} /></div>
                   <h3>Sign in to view your orders</h3>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--text-500)', margin: '6px 0 18px' }}>
+                  <p className="orders-static-015">
                     Orders are tied to your verified account, so they are hidden while you are
                     signed out.
                   </p>
@@ -353,16 +304,14 @@ export default function OrdersPage() {
                   </Link>
                 </div>
               ) : visible.length === 0 ? (
-                <div className="fk-panel-card" style={{ textAlign: 'center', padding: '42px 20px' }}>
-                  <div style={{ fontSize: '2.2rem', marginBottom: 8 }}><IconPackage size={15} /></div>
+                <div className="fk-panel-card orders-static-013">
+                  <div className="orders-static-014"><IconPackage size={15} /></div>
                   <h3>No orders placed yet</h3>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--text-500)', margin: '6px 0 18px' }}>
+                  <p className="orders-static-015">
                     Orders you place at Checkout are stored live in HunarLink&rsquo;s database and
                     tracked right here from workshop to door.
                   </p>
-                  <div
-                    style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}
-                  >
+                  <div className="orders-static-016">
                     <Link to="/#marketplace-section" className="btn-orange">
                       Explore Verified Crafts &rarr;
                     </Link>
@@ -396,38 +345,30 @@ export default function OrdersPage() {
             </div>
 
             {signedIn && myReturns.length > 0 && (
-              <div className="fk-panel-card" style={{ marginTop: 18, padding: '18px 20px' }}>
-                <h3 style={{ margin: '0 0 10px' }}>
+              <div className="fk-panel-card orders-static-017">
+                <h3 className="orders-static-018">
                   My Return &amp; Escrow Dispute Requests ({myReturns.length})
                 </h3>
-                <div style={{ display: 'grid', gap: 10 }}>
+                <div className="orders-static-019">
                   {myReturns.map((r) => (
                     <div
-                      key={r.return_id}
-                      style={{
-                        padding: '12px 14px',
-                        borderRadius: 10,
-                        background: '#faf7f2',
-                        border: '1px solid rgba(0,0,0,0.08)'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                      key={r.return_id} className="orders-static-020">
+                      <div className="orders-static-021">
                         <strong>
                           {r.return_number} &middot; Order {r.order_number || r.retail_order_id}
                         </strong>
-                        <span style={{ fontWeight: 700, fontSize: '0.82rem' }}>{r.return_status}</span>
+                        <span className="orders-static-022">{r.return_status}</span>
                       </div>
-                      <div style={{ fontSize: '0.82rem', marginTop: 4 }}>
+                      <div className="orders-static-023">
                         {r.reason_code}: {r.reason_details}
                       </div>
                       {r.return_status === 'REQUESTED' && (
                         <button
                           type="button"
-                          className="btn-orange-outline"
-                          style={{ marginTop: 8, padding: '5px 12px', fontSize: '0.76rem' }}
+                          className="btn-orange-outline orders-static-024"
+
                           disabled={returnBusy}
-                          onClick={() => handleCancelReturn(r.return_id)}
-                        >
+                          onClick={() => handleCancelReturn(r.return_id)}>
                           Cancel Return Request
                         </button>
                       )}
@@ -478,40 +419,29 @@ function OrderCard({
       <div className="fk-order-top">
         <div>
           <div className="fk-order-id">Order #{o.id}</div>
-          <div style={{ fontSize: '0.76rem', color: 'var(--text-500)' }}>
+          <div className="orders-static-025">
             Ordered on <strong>{o.date || 'Recent'}</strong>
             {o.time ? ` at ${o.time}` : ''} &bull;{' '}
             <strong>{o.paymentMethod || 'Razorpay Standard Checkout'}</strong>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div className="orders-static-026">
           <span
-            style={{
-              fontSize: '0.74rem',
-              fontWeight: 700,
-              padding: '5px 12px',
-              borderRadius: 999,
-              background: stage >= 5 ? 'var(--success-50)' : 'var(--btn-orange-soft)',
-              color: stage >= 5 ? 'var(--success-600)' : 'var(--heading-color)',
-              border: `1px solid ${stage >= 5 ? '#BFE3CE' : 'var(--btn-orange-border)'}`
-            }}
-          >
+            className="orders-static-027" style={{ background: stage >= 5 ? 'var(--success-50)' : 'var(--btn-orange-soft)', color: stage >= 5 ? 'var(--success-600)' : 'var(--heading-color)', border: `1px solid ${stage >= 5 ? 'var(--color-order-status-border)' : 'var(--btn-orange-border)'}` }}>
             &#9679; {stageInfo.label}
           </span>
           <button
             type="button"
-            className="btn-orange-outline"
-            style={{ padding: '6px 12px', fontSize: '0.74rem' }}
-            onClick={() => window.print()}
-          >
+            className="btn-orange-outline orders-static-028"
+
+            onClick={() => window.print()}>
             <IconReceipt size={15} /> GI Invoice
           </button>
           <button
             type="button"
-            className="btn-orange-outline"
-            style={{ padding: '6px 12px', fontSize: '0.74rem' }}
-            onClick={onToggleReturn}
-          >
+            className="btn-orange-outline orders-static-028"
+
+            onClick={onToggleReturn}>
             {returnOpen ? 'Close Return Form' : 'Request Return / Dispute'}
           </button>
         </div>
@@ -526,50 +456,26 @@ function OrderCard({
                 className="fk-item-thumb"
                 alt={item.title}
               />
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="orders-static-029">
                 <Link
-                  to={`/product?id=${encodeURIComponent(item.productId || 'hl-pash-001')}`}
-                  style={{
-                    fontWeight: 700,
-                    color: 'var(--heading-color)',
-                    textDecoration: 'none',
-                    fontSize: '0.9rem'
-                  }}
-                >
+                  to={`/product?id=${encodeURIComponent(item.productId || 'hl-pash-001')}`} className="orders-static-030">
                   {item.title}
                 </Link>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-500)', marginTop: 2 }}>
+                <div className="orders-static-031">
                   Qty: <strong>{item.qty || 1}</strong> &bull; GI Tag:{' '}
                   <code>{item.giId || 'GI-VERIFIED'}</code>
                   {item.artisan ? ` \u2022 By ${item.artisan}` : ''}
                 </div>
               </div>
-              <div style={{ fontWeight: 800, color: 'var(--text-900)', fontSize: '0.92rem' }}>
+              <div className="orders-static-032">
                 {formatINR(item.lineTotal || item.price * (item.qty || 1))}
               </div>
             </div>
           ))}
 
           <div className="fk-tracker-wrap">
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 12,
-                flexWrap: 'wrap',
-                gap: 6
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '0.74rem',
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                  color: 'var(--heading-color)'
-                }}
-              >
+            <div className="orders-static-033">
+              <span className="orders-static-034">
                 <IconTruck size={15} /> Live Shipment Status &mdash; {stageInfo.desc}
               </span>
               {stage < 5 ? (
@@ -578,14 +484,12 @@ function OrderCard({
                     Simulate Next Stage &rarr;
                   </button>
                 ) : (
-                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-500)' }}>
+                  <span className="orders-static-035">
                     {o.fulfilmentStatus || stageInfo.label}
                   </span>
                 )
               ) : (
-                <span
-                  style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--success-600)' }}
-                >
+                <span className="orders-static-036">
                   &#10003; Delivered Successfully
                 </span>
               )}
@@ -598,8 +502,7 @@ function OrderCard({
                 return (
                   <div
                     className={`fk-step${done ? ' done' : ''}${current ? ' current' : ''}`}
-                    key={st.label}
-                  >
+                    key={st.label}>
                     <div className="fk-step-dot">{done ? '\u2713' : sNum}</div>
                     <div className="fk-step-label">{st.label}</div>
                   </div>
@@ -615,22 +518,13 @@ function OrderCard({
           ) : null}
 
           <form
-            onSubmit={onReview}
-            style={{
-              display: 'flex',
-              gap: 8,
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              marginTop: 8
-            }}
-          >
+            onSubmit={onReview} className="orders-static-037">
             <select
-              className="up-select"
-              style={{ width: 'auto', padding: '8px 10px', fontSize: '0.78rem' }}
+              className="up-select orders-static-038"
+
               value={draft.rating || '5'}
               onChange={(e) => onDraft({ rating: e.target.value })}
-              aria-label="Rating"
-            >
+              aria-label="Rating">
               <option value="5">5 stars</option>
               <option value="4">4 stars</option>
               <option value="3">3 stars</option>
@@ -638,8 +532,8 @@ function OrderCard({
             <input
               type="text"
               aria-label="Write your craft review"
-              className="up-input"
-              style={{ flex: '1 1 200px', padding: '8px 12px', fontSize: '0.8rem' }}
+              className="up-input orders-static-039"
+
               placeholder="Rate & review this Kashmiri craft for the artisan..."
               required
               value={draft.text || ''}
@@ -647,35 +541,22 @@ function OrderCard({
             />
             <button
               type="submit"
-              className="btn-orange"
-              style={{ padding: '8px 14px', fontSize: '0.78rem' }}
-            >
+              className="btn-orange orders-static-040">
               Submit Review
             </button>
           </form>
 
           {returnOpen && (
             <form
-              onSubmit={onSubmitReturn}
-              style={{
-                marginTop: 12,
-                padding: '12px 14px',
-                borderRadius: 10,
-                background: '#fff7ed',
-                border: '1px solid #fed7aa',
-                display: 'grid',
-                gap: 8
-              }}
-            >
-              <strong style={{ fontSize: '0.84rem' }}>
+              onSubmit={onSubmitReturn} className="orders-static-041">
+              <strong className="orders-static-042">
                 Buyer Protection: Open Return / Escrow Dispute for Order #{o.id}
               </strong>
               <select
                 className="up-select"
                 aria-label="Return reason category"
                 value={returnReasonCode}
-                onChange={(e) => onReturnReasonCode(e.target.value)}
-              >
+                onChange={(e) => onReturnReasonCode(e.target.value)}>
                 <option value="DAMAGED_ON_ARRIVAL">Damaged on Arrival</option>
                 <option value="SEAL_TAMPERED">Tamper-Evident Seal Broken</option>
                 <option value="COUNTERFEIT_CONCERN">CraftProof / Serial Discrepancy</option>
@@ -692,7 +573,7 @@ function OrderCard({
                 onChange={(e) => onReturnDetails(e.target.value)}
               />
               <div>
-                <button type="submit" className="btn-orange" disabled={returnBusy} style={{ fontSize: '0.78rem', padding: '7px 14px' }}>
+                <button type="submit" className="btn-orange orders-static-043" disabled={returnBusy}>
                   {returnBusy ? 'Submitting…' : 'Submit Return & Hold Payout'}
                 </button>
               </div>
@@ -703,14 +584,14 @@ function OrderCard({
         <div className="fk-info-sidebar">
           <div className="fk-info-box">
             <h4><IconUser size={15} /> Delivery &amp; User Information</h4>
-            <div style={{ fontWeight: 700, color: 'var(--text-900)', marginBottom: 3 }}>
+            <div className="orders-static-044">
               {buyerName}
-              <span className="addr-type-chip" style={{ marginLeft: 6 }}>
+              <span className="addr-type-chip orders-static-045">
                 {b.addressType || 'Home'}
               </span>
             </div>
-            <div style={{ color: 'var(--text-700)', marginBottom: 6 }}>{buyerAddr}</div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--text-700)' }}>
+            <div className="orders-static-046">{buyerAddr}</div>
+            <div className="orders-static-004">
               <div>
                 <strong>Phone:</strong> {buyerPhone}
               </div>
@@ -727,27 +608,20 @@ function OrderCard({
               <span>{formatINR(subtotal)}</span>
             </div>
             {discount > 0 && (
-              <div className="fk-price-line" style={{ color: 'var(--success-600)' }}>
+              <div className="fk-price-line orders-static-047">
                 <span>Coupon / Guild Savings</span>
                 <span>&minus; {formatINR(discount)}</span>
               </div>
             )}
             <div className="fk-price-line">
               <span>Insured Transit Shipping</span>
-              <span style={{ color: 'var(--success-600)', fontWeight: 700 }}>FREE</span>
+              <span className="orders-static-048">FREE</span>
             </div>
             <div className="fk-price-line total">
               <span>Total Paid</span>
               <span>{formatINR(o.total)}</span>
             </div>
-            <div
-              style={{
-                fontSize: '0.72rem',
-                color: 'var(--success-600)',
-                fontWeight: 700,
-                marginTop: 6
-              }}
-            >
+            <div className="orders-static-049">
               <IconShield size={15} /> {o.paymentStatus || 'Verified by Razorpay Checkout'}
             </div>
           </div>

@@ -90,6 +90,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
   const [query, setQuery] = useState('');
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const searchRef = useRef(null);
   const wrapRef = useRef(null);
 
@@ -102,6 +103,9 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
         e.preventDefault();
         searchRef.current?.focus();
       }
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
       if (e.key === 'Escape' && document.activeElement === searchRef.current) {
         setQuery('');
         setSuggestOpen(false);
@@ -110,7 +114,11 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const profileMenuRef = useRef(null);
   const profileBtnRef = useRef(null);
@@ -150,6 +158,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
   };
 
   const goSection = (section) => {
+    setMobileMenuOpen(false);
     if (location.pathname !== '/') {
       navigate('/');
       setTimeout(() => scrollToSection(section), 120);
@@ -277,6 +286,24 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
           </div>
 
           <div className="header-controls">
+            {showSectionNav && (
+              <button
+                type="button"
+                className="header-menu-toggle"
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="section-nav-bar"
+                onClick={() => setMobileMenuOpen((open) => !open)}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                  {mobileMenuOpen ? (
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  ) : (
+                    <path d="M4 7h16M4 12h16M4 17h16" />
+                  )}
+                </svg>
+              </button>
+            )}
             <button
               type="button"
               className="icon-badge-btn"
@@ -409,8 +436,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
                   )}
                   <button
                     type="button"
-                    className="profile-menu-item"
-                    style={{ borderTop: '1px solid rgba(18, 33, 27, 0.08)', color: '#9c2d1f' }}
+                    className="profile-menu-item profile-menu-item--signout"
                     onClick={handleSignOut}
                   >
                     <span>Sign out</span>
@@ -424,7 +450,11 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
       </header>
 
       {showSectionNav && (
-        <nav className="section-nav-bar" id="section-nav-bar" aria-label="Section Navigation">
+        <nav
+          className={`section-nav-bar${mobileMenuOpen ? ' is-mobile-open' : ''}`}
+          id="section-nav-bar"
+          aria-label="Section Navigation"
+        >
           <div className="container section-nav-track">
             <div className="section-nav-inner">
             {NAV.map((item) => (

@@ -5,49 +5,6 @@
    Matches uploaded reference design + Full Flipkart E-Commerce UI
    ========================================================================== */
 
-:root {
-  --bg-ivory: #F7F5EE;
-  --bg-ivory-alt: #EFECE1;
-  --bg-card: #FFFFFF;
-  --forest-950: #0B1E16;
-  --forest-900: #112A20;
-  --forest-800: #16382B;
-  --forest-700: #1F4E3B;
-  --forest-600: #29664E;
-  --forest-100: #E6F0EC;
-  --forest-50: #F2F7F4;
-  --gold-600: #B68D2C;
-  --gold-500: #D4AF37;
-  --gold-400: #E5C453;
-  --gold-100: #FBF4DF;
-  --text-900: #13201A;
-  --text-700: #3A4A42;
-  --text-500: #63736A;
-  --text-400: #66756E;   /* was #87968E — 3.10:1 on white, below AA. 4.84:1 on white, 4.56:1 on ivory. */
-  --border-light: #E3DFD2;
-  --border-mid: #CFC9B8;
-  --danger-600: #C93B2B;
-  --success-600: #1B7A4E;
-  /* Warm Saffron Orange Buttons & Terracotta-Sienna Headings Theme */
-  --btn-orange: #E05A17;
-  --btn-orange-hover: #C2480C;
-  --btn-orange-dark: #9E3808;
-  --btn-orange-soft: #FFF1E6;
-  --btn-orange-border: #F4C4A1;
-  --heading-color: #9A3412;
-  --heading-accent: #C84B11;
-  --heading-on-dark: #FFB46B;
-  --shadow-sm: 0 2px 8px rgba(17, 42, 32, 0.05);
-  --shadow-md: 0 8px 24px rgba(17, 42, 32, 0.08);
-  --shadow-lg: 0 18px 42px rgba(17, 42, 32, 0.14);
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
-  --font-serif: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-}
-
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -3960,42 +3917,6 @@ h1, h2, h3, h4,
    the *material* of the button changes.
    ========================================================================== */
 
-:root {
-  /* the one accent every filled button now uses */
-  --btn-ink: #B4471F;
-  --btn-ink-hover: #A03C19;
-  --btn-ink-deep: #8E3616;
-  --btn-ink-soft: #FBEFE9;
-  --btn-ink-border: #EBD2C5;
-  --btn-ink-glow: rgba(180, 71, 31, 0.28);
-
-  /* top highlight -> bottom shade: the gradient that appears on hover */
-  --btn-sheen: linear-gradient(180deg,
-      rgba(255, 255, 255, 0.30) 0%,
-      rgba(255, 255, 255, 0.08) 42%,
-      rgba(0, 0, 0, 0.16) 100%);
-
-  /* layered elevation: contact shadow + ambient shadow */
-  --btn-lift:
-    0 1px 1px rgba(28, 16, 11, 0.06),
-    0 2px 5px -1px var(--btn-ink-glow),
-    0 7px 16px -6px var(--btn-ink-glow);
-  --btn-lift-hover:
-    0 1px 1px rgba(28, 16, 11, 0.09),
-    0 4px 9px -2px var(--btn-ink-glow),
-    0 14px 26px -8px var(--btn-ink-glow);
-  --btn-press: inset 0 2px 5px rgba(0, 0, 0, 0.22);
-
-  --btn-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-
-  /* legacy tokens remapped so nothing on the page stays neon */
-  --btn-orange: var(--btn-ink);
-  --btn-orange-hover: var(--btn-ink-hover);
-  --btn-orange-dark: var(--btn-ink-deep);
-  --btn-orange-soft: var(--btn-ink-soft);
-  --btn-orange-border: var(--btn-ink-border);
-}
-
 /* --------------------------------------------------------------------------
    1. Mechanics — a stacked layer for the sheen, one transition curve
    -------------------------------------------------------------------------- */
@@ -6270,7 +6191,7 @@ body {
   /* written as an explicit auto so the height attribute cannot win and
      stretch the artwork into a square */
   height: 40px;
-  width: auto !important;
+  width: auto;
   display: block;
   flex-shrink: 0;
   /* the logo already carries its own green and gold; a shadow would only

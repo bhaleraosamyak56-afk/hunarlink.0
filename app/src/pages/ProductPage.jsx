@@ -15,6 +15,7 @@ import { buildThumbnails, techniqueTag, techniqueSpec } from '../data/pdpThumbs.
 import ProductGallery from '../components/ProductGallery.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import '../styles/pdp.css';
+import '../styles/product-detail.css';
 import { IconPackage, IconShield, IconTruck } from '../components/LineIcons.jsx';
 import { describeCraft } from '../data/guilds.js';
 import { fetchPassportByProduct, passportQrSvgUrl } from '../services/craftproofApi.js';
@@ -206,8 +207,8 @@ export default function ProductPage() {
 
   if ((lookupLoading || dbSyncStatus === 'loading') && !product) {
     return (
-      <main id="main-content" className="container" style={{ padding: '80px 0', textAlign: 'center' }}>
-        <p style={{ opacity: 0.75, fontSize: '0.96rem' }}>
+      <main id="main-content" className="container pdp-state-panel">
+        <p className="pdp-state-copy">
           Loading heirloom craft record from HunarLink database&hellip;
         </p>
       </main>
@@ -216,11 +217,11 @@ export default function ProductPage() {
 
   if (!product) {
     return (
-      <main id="main-content" className="container" style={{ padding: '80px 0', textAlign: 'center' }}>
-        <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2rem', marginBottom: 12 }}>
+      <main id="main-content" className="container pdp-state-panel">
+        <h1 className="pdp-not-found-title">
           Craft not found
         </h1>
-        <p style={{ opacity: 0.75, marginBottom: 20 }}>
+        <p className="pdp-not-found-copy">
           No active craft listing matches ID <code>{rawId || 'unknown'}</code> in the HunarLink database.
         </p>
         <button type="button" className="btn-primary-forest" onClick={() => navigate('/')}>
@@ -546,26 +547,26 @@ export default function ProductPage() {
 
         {/* CraftProof Digital Passport */}
         {craftPassport && (
-          <section style={{ margin: '28px 0 12px' }}>
-            <div className="cp-card" style={{ borderColor: 'rgba(20,56,42,0.22)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-                <div style={{ flex: 1, minWidth: 260 }}>
+          <section className="pdp-passport-section">
+            <div className="cp-card pdp-passport-card">
+              <div className="u-row u-row--between u-row--wrap u-row--gap-4">
+                <div className="pdp-passport-copy">
                   <div className="cp-kicker">CraftProof &middot; Living Digital Craft Passport</div>
-                  <h2 style={{ margin: '0 0 6px', fontSize: '1.25rem', fontFamily: 'var(--font-serif, Georgia, serif)' }}>
+                  <h2 className="pdp-passport-title">
                     Inspect Provenance, Evidence &amp; Fair-Craft Pricing
                   </h2>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+                  <div className="u-row u-row--wrap u-row--gap-2 pdp-passport-tags-row">
                     <span className={`cp-badge cp-badge--${craftPassport.overall_trust_level}`}>
                       {craftPassport.overall_trust_level.replace(/_/g, ' ')}
                     </span>
-                    <span style={{ fontSize: '0.8rem', color: '#4b5563' }}>
-                      Code: <strong style={{ fontFamily: 'monospace' }}>{craftPassport.passport_code}</strong> &middot;{' '}
+                    <span className="pdp-passport-meta">
+                      Code: <strong className="pdp-passport-code">{craftPassport.passport_code}</strong> &middot;{' '}
                       <strong>{craftPassport.summary_counts.verified_count}</strong> verified /{' '}
                       <strong>{craftPassport.summary_counts.total_claims}</strong> total claims
                     </span>
                   </div>
                   {craftPassport.fair_craft_breakdown?.fairness_summary && (
-                    <p style={{ margin: '0 0 10px', fontSize: '0.83rem', color: '#374151' }}>
+                    <p className="pdp-fairness-summary">
                       {craftPassport.fair_craft_breakdown.fairness_summary}
                     </p>
                   )}
@@ -578,16 +579,15 @@ export default function ProductPage() {
                 </div>
                 <Link
                   to={`/passport/${craftPassport.passport_code}`}
-                  className="cp-qr-box"
-                  style={{ textDecoration: 'none' }}
+                  className="cp-qr-box pdp-qr-link"
                   aria-label="Open Craft Passport via QR"
                 >
                   <img
                     src={passportQrSvgUrl(craftPassport.passport_code)}
                     alt={`QR Code for ${craftPassport.passport_code}`}
-                    style={{ width: 96, height: 96 }}
+                    className="pdp-qr-image"
                   />
-                  <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#14382a', fontFamily: 'monospace' }}>
+                  <span className="pdp-qr-code">
                     {craftPassport.passport_code}
                   </span>
                 </Link>
@@ -648,15 +648,14 @@ export default function ProductPage() {
             {reviewFormOpen && (
               <form className="pdp-review-form" onSubmit={handlePublishReview}>
                 {!isRealSignedIn || !clerkAuth.isSignedIn ? (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-                    <span style={{ fontSize: '0.86rem', color: '#2E3D34', fontWeight: 600 }}>
+                  <div className="u-row u-row--between u-row--wrap">
+                    <span className="pdp-signin-review-copy">
                       Sign in with your HunarLink Collector account to publish a verified review for{' '}
                       <strong>{product.title}</strong>.
                     </span>
                     <Link
                       to={`/login?redirect=${encodeURIComponent(`/product?id=${product.id}`)}`}
-                      className="pdp-reviews-toggle-btn"
-                      style={{ textDecoration: 'none' }}
+                      className="pdp-reviews-toggle-btn pdp-no-underline"
                     >
                       Sign In to Review &rarr;
                     </Link>
@@ -726,17 +725,7 @@ export default function ProductPage() {
                       />
                     </div>
 
-                    <label
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        fontSize: '0.82rem',
-                        color: '#2E3D34',
-                        margin: '4px 0 10px',
-                        cursor: 'pointer'
-                      }}
-                    >
+                    <label className="u-row u-row--gap-2 pdp-anonymous-toggle">
                       <input
                         type="checkbox"
                         id="pdp-review-anonymous-toggle"
@@ -748,7 +737,7 @@ export default function ProductPage() {
 
                     {reviewError && <div className="pdp-review-error">{reviewError}</div>}
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                    <div className="pdp-review-form-actions">
                       <button
                         type="button"
                         className="pdp-clear-recent-btn"
@@ -770,12 +759,12 @@ export default function ProductPage() {
             )}
 
             {reviewsLoading && displayedReviews.length === 0 ? (
-              <p style={{ margin: 0, fontSize: '0.85rem', color: '#5D7065' }}>
+              <p className="pdp-review-loading-copy">
                 Loading collector reviews&hellip;
               </p>
             ) : displayedReviews.length === 0 ? (
-              <div className="pdp-review-item" style={{ maxWidth: '100%' }}>
-                <p className="pdp-review-body" style={{ color: '#5D7065' }}>
+              <div className="pdp-review-item pdp-review-item--full">
+                <p className="pdp-review-body pdp-review-body--muted">
                   This craft holds an average rating of <strong>{effectiveRating.toFixed(1)} ★</strong>{' '}
                   across {effectiveReviewCount} collector acquisitions. Be the first to write a detailed
                   review above!
@@ -843,7 +832,7 @@ export default function ProductPage() {
               <div className="pdp-section-kicker">CURATED GUILD SUGGESTIONS</div>
               <h2 className="pdp-section-h2">Similar Valley Masterpieces</h2>
             </div>
-            <span style={{ fontSize: '0.82rem', color: '#64756A' }}>
+            <span className="pdp-suggestions-copy">
               Explore matching authentic Kashmiri craftsmanship
             </span>
           </div>

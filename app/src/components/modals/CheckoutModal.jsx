@@ -14,6 +14,7 @@ import {
 } from '../../services/razorpayCheckout.js';
 import Modal from '../Modal.jsx';
 import { IconShield } from '../../components/LineIcons.jsx';
+import '../../styles/checkout-modal.css';
 
 /* ==========================================================================
    CheckoutModal — four-step acquisition wizard
@@ -566,7 +567,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
 
   const checkoutContent = (
       <div className="modal-body" id="checkout-modal-body">
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 20 }}>
+        <div className="checkout-steps-grid">
           {STEPS.map((label, idx) => {
             const n = idx + 1;
             const active = n === step;
@@ -576,11 +577,8 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                 type="button"
                 key={label}
                 onClick={() => setStep(n)}
+                className="checkout-step-button"
                 style={{
-                  padding: 8,
-                  borderRadius: 6,
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
                   background: active ? 'var(--forest-900)' : done ? 'var(--forest-100)' : 'var(--bg-ivory)',
                   color: active ? '#FFF' : 'var(--forest-900)'
                 }}
@@ -592,11 +590,11 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
         </div>
 
         {step === 1 && (
-          <div style={{ background: 'var(--bg-ivory)', padding: 18, borderRadius: 10 }}>
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem', marginBottom: 10 }}>
+          <div className="u-card u-card--checkout-step">
+            <h3 className="checkout-step-title">
               Step 1: User Identity &amp; GI Ownership Registration
             </h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-500)', marginBottom: 14 }}>
+            <p className="u-muted checkout-step-description">
               Your name is cryptographically bound to the Digital GI Ownership Passport upon
               dispatch.
             </p>
@@ -620,7 +618,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                 />
               </div>
             </div>
-            <div style={{ marginTop: 16, textAlign: 'right' }}>
+            <div className="checkout-step-actions">
               <button type="button" className="btn-primary-forest" onClick={() => setStep(2)}>
                 Continue to Delivery Address &rarr;
               </button>
@@ -629,23 +627,17 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
         )}
 
         {step === 2 && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+          <div className="checkout-address-layout">
             <div>
-              <h4 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.2rem', marginBottom: 10 }}>
+              <h4 className="checkout-address-heading">
                 Select Saved Address
               </h4>
               {addresses.map((a) => (
                 <label
                   key={a.id}
+                  className="checkout-address-option"
                   style={{
-                    display: 'block',
-                    padding: 12,
-                    border: `2px solid ${
-                      addressId === a.id ? 'var(--forest-900)' : 'var(--border-light)'
-                    }`,
-                    borderRadius: 8,
-                    marginBottom: 10,
-                    cursor: 'pointer'
+                    borderColor: addressId === a.id ? 'var(--forest-900)' : 'var(--border-light)'
                   }}
                 >
                   <input
@@ -654,26 +646,25 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                     checked={addressId === a.id}
                     onChange={() => setAddressId(a.id)}
                   />
-                  <strong style={{ fontSize: '0.84rem', marginLeft: 6 }}>
+                  <strong className="checkout-address-name">
                     {a.name} ({a.type || 'Home'})
                   </strong>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-500)', marginTop: 4 }}>
+                  <div className="u-muted checkout-address-details">
                     {a.locality}, {a.city} - {a.pincode} &bull; Ph: {a.phone}
                   </div>
                 </label>
               ))}
               <button
                 type="button"
-                className="btn-primary-forest"
-                style={{ marginTop: 8 }}
+                className="btn-primary-forest checkout-address-continue"
                 onClick={() => setStep(3)}
               >
                 Deliver to Selected Address &rarr;
               </button>
             </div>
 
-            <form onSubmit={saveAddress} style={{ background: 'var(--bg-ivory)', padding: 14, borderRadius: 8 }}>
-              <h4 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.15rem', marginBottom: 8 }}>
+            <form onSubmit={saveAddress} className="u-card u-card--checkout-address">
+              <h4 className="checkout-address-form-title">
                 Or Add New Address
               </h4>
               <div className="form-grid">
@@ -733,7 +724,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                   />
                 </div>
               </div>
-              <button type="submit" className="btn-acquire" style={{ marginTop: 10 }}>
+              <button type="submit" className="btn-acquire checkout-save-address">
                 Save &amp; Use This Address
               </button>
             </form>
@@ -741,42 +732,24 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
         )}
 
         {step === 3 && (
-          <div style={{ background: 'var(--bg-ivory)', padding: 18, borderRadius: 10 }}>
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.35rem', marginBottom: 10 }}>
+          <div className="u-card u-card--checkout-step">
+            <h3 className="checkout-step-title">
               Step 3: Order Summary &amp; GI Ownership Certificate Preview
             </h3>
             {cartItems.map(({ product: p, qty }) => (
-              <div
-                key={p.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  padding: '8px 0',
-                  borderBottom: '1px solid var(--border-light)',
-                  fontSize: '0.84rem'
-                }}
-              >
+              <div key={p.id} className="checkout-summary-line">
                 <span>
                   <strong>{p.title}</strong> &times; {qty}{' '}
-                  <code style={{ color: 'var(--forest-700)' }}>[{p.giId}]</code>
+                  <code className="checkout-summary-code">[{p.giId}]</code>
                 </span>
                 <strong>{formatINR(p.price * qty)}</strong>
               </div>
             ))}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '1.05rem',
-                fontWeight: 700,
-                paddingTop: 10,
-                color: 'var(--forest-950)'
-              }}
-            >
+            <div className="checkout-summary-total">
               <span>Payable Order Total (INR &mdash; Zero Convenience Fee on UPI)</span>
               <span>{formatINR(totals.netPayable)}</span>
             </div>
-            <div style={{ marginTop: 16, display: 'flex', justifyContent: 'space-between' }}>
+            <div className="checkout-summary-actions">
               <button type="button" className="btn-outline-ivory" onClick={() => setStep(2)}>
                 &larr; Back
               </button>
@@ -809,7 +782,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                 <span className="hl-pay-spinner" aria-hidden="true" />
                 <div>
                   <strong>{processingBanner}</strong>
-                  <div style={{ fontSize: '0.73rem', opacity: 0.85 }}>
+                  <div className="checkout-processing-note">
                     Do not refresh or close this window while confirming your transaction…
                   </div>
                 </div>
@@ -989,18 +962,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                   <span>Credit or Debit Card (Hosted Razorpay Checkout)</span>
                   <span className="hl-card-networks">VISA &bull; MasterCard &bull; RuPay</span>
                 </div>
-                <div
-                  style={{
-                    background: '#f7f5ee',
-                    border: '1px solid rgba(20,56,42,0.16)',
-                    borderRadius: 10,
-                    padding: '14px 16px',
-                    marginBottom: 14,
-                    fontSize: '0.84rem',
-                    lineHeight: 1.55,
-                    color: '#203128'
-                  }}
-                >
+                <div className="checkout-card-security-note">
                   <strong>PCI-DSS Security Guarantee:</strong> HunarLink never collects, views, or stores
                   card numbers or CVV codes in our browser forms. When you click below, card details are
                   entered exclusively inside <strong>Razorpay&apos;s encrypted Checkout window</strong> (or
@@ -1044,7 +1006,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                     );
                   })}
                 </div>
-                <div className="form-field" style={{ marginTop: 12 }}>
+                <div className="form-field checkout-bank-field">
                   <label htmlFor="hl-other-bank">Or choose another Indian bank</label>
                   <select
                     id="hl-other-bank"
@@ -1059,8 +1021,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                 </div>
                 <button
                   type="button"
-                  className="btn-primary-forest hl-pay-cta"
-                  style={{ marginTop: 14 }}
+                  className="btn-primary-forest hl-pay-cta checkout-bank-submit"
                   disabled={!!method}
                   onClick={handleNetBankingSubmit}
                 >
@@ -1080,7 +1041,7 @@ export default function CheckoutModal({ asPage = false, onPageClose }) {
                   <span>Cash / UPI on Delivery</span>
                   <span className="hl-card-networks">Zero Advance Required</span>
                 </div>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-500)', lineHeight: 1.55, margin: '8px 0 14px' }}>
+                <p className="u-muted checkout-cod-description">
                   Pay <strong>{formatINR(totals.netPayable)}</strong> by cash or scan the courier&apos;s UPI QR
                   at your doorstep when your GI-sealed craft parcel arrives. Separate from online Razorpay checkout.
                 </p>

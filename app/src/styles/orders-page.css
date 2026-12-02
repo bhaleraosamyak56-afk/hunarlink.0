@@ -1,0 +1,295 @@
+/* Exact static declarations extracted from OrdersPage.jsx. */
+
+.orders-page .orders-static-001 {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.orders-page .orders-static-002 {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-500);
+  margin-bottom: 6px;
+}
+
+.orders-page .orders-static-003 {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--heading-color);
+}
+
+.orders-page .orders-static-004 {
+  font-size: 0.76rem;
+  color: var(--text-700);
+}
+
+.orders-page .orders-static-005 {
+  display: inline-block;
+  padding-left: 0;
+  margin-top: 6px;
+}
+
+.orders-page .orders-static-006 {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--heading-color);
+}
+
+.orders-page .orders-static-007 {
+  font-size: 0.76rem;
+  color: var(--text-700);
+  line-height: 1.5;
+  margin: 6px 0 10px;
+}
+
+.orders-page .orders-static-008 {
+  width: 100%;
+  justify-content: center;
+}
+
+.orders-page .orders-static-009 {
+  font-size: 1.15rem;
+  margin-bottom: 12px;
+}
+
+.orders-page .orders-static-010 {
+  margin-bottom: 16px;
+}
+
+.orders-page .orders-static-011 {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-500);
+  margin-bottom: 8px;
+}
+
+.orders-page .orders-static-012 {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.orders-page .orders-static-013 {
+  text-align: center;
+  padding: 42px 20px;
+}
+
+.orders-page .orders-static-014 {
+  font-size: 2.2rem;
+  margin-bottom: 8px;
+}
+
+.orders-page .orders-static-015 {
+  font-size: 0.84rem;
+  color: var(--text-500);
+  margin: 6px 0 18px;
+}
+
+.orders-page .orders-static-016 {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.orders-page .orders-static-017 {
+  margin-top: 18px;
+  padding: 18px 20px;
+}
+
+.orders-page .orders-static-018 {
+  margin: 0 0 10px;
+}
+
+.orders-page .orders-static-019 {
+  display: grid;
+  gap: 10px;
+}
+
+.orders-page .orders-static-020 {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-order-return-card);
+  border: 1px solid rgba(0,0,0,0.08);
+}
+
+.orders-page .orders-static-021 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.orders-page .orders-static-022 {
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.orders-page .orders-static-023 {
+  font-size: 0.82rem;
+  margin-top: 4px;
+}
+
+.orders-page .orders-static-024 {
+  margin-top: 8px;
+  padding: 5px 12px;
+  font-size: 0.76rem;
+}
+
+.orders-page .orders-static-025 {
+  font-size: 0.76rem;
+  color: var(--text-500);
+}
+
+.orders-page .orders-static-026 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.orders-page .orders-static-027 {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.orders-page .orders-static-028 {
+  padding: 6px 12px;
+  font-size: 0.74rem;
+}
+
+.orders-page .orders-static-029 {
+  flex: 1;
+  min-width: 0;
+}
+
+.orders-page .orders-static-030 {
+  font-weight: 700;
+  color: var(--heading-color);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.orders-page .orders-static-031 {
+  font-size: 0.74rem;
+  color: var(--text-500);
+  margin-top: 2px;
+}
+
+.orders-page .orders-static-032 {
+  font-weight: 800;
+  color: var(--text-900);
+  font-size: 0.92rem;
+}
+
+.orders-page .orders-static-033 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.orders-page .orders-static-034 {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--heading-color);
+}
+
+.orders-page .orders-static-035 {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-500);
+}
+
+.orders-page .orders-static-036 {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--success-600);
+}
+
+.orders-page .orders-static-037 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.orders-page .orders-static-038 {
+  width: auto;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+}
+
+.orders-page .orders-static-039 {
+  flex: 1 1 200px;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+}
+
+.orders-page .orders-static-040 {
+  padding: 8px 14px;
+  font-size: 0.78rem;
+}
+
+.orders-page .orders-static-041 {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--color-order-return-form-bg);
+  border: 1px solid var(--color-order-return-form-border);
+  display: grid;
+  gap: 8px;
+}
+
+.orders-page .orders-static-042 {
+  font-size: 0.84rem;
+}
+
+.orders-page .orders-static-043 {
+  font-size: 0.78rem;
+  padding: 7px 14px;
+}
+
+.orders-page .orders-static-044 {
+  font-weight: 700;
+  color: var(--text-900);
+  margin-bottom: 3px;
+}
+
+.orders-page .orders-static-045 {
+  margin-left: 6px;
+}
+
+.orders-page .orders-static-046 {
+  color: var(--text-700);
+  margin-bottom: 6px;
+}
+
+.orders-page .orders-static-047 {
+  color: var(--success-600);
+}
+
+.orders-page .orders-static-048 {
+  color: var(--success-600);
+  font-weight: 700;
+}
+
+.orders-page .orders-static-049 {
+  font-size: 0.72rem;
+  color: var(--success-600);
+  font-weight: 700;
+  margin-top: 6px;
+}

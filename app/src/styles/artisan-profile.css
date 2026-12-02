@@ -1001,3 +1001,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Exact static loading-state styles extracted from ArtisanProfilePage.jsx. */
+.ap-loading-state {
+  padding-block: 5rem;
+  text-align: center;
+}
+
+.ap-loading-copy {
+  margin-top: 0.5rem;
+  opacity: 0.76;
+}

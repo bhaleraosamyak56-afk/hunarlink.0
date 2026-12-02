@@ -1,3 +1,10 @@
+import './styles/design-tokens.css';
+import './styles/base.css';
+import './styles/utilities.css';
+import './styles/craft.css';
+import './styles/widget.css';
+import './styles/header-hero.css';
+
 import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
@@ -5,10 +12,6 @@ import App from './App.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { StoreProvider } from './state/StoreContext.jsx';
 import { HAS_CLERK } from './data/clerkConfig.js';
-
-import './styles/base.css';
-import './styles/craft.css';
-import './styles/widget.css';
 
 /* ==========================================================================
    Entry point
