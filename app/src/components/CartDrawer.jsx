@@ -176,8 +176,29 @@ export default function CartDrawer() {
                     <button
                       type="button"
                       className="bag-qty-btn"
-                      aria-label="Increase quantity"
-                      onClick={() => setQty(p.id, Math.min(qty + 1, maxOrderFor(p, 500)))}
+                      aria-label={
+                        qty >= maxOrderFor(p, 500)
+                          ? `Maximum available is ${maxOrderFor(p, 500)}`
+                          : 'Increase quantity'
+                      }
+                      disabled={qty >= maxOrderFor(p, 500)}
+                      title={
+                        qty >= maxOrderFor(p, 500)
+                          ? `Only ${maxOrderFor(p, 500)} available`
+                          : undefined
+                      }
+                      onClick={() => {
+                        const ceiling = maxOrderFor(p, 500);
+                        if (qty + 1 > ceiling) {
+                          toast(
+                            ceiling === 1
+                              ? `${p.title} is a single piece — only one available.`
+                              : `Only ${ceiling} of ${p.title} available.`
+                          );
+                          return;
+                        }
+                        setQty(p.id, qty + 1);
+                      }}
                     >
                       +
                     </button>
@@ -185,6 +206,12 @@ export default function CartDrawer() {
                   {minOrderFor(p) > 1 ? (
                     <span className="bag-moq-note">
                       Sold in sets of {minOrderFor(p)} &mdash; {minOrderFor(p)} is the minimum.
+                    </span>
+                  ) : maxOrderFor(p, 500) <= 5 ? (
+                    <span className="bag-moq-note">
+                      {maxOrderFor(p, 500) === 1
+                        ? 'Single piece — only one available.'
+                        : `Only ${maxOrderFor(p, 500)} available.`}
                     </span>
                   ) : null}
                   <button type="button" className="wl-remove bag-save" onClick={() => saveForLater(p.id)}>
