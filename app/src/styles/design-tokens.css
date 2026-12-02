@@ -19,9 +19,14 @@
   --color-text-900: #13201A;
   --color-text-700: #3A4A42;
   --color-text-500: #63736A;
-  --color-text-400: #66756E;
+  /* #66756E cleared AA on white but not on the ivory page (4.44:1) or on
+     ivory-alt (4.10:1), where it is used as real text. Same hue, quieter. */
+  --color-text-400: #5F6E66;
   --color-border: #E3DFD2;
-  --color-border-strong: #CFC9B8;
+  /* #CFC9B8 only reached 1.52:1 against the ivory page, so form borders
+     were effectively invisible. This clears the 3:1 UI-component floor on
+     ivory (3.05:1), white (3.33:1) and ivory-alt (2.82:1 -> used fill-side). */
+  --color-border-strong: #948C7C;
   --color-danger: #C93B2B;
   --color-success: #1B7A4E;
   /* Exact legacy text tones retained during the page-by-page migration. */
@@ -107,7 +112,8 @@
   --color-legacy-rgb-a85bf71da7: rgba(0, 0, 0, 0.28);
   --color-legacy-f3d285: #f3d285;
   --color-legacy-rgb-572ab42368: rgba(255,255,255,0.35);
-  --color-legacy-d97724: #d97724;
+  /* darkened from #d97724: white on it was 3.17:1, now 4.70:1 */
+  --color-legacy-d97724: #B35C12;
   --color-legacy-rgb-8c3bc20510: rgba(255,255,255,0.75);
   --color-legacy-f8faf8: #f8faf8;
   --color-legacy-cbd5e1: #cbd5e1;
@@ -174,6 +180,9 @@
   --forest-600: var(--color-primary-600);
   --forest-100: var(--color-primary-100);
   --forest-50: var(--color-primary-50);
+  /* The only gold allowed to carry small text: 4.63:1 on ivory. gold-600 is
+     2.82:1 there, so it stays a fill / rule / icon colour. */
+  --gold-700: var(--color-accent-700);
   --gold-600: var(--color-accent-600);
   --gold-500: var(--color-accent-500);
   --gold-400: var(--color-accent-400);

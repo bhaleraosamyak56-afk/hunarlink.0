@@ -468,8 +468,11 @@ button {
   justify-content: center;
 }
 
+/* White on gold-600 is 3.07:1. Forest ink on the same gold is 4.97:1 and
+   still reads as the gold badge. */
 .badge-counter.gold {
   background-color: var(--gold-600);
+  color: var(--forest-950);
 }
 
 /* The single LOGIN control. It replaces three: the named user button, the

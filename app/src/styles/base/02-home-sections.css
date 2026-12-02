@@ -583,7 +583,9 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: var(--gold-600);
+  /* gold-600 is 2.82:1 on cream, so it may only be a fill or a rule, not
+     11px text. gold-700 is the same hue at 4.63:1 (WCAG AA). */
+  color: var(--gold-700);
   margin-bottom: 4px;
 }
 

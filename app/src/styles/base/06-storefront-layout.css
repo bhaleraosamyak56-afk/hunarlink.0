@@ -540,7 +540,7 @@
   font-size: 8.6px;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: var(--text-400);
+  color: var(--text-500); /* the 8.6px ⌘K hint sat at 4.44:1 */
   border: 1px solid var(--border-light);
   border-radius: 3px;
   padding: 3px 5px;

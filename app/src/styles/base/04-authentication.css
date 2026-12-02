@@ -73,7 +73,8 @@
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #B38628;
+  /* was #B38628 at 3.03:1 on #FAF5E6; deep gold is 4.64:1 with the same hue */
+  color: #8A6A18;
 }
 
 .auth-provenance-kicker {

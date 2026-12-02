@@ -13,6 +13,7 @@
     "check:a11y": "python3 ../tools/check_a11y.py",
     "audit": "python3 ../tools/audit_migration.py",
     "check:markup": "python3 tools/check_markup_a11y.py",
+    "check:contrast": "python3 tools/check_contrast.py",
     "check:specificity": "python3 tools/check_specificity.py",
     "check:specificity:ci": "python3 tools/check_specificity.py --check",
     "verify": "npm run check:routes && npm run check:a11y && npm run audit",

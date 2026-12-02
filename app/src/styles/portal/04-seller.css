@@ -320,7 +320,8 @@ button, input, select, textarea {
 }
 
 .nav-badge.alert {
-  background: #E53935;
+  /* was #E53935 at 4.23:1; #C62828 keeps the alert red at 5.62:1 */
+  background: #C62828;
   color: #FFFFFF;
 }
 
@@ -874,7 +875,7 @@ button, input, select, textarea {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--gold-600);
+  color: var(--gold-700);
 }
 
 .sp-title {
@@ -2014,7 +2015,8 @@ html.portal-wholesale body {
   background: #FFFFFF;
   display: grid;
   place-items: center;
-  color: #FFFFFF;
+  /* the tick lives on the checked (forest) dot, never on the white one */
+  color: var(--forest-700);
   transition: background 0.15s, border-color 0.15s;
 }
 
