@@ -1,0 +1,113 @@
+.hl-checkout-page {
+  min-height: calc(100vh - 150px);
+  padding: clamp(24px, 5vw, 64px) 20px;
+  background: linear-gradient(145deg, #f6f3eb 0%, #fdfbf7 58%, #f1eee5 100%);
+}
+
+.hl-checkout-page-card {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid rgba(20, 56, 42, 0.14);
+  border-radius: 18px;
+  box-shadow: 0 18px 60px rgba(17, 40, 29, 0.12);
+}
+
+.hl-checkout-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px clamp(22px, 4vw, 42px);
+  color: #fff;
+  background: var(--forest-900, #123829);
+}
+
+.hl-checkout-page-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 0;
+  color: inherit;
+  font: 600 clamp(1.35rem, 3vw, 1.8rem)/1.2 var(--font-serif, Georgia, serif);
+}
+
+.hl-checkout-page-kicker {
+  margin: 0;
+  color: #d9c27a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hl-checkout-return {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  border-radius: 8px;
+  color: #fff;
+  background: transparent;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hl-checkout-return:hover,
+.hl-checkout-return:focus-visible {
+  color: var(--forest-950, #10291d);
+  background: #fff;
+}
+
+.hl-checkout-page .modal-body {
+  padding: clamp(20px, 4vw, 38px);
+}
+
+.hl-checkout-empty {
+  padding: clamp(28px, 6vw, 64px);
+  text-align: center;
+}
+
+.hl-checkout-empty h1 {
+  margin: 8px 0;
+  color: var(--forest-900, #123829);
+  font: 600 clamp(1.6rem, 4vw, 2.3rem)/1.15 var(--font-serif, Georgia, serif);
+}
+
+.hl-checkout-empty p:not(.hl-checkout-page-kicker) {
+  margin: 0 auto 22px;
+  color: var(--text-500, #66736b);
+}
+
+.hl-checkout-empty .btn-primary-forest {
+  display: inline-flex;
+  padding: 12px 18px;
+  border-radius: 8px;
+  color: #fff;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .hl-checkout-page {
+    padding: 16px 10px 32px;
+  }
+
+  .hl-checkout-page-card {
+    border-radius: 12px;
+  }
+
+  .hl-checkout-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hl-checkout-return {
+    align-self: stretch;
+  }
+
+  .hl-checkout-page .modal-body > div:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}

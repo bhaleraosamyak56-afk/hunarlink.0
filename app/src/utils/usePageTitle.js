@@ -38,6 +38,7 @@ const TITLES = {
   '/register.html': 'Create HunarLink Account',
   '/orders': 'My Orders',
   '/orders.html': 'My Orders',
+  '/checkout': 'Insured Acquisition Checkout',
   '/profile': 'My Profile',
   '/profile.html': 'My Profile',
   '/privacy': 'Privacy & DPDP Promise',

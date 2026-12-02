@@ -17,7 +17,6 @@ import ScrollToTop from './components/ScrollToTop.jsx';
 import GiVerifyModal from './components/modals/GiVerifyModal.jsx';
 import LoginChoiceModal from './components/modals/LoginChoiceModal.jsx';
 import CompareModal from './components/modals/CompareModal.jsx';
-import CheckoutModal from './components/modals/CheckoutModal.jsx';
 import OrdersModal from './components/modals/OrdersModal.jsx';
 
 import HomePage from './pages/HomePage.jsx';
@@ -54,6 +53,8 @@ import NotFound from './pages/NotFound.jsx';
 import SpaRedirect from './pages/SpaRedirect.jsx';
 import usePageTitle from './utils/usePageTitle.js';
 import LegacyRoutes from './pages/LegacyRoutes.jsx';
+
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage.jsx'));
 
 /* ==========================================================================
    App
@@ -111,7 +112,7 @@ export default function App() {
      Protected routes (/profile, /orders, /seller, /wholesale) and all commerce
      actions (Add to Cart, Buy Now, Wishlist, Checkout, Reviews) require real
      Clerk authentication. */
-  const isProtectedRoute = /^\/(profile|orders|seller|wholesale)(\.html)?$/.test(location.pathname);
+  const isProtectedRoute = /^\/(profile|orders|seller|wholesale|checkout)(\.html)?$/.test(location.pathname);
   const isRealAuthenticated = clerkAuth.enabled
     ? Boolean(clerkAuth.isSignedIn)
     : Boolean(user && user.authProvider === 'clerk' && user.isLoggedIn);
@@ -259,6 +260,7 @@ export default function App() {
         <Route path="/register.html" element={<LoginPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders.html" element={<OrdersPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/profile.html" element={<ProfilePage />} />
         <Route path="/privacy" element={<PrivacyPromisePage />} />
@@ -279,7 +281,6 @@ export default function App() {
       {ui.modal?.type === 'loginChoice' && <LoginChoiceModal />}
       {ui.modal?.type === 'giVerify' && <GiVerifyModal />}
       {ui.modal?.type === 'compare' && <CompareModal />}
-      {ui.modal?.type === 'checkout' && <CheckoutModal />}
       {ui.modal?.type === 'orders' && <OrdersModal />}
       <Toasts />
       <CookieConsentBanner />

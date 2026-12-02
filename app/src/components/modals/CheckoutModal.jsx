@@ -193,7 +193,7 @@ function UpiQrSvg({ seed }) {
   );
 }
 
-export default function CheckoutModal() {
+export default function CheckoutModal({ asPage = false, onPageClose }) {
   const {
     ui,
     closeModal,
@@ -243,7 +243,7 @@ export default function CheckoutModal() {
   const [processingBanner, setProcessingBanner] = useState(null);
   const [backendStatus, setBackendStatus] = useState({ online: false, ready: null });
 
-  const isOpen = Boolean(ui.modal && ui.modal.type === 'checkout');
+  const isOpen = asPage || Boolean(ui.modal && ui.modal.type === 'checkout');
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -564,13 +564,7 @@ export default function CheckoutModal() {
 
   const activeUpiAppObj = UPI_APPS.find((a) => a.id === selectedUpiApp) || UPI_APPS[0];
 
-  return (
-    <Modal
-      id="checkout-modal"
-      width="920px"
-      title={<><IconShield size={14} /> Insured Acquisition Checkout</>}
-      onClose={closeModal}
-    >
+  const checkoutContent = (
       <div className="modal-body" id="checkout-modal-body">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 20 }}>
           {STEPS.map((label, idx) => {
@@ -1119,6 +1113,35 @@ export default function CheckoutModal() {
           </div>
         )}
       </div>
+  );
+
+  if (asPage) {
+    return (
+      <main id="main-content" className="hl-checkout-page">
+        <section className="hl-checkout-page-card" aria-labelledby="checkout-page-title">
+          <header className="hl-checkout-page-header">
+            <div>
+              <p className="hl-checkout-page-kicker">Secure, insured acquisition</p>
+              <h1 id="checkout-page-title"><IconShield size={18} /> Insured Acquisition Checkout</h1>
+            </div>
+            <button type="button" className="hl-checkout-return" onClick={onPageClose}>
+              Return to store
+            </button>
+          </header>
+          {checkoutContent}
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <Modal
+      id="checkout-modal"
+      width="920px"
+      title={<><IconShield size={14} /> Insured Acquisition Checkout</>}
+      onClose={closeModal}
+    >
+      {checkoutContent}
     </Modal>
   );
 }

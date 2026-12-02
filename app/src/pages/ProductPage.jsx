@@ -66,7 +66,6 @@ export default function ProductPage() {
     toggleWishlist,
     addToCart,
     addReview,
-    openModal,
     openDrawer,
     clearRecentlyViewed,
     toast
@@ -324,7 +323,7 @@ export default function ProductPage() {
   const buyNow = () => {
     addToCart(product.id, 1);
     if (isRealSignedIn) {
-      openModal('checkout');
+      navigate('/checkout');
     }
   };
 

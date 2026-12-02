@@ -54,7 +54,6 @@ export default function ArtisanProfilePage() {
     buyerProfile,
     isRealSignedIn,
     addToCart,
-    openModal,
     addInquiry,
     addReview,
     toast
@@ -260,7 +259,7 @@ export default function ArtisanProfilePage() {
   function handleBuyNow(productId) {
     addToCart(productId, 1);
     if (isRealSignedIn) {
-      openModal('checkout');
+      navigate('/checkout');
     }
   }
 

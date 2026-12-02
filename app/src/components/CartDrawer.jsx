@@ -18,7 +18,6 @@ export default function CartDrawer() {
   const {
     ui,
     closeDrawer,
-    openModal,
     cartItems,
     savedItems,
     totals,
@@ -46,7 +45,7 @@ export default function CartDrawer() {
 
   const goCheckout = () => {
     closeDrawer();
-    openModal('checkout');
+    navigate('/checkout');
   };
 
   return (
