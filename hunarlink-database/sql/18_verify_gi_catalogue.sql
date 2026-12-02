@@ -143,3 +143,46 @@ SELECT
   SUM(CASE WHEN `is_active` = 0 THEN 1 ELSE 0 END) AS inactive_products,
   COUNT(*)                                         AS products_total
 FROM `products`;
+
+
+-- -----------------------------------------------------------------------------
+-- Q7. Minimum order quantities. Every listing must have one; anything above 1
+--     is an artisan who sells in sets. `chk_spl_qty` in the schema requires
+--     min >= 1 and max >= min — but TiDB DISCARDS check constraints unless
+--     tidb_enable_check_constraint is ON, so verify it here instead.
+--     Expect 0 rows: the shop has no impossible quantity pairs.
+-- -----------------------------------------------------------------------------
+SELECT
+  p.`sku_root`                        AS sku,
+  p.`name`                            AS gi_craft,
+  l.`min_order_qty`,
+  l.`max_order_qty`,
+  CASE
+    WHEN l.`min_order_qty` IS NULL OR l.`min_order_qty` < 1
+      THEN 'minimum missing or below 1'
+    WHEN l.`max_order_qty` IS NOT NULL AND l.`max_order_qty` < l.`min_order_qty`
+      THEN 'maximum below minimum'
+  END                                 AS problem
+FROM `seller_product_listings` l
+JOIN `products` p ON p.`id` = l.`product_id`
+WHERE l.`listing_status` = 'ACTIVE'
+  AND (
+    l.`min_order_qty` IS NULL
+    OR l.`min_order_qty` < 1
+    OR (l.`max_order_qty` IS NOT NULL AND l.`max_order_qty` < l.`min_order_qty`)
+  );
+
+-- Q8. Which crafts are sold in sets? A quick read of the artisan's choices.
+--     All 1 by default; anything higher means buyers must order that many.
+SELECT
+  p.`sku_root`          AS sku,
+  p.`name`              AS gi_craft,
+  sp.`store_name`       AS artisan,
+  l.`min_order_qty`     AS minimum,
+  l.`max_order_qty`     AS maximum,
+  l.`selling_price`
+FROM `seller_product_listings` l
+JOIN `products` p        ON p.`id`  = l.`product_id`
+JOIN `seller_profiles` sp ON sp.`id` = l.`seller_profile_id`
+WHERE l.`listing_status` = 'ACTIVE'
+ORDER BY l.`min_order_qty` DESC, p.`sku_root`;
