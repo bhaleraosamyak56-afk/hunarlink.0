@@ -185,6 +185,18 @@ def main() -> int:
         )
         print()
 
+        print("DATABASE FINGERPRINT")
+        # Row counts of the two tables people always ask about. Reported rather
+        # than checked: retired rows are meant to be kept when they carry order
+        # history, so a total above 18 is correct, not a failure.
+        print(
+            f"  [INFO] products: {len(active_products)} live of {total_products} rows"
+        )
+        print(
+            f"  [INFO] artisans: {len(active_sellers)} live of {total_sellers} rows"
+        )
+        print()
+
         print("ROLLBACK SAFETY")
         superseded = total_products - len(active_products)
         check(

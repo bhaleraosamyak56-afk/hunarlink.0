@@ -151,13 +151,79 @@ class Graph:
         for child, column in self.children.get(table.lower(), []):
             if child not in self.exists:
                 continue
-            stmt = text(
-                f"SELECT COUNT(*) FROM `{child}` WHERE `{column}` IN :ids"
-            ).bindparams(bindparam("ids", expanding=True))
-            n = conn.execute(stmt, {"ids": ids}).scalar()
+            n = self._count(conn, child, column, ids)
             if n:
-                out[child] = int(n)
+                out[child] = n
         return out
+
+    def blockers_per_id(self, conn, table: str, ids: list[str]) -> dict[str, dict[str, int]]:
+        """Which of these ids are referenced, and by how many rows.
+
+        One grouped query per child table rather than one per row: at 97 rows
+        and 17 child tables the per-row version was ~1,600 round trips against
+        a remote cluster, which reads as a hang.
+        """
+        out: dict[str, dict[str, int]] = {i: {} for i in ids}
+        if not ids:
+            return out
+        for child, column in self.children.get(table.lower(), []):
+            if child not in self.exists:
+                continue
+            stmt = text(
+                f"SELECT `{column}`, COUNT(*) FROM `{child}` "
+                f"WHERE `{column}` IN :ids GROUP BY `{column}`"
+            ).bindparams(bindparam("ids", expanding=True))
+            try:
+                for parent_id, n in conn.execute(stmt, {"ids": ids}).all():
+                    key = str(parent_id)
+                    if key in out:
+                        out[key][child] = int(n)
+            except Exception:  # noqa: BLE001 - a table without the column is skipped
+                continue
+        return out
+
+    def _child_ids(self, conn, child: str, column: str, ids: list[str]) -> list[str]:
+        stmt = text(
+            f"SELECT `id` FROM `{child}` WHERE `{column}` IN :ids"
+        ).bindparams(bindparam("ids", expanding=True))
+        try:
+            return [str(r[0]) for r in conn.execute(stmt, {"ids": ids}).all()]
+        except Exception:  # noqa: BLE001 - a child without an id column is skipped
+            return []
+
+    def protected_descendants(self, conn, table: str, ids: list[str]) -> dict[str, int]:
+        """History destroyed indirectly, one level below the direct children.
+
+        Some derived rows are themselves cascaded from. A product owns its
+        craft passport, and the passport owns claim evidence, verification
+        events and unboxing records. Deleting the product therefore destroys
+        that evidence even though nothing points at the product directly — so
+        walking only the direct children would call it safe when it is not.
+        """
+        found: dict[str, int] = {}
+        for child, column in self.children.get(table.lower(), []):
+            if child not in DERIVED or child not in self.exists:
+                continue
+            grandchildren = [
+                (g, gcol)
+                for g, gcol in self.children.get(child, [])
+                if g in PROTECTED and g in self.exists
+            ]
+            if not grandchildren:
+                continue
+            child_ids = self._child_ids(conn, child, column, ids)
+            if not child_ids:
+                continue
+            for grandchild, n in self.blockers(conn, child, child_ids).items():
+                if grandchild in PROTECTED:
+                    found[grandchild] = found.get(grandchild, 0) + n
+        return found
+
+    def _count(self, conn, child: str, column: str, ids: list[str]) -> int:
+        stmt = text(
+            f"SELECT COUNT(*) FROM `{child}` WHERE `{column}` IN :ids"
+        ).bindparams(bindparam("ids", expanding=True))
+        return int(conn.execute(stmt, {"ids": ids}).scalar() or 0)
 
 
 def _ids(conn, sql: str, **params) -> list[str]:
@@ -201,7 +267,53 @@ def _product_blockers(conn, graph: Graph, product_ids: list[str]) -> dict[str, i
     if variants:
         for table, n in graph.blockers(conn, "product_variants", variants).items():
             found[table] = found.get(table, 0) + n
+    for table, n in graph.protected_descendants(conn, "products", product_ids).items():
+        found[table] = found.get(table, 0) + n
     return found
+
+
+def _documents_are_only_portraits_bulk(conn, seller_ids: list[str]) -> dict[str, bool]:
+    """Per seller: True when every document on record is just a portrait."""
+    out = {i: True for i in seller_ids}
+    if not seller_ids:
+        return out
+    stmt = text(
+        "SELECT `seller_profile_id`, COUNT(*) FROM `seller_documents` "
+        "WHERE `seller_profile_id` IN :ids AND `document_type` NOT IN :cosmetic "
+        "GROUP BY `seller_profile_id`"
+    ).bindparams(bindparam("ids", expanding=True), bindparam("cosmetic", expanding=True))
+    try:
+        for sid, _n in conn.execute(
+            stmt, {"ids": seller_ids, "cosmetic": sorted(COSMETIC_DOCUMENTS)}
+        ).all():
+            out[str(sid)] = False
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def _product_blockers_bulk(conn, graph: Graph, product_ids: list[str]) -> dict[str, dict[str, int]]:
+    """Blockers for many products at once: one grouped query per child table."""
+    per = graph.blockers_per_id(conn, "products", product_ids)
+    variant_ids = _variant_ids(conn, product_ids)
+    if variant_ids:
+        per_variant = graph.blockers_per_id(conn, "product_variants", variant_ids)
+        # attribute variant references back to their product
+        stmt = text(
+            "SELECT `id`, `product_id` FROM `product_variants` WHERE `id` IN :ids"
+        ).bindparams(bindparam("ids", expanding=True))
+        owner = {str(v): str(p) for v, p in conn.execute(stmt, {"ids": variant_ids}).all()}
+        for vid, tables in per_variant.items():
+            pid = owner.get(vid)
+            if pid and pid in per:
+                for t, n in tables.items():
+                    per[pid][t] = per[pid].get(t, 0) + n
+    # one product at a time here: the descendant walk needs the passport ids
+    # of each product, so there is nothing to batch without a temp table
+    for pid in product_ids:
+        for t, n in graph.protected_descendants(conn, "products", [pid]).items():
+            per.setdefault(pid, {})[t] = per.get(pid, {}).get(t, 0) + n
+    return per
 
 
 def _hard_blockers(conn, graph: Graph, table: str, ids: list[str]) -> dict[str, int]:
@@ -245,8 +357,10 @@ def plan(conn, graph: Graph, keep_users: bool) -> None:
     ).all()
     print(f"  {len(rows)} candidate(s)")
     removable, kept = [], []
+    product_ids = [str(r[0]) for r in rows]
+    per_product = _product_blockers_bulk(conn, graph, product_ids)
     for pid, sku, name in rows:
-        b = _product_blockers(conn, graph, [str(pid)])
+        b = per_product.get(str(pid), {})
         hard = {t: n for t, n in b.items() if t in PROTECTED}
         if hard:
             kept.append((sku, name, hard))
@@ -274,9 +388,18 @@ def plan(conn, graph: Graph, keep_users: bool) -> None:
     ).all()
     print(f"  {len(rows)} candidate(s)")
     p_removable, p_kept = [], []
+    seller_ids = [str(r[0]) for r in rows]
+    per_seller = graph.blockers_per_id(conn, "seller_profiles", seller_ids)
+    portraits_only = _documents_are_only_portraits_bulk(conn, seller_ids)
     for sid, store, status in rows:
-        b = graph.blockers(conn, "seller_profiles", [str(sid)])
-        hard = _hard_blockers(conn, graph, "seller_profiles", [str(sid)])
+        b = per_seller.get(str(sid), {})
+        hard = {t: n for t, n in b.items() if t in PROTECTED}
+        if "seller_documents" in hard and portraits_only.get(str(sid), False):
+            hard.pop("seller_documents")
+        # a passport carrying evidence must survive, so the profile that owns
+        # it has to stay as well
+        for t, n in graph.protected_descendants(conn, "seller_profiles", [str(sid)]).items():
+            hard[t] = hard.get(t, 0) + n
         (p_kept if hard else p_removable).append((store, status, b if not hard else hard))
 
     print(THIN)
@@ -304,19 +427,10 @@ def plan(conn, graph: Graph, keep_users: bool) -> None:
     )
     print(f"  {len(user_ids)} user id(s)")
     u_removable, u_kept = [], []
+    per_user = graph.blockers_per_id(conn, "users", user_ids)
     for uid in user_ids:
-        b = graph.blockers(conn, "users", [uid])
+        b = per_user.get(uid, {})
         hard = {t: n for t, n in b.items() if t in PROTECTED and t != "seller_documents"}
-        # A portrait alone never blocks; real KYC always does.
-        if "seller_documents" in b:
-            profile_id = conn.execute(
-                text(
-                    "SELECT `id` FROM `seller_profiles` WHERE `user_id` = :u"
-                ),
-                {"u": uid},
-            ).scalar()
-            if profile_id and not _documents_are_only_portraits(conn, [str(profile_id)]):
-                hard["seller_documents"] = b["seller_documents"]
         (u_kept if hard else u_removable).append((uid, b if not hard else hard))
     for uid, b in u_removable:
         detail = ", ".join(f"{t}({n})" for t, n in sorted(b.items())) or "nothing points at it"
@@ -360,43 +474,57 @@ def _commit(engine: Engine, graph: Graph, keep_users: bool) -> int:
     deleted: list[tuple[str, int]] = []
     with engine.begin() as conn:
         # ------------------------------------------------------------ products
-        removable_products = []
-        for pid in _ids(conn, "SELECT `id` FROM `products` WHERE `is_active` = 0"):
-            if not any(
-                t in PROTECTED for t in _product_blockers(conn, graph, [pid])
-            ):
-                removable_products.append(pid)
-
+        inactive_products = _ids(
+            conn, "SELECT `id` FROM `products` WHERE `is_active` = 0"
+        )
+        per_product = _product_blockers_bulk(conn, graph, inactive_products)
+        removable_products = [
+            pid
+            for pid in inactive_products
+            if not any(t in PROTECTED for t in per_product.get(pid, {}))
+        ]
         for pid in removable_products:
+            # re-check at commit time: the report is only a snapshot, and this
+            # is the statement that would destroy the evidence
+            if graph.protected_descendants(conn, "products", [pid]):
+                continue
             _delete_product(conn, graph, pid, deleted)
 
         # ------------------------------------------------------------ sellers
         if not keep_users:
-            removable_users = []
-            for uid in _ids(
-                conn,
-                "SELECT sp.`user_id` FROM `seller_profiles` sp "
-                "WHERE sp.`profile_status` <> 'ACTIVE'",
-            ):
-                hard = {
+            pairs = conn.execute(
+                text(
+                    "SELECT sp.`user_id`, sp.`id` FROM `seller_profiles` sp "
+                    "WHERE sp.`profile_status` <> 'ACTIVE'"
+                )
+            ).all()
+            user_ids = [str(u) for u, _p in pairs]
+            profile_of = {str(u): str(p) for u, p in pairs}
+            per_user = graph.blockers_per_id(conn, "users", user_ids)
+            sellers = graph.blockers_per_id(conn, "seller_profiles", list(profile_of.values()))
+            portraits = _documents_are_only_portraits_bulk(conn, list(profile_of.values()))
+
+            for uid in user_ids:
+                hard_user = {
                     t: n
-                    for t, n in graph.blockers(conn, "users", [uid]).items()
+                    for t, n in per_user.get(uid, {}).items()
                     if t in PROTECTED and t != "seller_documents"
                 }
-                if not hard:
-                    removable_users.append(uid)
-
-            for uid in removable_users:
-                profile_id = conn.execute(
-                    text("SELECT `id` FROM `seller_profiles` WHERE `user_id` = :u"),
-                    {"u": uid},
-                ).scalar()
-                if profile_id and any(
-                    t in PROTECTED
-                    for t in _hard_blockers(conn, graph, "seller_profiles", [str(profile_id)])
-                ):
+                if hard_user:
                     continue
-                _delete_seller(conn, graph, str(profile_id) if profile_id else None, uid, deleted)
+                pid = profile_of.get(uid)
+                hard_seller = {
+                    t: n
+                    for t, n in sellers.get(pid, {}).items()
+                    if t in PROTECTED
+                }
+                if "seller_documents" in hard_seller and portraits.get(pid, False):
+                    hard_seller.pop("seller_documents")
+                if hard_seller:
+                    continue
+                if graph.protected_descendants(conn, "seller_profiles", [pid]):
+                    continue
+                _delete_seller(conn, graph, pid, uid, deleted)
 
     print()
     print(RULE)
@@ -415,7 +543,12 @@ def _delete_product(conn, graph: Graph, product_id: str, deleted: list) -> None:
     """Remove one product and the derived rows that only exist because of it."""
     # Order matters: listings and images both point at the *variant*, so they
     # must go before it, and the variant before the product it belongs to.
-    order = ["seller_product_listings", "product_images", "product_variants"]
+    order = [
+        "seller_product_listings",
+        "product_images",
+        "product_variants",
+        "craft_passports",
+    ]
     for table in order:
         if table not in graph.exists:
             continue
