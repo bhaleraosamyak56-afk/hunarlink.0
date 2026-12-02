@@ -138,3 +138,41 @@ def test_catalogue_publishes_the_minimum_so_the_buyer_can_be_told(app_and_client
     items = client.get("/api/v1/catalog/products").json()
     row = next(i for i in items if i["listing_id"] == listing.id)
     assert row["min_order_qty"] == 5
+
+
+def test_reseeding_does_not_reset_an_artisans_minimum(app_and_client, db_session):
+    """`apply_gi_catalogue.py` is documented as safe to re-run.
+
+    It updates every column of an existing listing *except* the minimum, which
+    it only ever sets when creating a new row. That is load-bearing: a seller
+    who sets "fives" must not have it silently reset to one next time the
+    catalogue is applied. Pinned here so it cannot regress.
+    """
+    from sqlalchemy import text
+
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+
+    _app, _client = app_and_client
+    seed_artisans_and_catalog(session_override=db_session)
+
+    row = db_session.execute(
+        text(
+            "SELECT id, seller_sku FROM seller_product_listings "
+            "WHERE listing_status = 'ACTIVE' LIMIT 1"
+        )
+    ).fetchone()
+    assert row is not None, "the seeder must publish at least one listing"
+
+    db_session.execute(
+        text("UPDATE seller_product_listings SET min_order_qty = 5 WHERE id = :i"),
+        {"i": row[0]},
+    )
+    db_session.commit()
+
+    seed_artisans_and_catalog(session_override=db_session)
+
+    after = db_session.execute(
+        text("SELECT min_order_qty FROM seller_product_listings WHERE id = :i"),
+        {"i": row[0]},
+    ).fetchone()
+    assert after[0] == 5, f"re-seeding reset {row[1]} back to {after[0]}"

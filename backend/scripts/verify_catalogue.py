@@ -149,6 +149,42 @@ def main() -> int:
         check("every product image exists", not missing, "; ".join(missing[:5]))
         print()
 
+        print("MINIMUM ORDERS")
+        # TiDB DISCARDS CHECK constraints unless tidb_enable_check_constraint
+        # is ON, so the schema's chk_spl_qty may not actually be enforced on
+        # this database. Verify the invariant directly instead of trusting it.
+        bad_qty = [
+            lst
+            for lst in active_listings
+            if (lst.min_order_qty or 0) < 1
+            or (
+                lst.max_order_qty is not None
+                and lst.max_order_qty < lst.min_order_qty
+            )
+        ]
+        check(
+            "every listing has a usable minimum order",
+            not bad_qty,
+            "; ".join(
+                f"{x.seller_sku}: min={x.min_order_qty} max={x.max_order_qty}"
+                for x in bad_qty[:5]
+            ),
+        )
+        in_sets = [lst for lst in active_listings if (lst.min_order_qty or 1) > 1]
+        print(
+            f"  [INFO] {len(in_sets)} of {len(active_listings)} listings are sold in sets"
+            + (
+                " ("
+                + ", ".join(
+                    f"{x.seller_sku} min {x.min_order_qty}" for x in in_sets[:6]
+                )
+                + ")"
+                if in_sets
+                else " — every craft is sold singly"
+            )
+        )
+        print()
+
         print("ROLLBACK SAFETY")
         superseded = total_products - len(active_products)
         check(
