@@ -78,7 +78,13 @@ try {
     for (const width of widths) {
       const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
       try {
-        await page.goto(new URL(route, baseUrl).href, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+        /* `new URL('/orders', 'http://host/hunarlink')` resolves to the site
+           root and shoots a 404, because a leading slash means "from the
+           origin". Joining by hand keeps the path prefix the built preview is
+           served under. */
+        const baseWithSlash = baseUrl.replace(/\/+$/, '') + '/';
+        const target = new URL(route.replace(/^\/+/, ''), baseWithSlash).href;
+        await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 45_000 });
         await page.waitForTimeout(1200);
         const routeSlug = route === '/' ? 'home' : route
           .replace(/^\//, '')
