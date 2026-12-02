@@ -136,13 +136,16 @@ def main():
     )
 
     if args.report:
+        # Only the heaviest variants are kept: the point is a before/after
+        # table for the report, not a second copy of the on-disk manifest.
+        heaviest = sorted(rows, key=lambda r: -r["webp_bytes"])[:25]
         with open(REPORT, "w") as handle:
             json.dump(
                 {
                     "variants": len(rows),
                     "webp_total_bytes": webp_total,
                     "avif_total_bytes": avif_total,
-                    "rows": sorted(rows, key=lambda r: -r["webp_bytes"]),
+                    "heaviest": heaviest,
                 },
                 handle,
                 indent=1,
