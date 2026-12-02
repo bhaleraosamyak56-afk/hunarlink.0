@@ -46,13 +46,16 @@
       crossorigin
     />
     <!-- The primary hero visual is the largest above-the-fold image. Mirror
-         HeroSection's responsive source so the browser preloads only the
-         width appropriate to its viewport. -->
+         HeroSection's `<picture>` so the browser preloads only the width its
+         viewport needs, in the same format the picture will choose. The
+         `type` guard means a browser without AVIF support skips this preload
+         entirely and simply fetches the WebP source when the hero parses. -->
     <link
       rel="preload"
       as="image"
-      href="%BASE_URL%assets/image_2-784.webp"
-      imagesrcset="%BASE_URL%assets/image_2-640.webp 640w, %BASE_URL%assets/image_2-784.webp 784w"
+      type="image/avif"
+      href="%BASE_URL%assets/image_2-784.avif"
+      imagesrcset="%BASE_URL%assets/image_2-640.avif 640w, %BASE_URL%assets/image_2-784.avif 784w"
       imagesizes="(max-width: 760px) 100vw, 52vw"
       fetchpriority="high"
     />
