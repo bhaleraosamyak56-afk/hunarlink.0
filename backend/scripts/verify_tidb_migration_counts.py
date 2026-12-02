@@ -87,15 +87,19 @@ def _view_count(connection: Connection, schema: str) -> int:
 
 def main() -> int:
     print("Read-only migration count check. No database data will be changed.\n")
-    source = Settings()
+    source_env = BACKEND_ROOT / ".env.local-backup"
+    if not source_env.is_file():
+        print("Local source settings file backend/.env.local-backup was not found.")
+        return 2
+    source = Settings(_env_file=source_env)
     if source.database_url.strip():
-        print("Set DATABASE_URL blank in backend/.env before running this checker.")
+        print("Clear DATABASE_URL in backend/.env.local-backup before running this checker.")
         return 2
     if source.mysql_host.strip().lower() not in {"localhost", "127.0.0.1", "::1"}:
-        print("backend/.env must point to local MySQL for the source comparison.")
+        print("backend/.env.local-backup must point to local MySQL for the source comparison.")
         return 2
     if source.mysql_database.strip() != "hunarlink":
-        print("backend/.env MYSQL_DATABASE must be the local source schema 'hunarlink'.")
+        print("MYSQL_DATABASE in backend/.env.local-backup must be the local source schema 'hunarlink'.")
         return 2
 
     source_password = source.mysql_password.get_secret_value()
