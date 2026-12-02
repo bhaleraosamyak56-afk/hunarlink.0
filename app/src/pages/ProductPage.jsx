@@ -11,6 +11,7 @@ import {
 import { formatINR, asset } from '../utils/legacy.js';
 import { srcSetFor } from '../data/imageVariants.js';
 import { artisanProfileHref, featuredPortraitFor } from '../utils/artisans.js';
+import { addToCartRespectingMinimum, minOrderFor } from '../utils/minOrder.js';
 import { buildThumbnails, techniqueTag, techniqueSpec } from '../data/pdpThumbs.js';
 import ProductGallery from '../components/ProductGallery.jsx';
 import ProductCard from '../components/ProductCard.jsx';
@@ -69,9 +70,12 @@ export default function ProductPage() {
     addToCart,
     addReview,
     openDrawer,
+    openModal,
     clearRecentlyViewed,
     toast
   } = useStore();
+  // The minimum-order helper takes the store so it can both ask and add.
+  const store = useStore();
 
   const rawId = (params.get('id') || '').trim();
   const cachedProduct = rawId ? productById(rawId) : catalogue[0] || null;
@@ -341,6 +345,21 @@ export default function ProductPage() {
   }
 
   const buyNow = () => {
+    // Was addToCart(product.id, 1) then straight to checkout — which landed on
+    // the server refusing the order when the artisan sells in sets.
+    const minimum = minOrderFor(product);
+    if (minimum > 1) {
+      openModal('minOrder', {
+        product,
+        reason: 'set',
+        wantedQty: 1,
+        onConfirm: (qty) => {
+          addToCart(product.id, qty);
+          if (isRealSignedIn) navigate('/checkout');
+        }
+      });
+      return;
+    }
     addToCart(product.id, 1);
     if (isRealSignedIn) {
       navigate('/checkout');
@@ -522,8 +541,8 @@ export default function ProductPage() {
                 className="btn-pdp-add-cart"
                 id="btn-pdp-add-cart"
                 onClick={() => {
-                  addToCart(product.id, 1);
-                  openDrawer('cart');
+                  const added = addToCartRespectingMinimum({ product, qty: 1, store });
+                  if (added) openDrawer('cart');
                 }}
               >
                 <span>

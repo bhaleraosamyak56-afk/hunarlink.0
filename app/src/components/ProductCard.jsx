@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../state/StoreContext.jsx';
 import { formatINR, asset } from '../utils/legacy.js';
 import { artisanProfileHref, productProfileHref } from '../utils/artisans.js';
+import { addToCartRespectingMinimum } from '../utils/minOrder.js';
 import { Heart, Bag, ShieldCheck, Star } from './Icons.jsx';
 import { IconSpark } from '../components/LineIcons.jsx';
 
@@ -19,6 +20,7 @@ import { IconSpark } from '../components/LineIcons.jsx';
 function ProductCard({ product: p, onBuyNow }) {
   const navigate = useNavigate();
   const { wishlist, compareList, addToCart, toggleWishlist, toggleCompare } = useStore();
+  const store = useStore();
 
   const isWished = wishlist.includes(p.id);
   const isCompared = compareList.includes(p.id);
@@ -137,7 +139,7 @@ function ProductCard({ product: p, onBuyNow }) {
             className="btn-card-cart"
             onClick={(e) => {
               e.stopPropagation();
-              addToCart(p.id, 1);
+              addToCartRespectingMinimum({ product: p, qty: 1, store });
             }}
             title={`Add ${p.title} to Bag`}
             aria-label={`Add ${p.title} to Cart`}
@@ -149,7 +151,7 @@ function ProductCard({ product: p, onBuyNow }) {
             className="btn-card-buy"
             onClick={(e) => {
               e.stopPropagation();
-              onBuyNow ? onBuyNow(p.id) : addToCart(p.id, 1);
+              onBuyNow ? onBuyNow(p.id) : addToCartRespectingMinimum({ product: p, qty: 1, store });
             }}
             title={`Buy ${p.title} Now`}
             aria-label={`Buy ${p.title} Now`}

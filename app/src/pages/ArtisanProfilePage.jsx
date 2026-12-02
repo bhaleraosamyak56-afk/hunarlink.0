@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useStore, mapDbListingToProduct } from '../state/StoreContext.jsx';
 import { useClerkBridge } from '../data/clerkConfig.js';
 import { fetchArtisanById, fetchArtisanBySlug } from '../services/apiClient.js';
+import { minOrderFor } from '../utils/minOrder.js';
 import {
   artisanProfileHref,
   collectArtisans,
@@ -56,6 +57,8 @@ export default function ArtisanProfilePage() {
     addToCart,
     addInquiry,
     addReview,
+    openModal,
+    productById,
     toast
   } = useStore();
 
@@ -257,6 +260,21 @@ export default function ArtisanProfilePage() {
   const avatarSrcSet = srcSetFor(artisan.image);
 
   function handleBuyNow(productId) {
+    const target = productById(productId);
+    const minimum = minOrderFor(target);
+    if (minimum > 1) {
+      // Sold in sets: ask before sending the buyer to checkout with one piece.
+      openModal('minOrder', {
+        product: target,
+        reason: 'set',
+        wantedQty: 1,
+        onConfirm: (qty) => {
+          addToCart(productId, qty);
+          if (isRealSignedIn) navigate('/checkout');
+        }
+      });
+      return;
+    }
     addToCart(productId, 1);
     if (isRealSignedIn) {
       navigate('/checkout');

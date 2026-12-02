@@ -8,9 +8,11 @@ import { uploadCloudinaryProductImage } from '../../services/cloudinary.js';
 import {
   deleteSellerStudioListing,
   fetchSellerStudioListings,
+  fetchSellerStudioQuantities,
   probeBackendHealth,
   publishSellerStudioListing,
   updateSellerStudioListing,
+  updateSellerStudioQuantity,
   validateSellerStudioListing
 } from '../../services/apiClient.js';
 import { formatINR, asset } from '../../utils/legacy.js';
@@ -193,6 +195,8 @@ const BLANK_NEW = {
   price: '',
   mrp: '',
   stock: '5',
+  minOrder: '1',
+  maxOrder: '',
   hours: '180',
   dimensions: '205 cm × 100 cm',
   district: 'Srinagar',
@@ -252,6 +256,8 @@ export default function SellerPage() {
   const [seller, setSeller] = useState(null);
   const [backendStatus, setBackendStatus] = useState({ online: false, ready: null });
   const [dbListings, setDbListings] = useState([]);
+  // listing_id -> { min_order_qty, max_order_qty }, from the quantities endpoint
+  const [quantities, setQuantities] = useState({});
   const [asigsResult, setAsigsResult] = useState(null);
   const [asigsBusy, setAsigsBusy] = useState(false);
   const [passportModalListing, setPassportModalListing] = useState(null);
@@ -293,6 +299,24 @@ export default function SellerPage() {
       if (!token) return;
       const rows = await fetchSellerStudioListings(token);
       if (Array.isArray(rows)) setDbListings(rows);
+      // The listings payload predates minimum quantities, so read them
+      // separately. Without this, opening the edit form would show 1 and
+      // silently reset a seller's real minimum on save.
+      try {
+        const q = await fetchSellerStudioQuantities(token);
+        if (q && Array.isArray(q.listings)) {
+          const map = {};
+          for (const row of q.listings) {
+            map[row.listing_id] = {
+              minOrderQty: row.min_order_qty,
+              maxOrderQty: row.max_order_qty
+            };
+          }
+          setQuantities(map);
+        }
+      } catch {
+        // Older backend without the endpoint: fall back to 1, as before.
+      }
     } catch {
       // ignore when backend offline
     }
@@ -385,6 +409,8 @@ export default function SellerPage() {
         loomHours: 120,
         dimensions: '',
         stock: 1,
+        minOrderQty: quantities[row.listing_id]?.minOrderQty ?? 1,
+        maxOrderQty: quantities[row.listing_id]?.maxOrderQty ?? null,
         status: row.listing_status === 'ACTIVE' ? 'live' : row.listing_status.toLowerCase(),
         image: row.image_url || meta.defaultImg,
         description: row.description || '',
@@ -525,6 +551,11 @@ export default function SellerPage() {
       toast('A product title and selling price are required.');
       return;
     }
+    const minProblem = minOrderProblem(newForm.minOrder, newForm.stock);
+    if (minProblem) {
+      toast(minProblem);
+      return;
+    }
     const mrpInput = parseInt(newForm.mrp, 10);
     const mrp = Math.max(price, mrpInput || Math.round(price * 1.18));
     const guildInfo = GUILD_META[newForm.guild] || GUILD_META.pashmina;
@@ -548,7 +579,7 @@ export default function SellerPage() {
             compare_at_mrp: String(mrp),
             currency_code: 'INR',
             stock_quantity: Math.max(0, parseInt(newForm.stock, 10) || 1),
-            min_order_qty: 1,
+            min_order_qty: Math.max(1, parseInt(newForm.minOrder, 10) || 1),
             seller_sku: `HL-${(newForm.guild || 'CRAFT').toUpperCase().slice(0, 6)}-${Date.now().toString().slice(-5)}`,
             image_url: newImage && !newImage.startsWith('data:') ? newImage : guildInfo.defaultImg,
             loom_hours: Math.max(1, parseInt(newForm.hours, 10) || 180),
@@ -600,6 +631,8 @@ export default function SellerPage() {
       price: product.price || 1500,
       mrp: product.mrp || 1990,
       stock: product.stock ?? 1,
+      minOrder: product.minOrderQty || 1,
+      maxOrder: product.maxOrderQty ?? '',
       hours: product.loomHours || 120,
       dimensions: product.dimensions || '',
       status: product.status || 'pending_approval',
@@ -607,6 +640,21 @@ export default function SellerPage() {
       giId: product.giId || '',
       description: product.description || ''
     });
+  }
+
+  /**
+   * The minimum must be a real quantity and cannot exceed the stock on hand,
+   * or the listing would be unbuyable the moment it went live.
+   */
+  function minOrderProblem(minRaw, stockRaw) {
+    const min = parseInt(minRaw, 10);
+    const stock = parseInt(stockRaw, 10);
+    if (!Number.isFinite(min) || min < 1) return 'Minimum order must be 1 or more.';
+    if (min > 500) return 'Minimum order cannot be more than 500.';
+    if (Number.isFinite(stock) && stock > 0 && min > stock) {
+      return `Minimum order (${min}) is more than your stock (${stock}).`;
+    }
+    return null;
   }
 
   function closeEdit() {
@@ -623,6 +671,11 @@ export default function SellerPage() {
     const mrp = Math.max(price, mrpInput);
     const guild = editForm.guild;
     const stock = Math.max(0, parseInt(editForm.stock, 10) || 0);
+    const minProblem = minOrderProblem(editForm.minOrder, editForm.stock);
+    if (minProblem) {
+      toast(minProblem);
+      return;
+    }
     const title = editForm.title.trim();
     const description = editForm.description.trim();
     const dimensions = editForm.dimensions.trim();
@@ -643,7 +696,7 @@ export default function SellerPage() {
           compare_at_mrp: String(mrp),
           currency_code: 'INR',
           stock_quantity: stock,
-          min_order_qty: 1,
+          min_order_qty: Math.max(1, parseInt(editForm.minOrder, 10) || 1),
           seller_sku: `HL-EDIT-${Date.now().toString().slice(-5)}`,
           image_url: editImage && !editImage.startsWith('data:') ? editImage : null,
           dimensions: dimensions || null,
@@ -653,6 +706,20 @@ export default function SellerPage() {
         };
         if (isDbListing) {
           const res = await updateSellerStudioListing(id, payload, token);
+          // The update endpoint re-runs the guardrails but does not write the
+          // minimum back, so persist it explicitly. Non-fatal on failure: the
+          // rest of the edit already succeeded.
+          const nextMin = Math.max(1, parseInt(editForm.minOrder, 10) || 1);
+          try {
+            await updateSellerStudioQuantity(id, { min_order_qty: nextMin }, token);
+          } catch (qtyErr) {
+            toast(
+              `Saved, but the minimum order could not be updated: ${
+                qtyErr?.message || 'try again in a moment'
+              }`,
+              'error'
+            );
+          }
           setAsigsResult({ response: res });
           await refreshStudioDbListings();
           closeEdit();
@@ -1236,6 +1303,20 @@ export default function SellerPage() {
                         value={newForm.stock}
                         onChange={(e) => setNewForm({ ...newForm, stock: e.target.value })}
                       />
+                    </div>
+
+                    <div className="field-group">
+                      <label className="field-label" htmlFor="np-min-order">Minimum Order (Qty) *</label>
+                      <input
+                        type="number" id="np-min-order" className="field-input" min="1" max="500"
+                        required
+                        value={newForm.minOrder}
+                        onChange={(e) => setNewForm({ ...newForm, minOrder: e.target.value })}
+                        aria-describedby="np-min-order-hint"
+                      />
+                      <span className="field-hint" id="np-min-order-hint">
+                        Buyers must order at least this many. Keep 1 to sell singly.
+                      </span>
                     </div>
                   </div>
 
@@ -1832,6 +1913,19 @@ export default function SellerPage() {
                       value={editForm.stock}
                       onChange={(e) => setEditForm({ ...editForm, stock: e.target.value })}
                     />
+                  </div>
+                  <div className="field-group">
+                    <label className="field-label" htmlFor="edit-min-order">Minimum Order (Qty) *</label>
+                    <input
+                      type="number" id="edit-min-order" className="field-input" min="1" max="500"
+                      required
+                      value={editForm.minOrder}
+                      onChange={(e) => setEditForm({ ...editForm, minOrder: e.target.value })}
+                      aria-describedby="edit-min-order-hint"
+                    />
+                    <span className="field-hint" id="edit-min-order-hint">
+                      The smallest quantity a buyer may order. 1 means sold singly.
+                    </span>
                   </div>
                 </div>
 

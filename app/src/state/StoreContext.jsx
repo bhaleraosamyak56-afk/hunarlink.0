@@ -150,6 +150,10 @@ export function mapDbListingToProduct(item) {
       (isGi ? 'GI Registry Verified • Direct Artisan Loom' : 'Verified HunarLink Artisan Craft'),
     loomHours: Number(item.loom_hours || 320),
     dimensions: item.dimensions || 'Standard Artisan Craft',
+    // A minimum order the artisan chose; 1 means "sold singly". Absent for
+    // locally-authored products, so everything falls back to today's behaviour.
+    minOrderQty: Math.max(1, Number(item.min_order_qty || 1)),
+    maxOrderQty: item.max_order_qty == null ? null : Math.max(1, Number(item.max_order_qty)),
     stock: Number(item.max_order_qty || 10),
     image: item.image_url || craftPhotoForListing(item.seller_sku, guild),
     galleryImages: Array.isArray(item.gallery_images) ? item.gallery_images : [],
@@ -336,11 +340,17 @@ function reducer(state, action) {
 
     /* -------------------------------------------------------------- cart */
     case 'cart/add': {
-      const { productId, qty = 1 } = action;
+      const { productId, qty = 1, ceiling } = action;
+      // The old flat cap of 10 would silently truncate a minimum above 10,
+      // leaving the buyer unable to ever satisfy the artisan's requirement.
+      // The cap is now the listing's own maximum, or the old 10 when unknown.
+      const cap = Number.isFinite(ceiling) && ceiling > 0 ? ceiling : 10;
       const existing = state.cart.find((e) => e.productId === productId);
       const cart = existing
         ? state.cart.map((e) =>
-            e.productId === productId ? { ...e, qty: Math.min(e.qty + qty, 10) } : e
+            e.productId === productId
+              ? { ...e, qty: Math.min(e.qty + qty, Math.max(cap, e.qty)) }
+              : e
           )
         : [...state.cart, { productId, qty }];
       return { ...state, cart };
@@ -775,12 +785,12 @@ export function StoreProvider({ children }) {
       recentlyViewedItems: isRealSignedIn ? state.recentlyViewed.map(productById).filter(Boolean) : [],
       compareItems: isRealSignedIn ? state.compareList.map(productById).filter(Boolean) : [],
 
-      addToCart(productId, qty = 1) {
+      addToCart(productId, qty = 1, ceiling) {
         if (!isRealSignedIn) {
           gateGuest('Please sign in or sign up to add items to your cart.');
           return;
         }
-        dispatch({ type: 'cart/add', productId, qty });
+        dispatch({ type: 'cart/add', productId, qty, ceiling });
         const p = productById(productId);
         if (p) toast(`Added "${p.title}" to your Acquisition Bag`, 'success');
       },

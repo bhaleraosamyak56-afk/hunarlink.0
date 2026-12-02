@@ -418,6 +418,18 @@ export function updateSellerStudioListing(listingId, payload, token) {
   });
 }
 
+export function fetchSellerStudioQuantities(token) {
+  return apiRequest('/api/v1/seller/studio/quantities', { token });
+}
+
+export function updateSellerStudioQuantity(listingId, payload, token) {
+  return apiRequest(`/api/v1/seller/studio/quantities/${encodeURIComponent(listingId)}`, {
+    method: 'PATCH',
+    body: payload,
+    token
+  });
+}
+
 export function deleteSellerStudioListing(listingId, token) {
   return apiRequest(`/api/v1/seller/studio/listings/${encodeURIComponent(listingId)}`, {
     method: 'DELETE',

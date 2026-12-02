@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addToCartRespectingMinimum } from '../utils/minOrder.js';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import '../styles/portal.css';
 import { useStore } from '../state/StoreContext';
@@ -1741,7 +1742,7 @@ export default function ProfilePage() {
                         <button
                           type="button"
                           className="btn-orange pages-profilepage-static-014"
-                          onClick={() => addToCart(p.id, 1)}>
+                          onClick={() => addToCartRespectingMinimum({ product: p, qty: 1, store })}>
                           Add to Bag
                         </button>
                         <Link
