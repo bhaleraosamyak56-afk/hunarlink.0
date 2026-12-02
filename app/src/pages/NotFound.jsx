@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../state/StoreContext.jsx';
+import { GUILDS } from '../data/guilds.js';
 
 /* ==========================================================================
    NotFound
@@ -17,12 +18,10 @@ import { useStore } from '../state/StoreContext.jsx';
    body only).
    ========================================================================== */
 
-const GUILD_LINKS = [
-  { label: 'Pashmina & Kani Shawls', id: 'pashmina' },
-  { label: 'Walnut Woodcarving', id: 'walnut' },
-  { label: 'Papier-Mâché Art', id: 'papier-mache' },
-  { label: 'Silk-on-Silk Rugs', id: 'silk-rugs' }
-];
+/* Derived from the shared taxonomy rather than a second hardcoded list: this
+   one had drifted and still offered the original four families after the
+   catalogue moved to six. */
+const GUILD_LINKS = GUILDS.map((g) => ({ label: g.label, id: g.id }));
 
 export default function NotFound() {
   const navigate = useNavigate();
