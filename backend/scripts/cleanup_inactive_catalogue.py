@@ -882,11 +882,14 @@ def _delete_product(conn, graph: Graph, product_id: str, deleted: list) -> None:
     """Remove one product and the derived rows that only exist because of it."""
     # Order matters: listings and images both point at the *variant*, so they
     # must go before it, and the variant before the product it belongs to.
+    # craft_passports points at the listing, the variant and the product, so it
+    # has to go before any of them. The tables after it point only at the
+    # product or the variant.
     order = [
+        "craft_passports",
         "seller_product_listings",
         "product_images",
         "product_variants",
-        "craft_passports",
     ]
     for table in order:
         if table not in graph.exists:

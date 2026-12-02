@@ -359,3 +359,69 @@ def test_without_the_flag_history_is_still_kept(tmp_path):
         ).scalar()
     assert after == before, "orders must survive a run without --purge-history"
     assert kept == 1, "the product held by its order history must survive"
+
+
+def test_passport_evidence_no_longer_blocks_when_purging(tmp_path):
+    """The live database keeps every retired product behind a verification event.
+
+    Without --purge-history that is the correct, safe answer and the run must
+    say so. With it, the evidence goes and the products are releasable. This
+    pins both halves, because getting the first wrong silently destroys
+    evidence and getting the second wrong leaves the purge undone.
+    """
+    db = _seeded_copy(tmp_path / "evidence_purge.db")
+    engine = create_engine(f"sqlite:///{db}")
+
+    # give the retired products a passport carrying a verification event
+    with engine.begin() as c:
+        rows = c.execute(
+            text(
+                "SELECT p.id, l.id, l.seller_profile_id FROM products p "
+                "JOIN seller_product_listings l ON l.product_id = p.id "
+                "WHERE p.is_active = 0"
+            )
+        ).all()
+        assert rows, "the fixture should have a retired product"
+        for n, (pid, lid, sid) in enumerate(rows):
+            c.execute(
+                text(
+                    "INSERT INTO craft_passports (id, passport_code, listing_id, "
+                    " product_id, seller_profile_id, public_slug, overall_trust_level, "
+                    " scan_count, is_public, created_at, updated_at) "
+                    "VALUES (:i, :code, :l, :p, :s, :slug, 'HUMAN_VERIFIED', 0, 1, "
+                    "        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                ),
+                {"i": f"pp{n}", "code": f"PP{n}", "l": lid, "p": pid,
+                 "s": sid, "slug": f"pp-{n}"},
+            )
+            c.execute(
+                text(
+                    "INSERT INTO craft_verification_events (id, passport_id, "
+                    " event_type, actor_type, summary, is_legal_proof, created_at) "
+                    "VALUES (:i, :p, 'STATUS_CHANGED', 'HUMAN_REVIEWER', "
+                    "        'checked by hand', 1, CURRENT_TIMESTAMP)"
+                ),
+                {"i": f"ev{n}", "p": f"pp{n}"},
+            )
+
+    # safe mode: every retired product is held back
+    safe = _run(db).stdout
+    assert "0 removable" in safe, "evidence must block the retired products"
+    assert "craft_verification_events" in safe
+
+    # purge mode: none are held back
+    purged = _run(db, "--purge-history").stdout
+    assert "kept for their history" in purged
+    for section in purged.split("INACTIVE PRODUCTS")[1:2]:
+        assert "0 kept for their history" in section, (
+            "with --purge-history the evidence goes too, so nothing should be held"
+        )
+
+    # and the commit must actually clear them
+    result = _run(db, "--purge-history", "--commit")
+    assert result.returncode == 0, result.stderr
+    with engine.begin() as c:
+        left = c.execute(
+            text("SELECT COUNT(*) FROM products WHERE is_active = 0")
+        ).scalar()
+    assert left == 0, "every retired product should be gone after a purge"
