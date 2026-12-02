@@ -17,7 +17,7 @@ import ProductCard from '../components/ProductCard.jsx';
 import '../styles/pdp.css';
 import { absoluteUrl, productSchema } from '../utils/usePageMeta.js';
 import '../styles/product-detail.css';
-import { IconPackage, IconShield, IconTruck } from '../components/LineIcons.jsx';
+import { IconCheck, IconPackage, IconShield, IconTruck } from '../components/LineIcons.jsx';
 import { describeCraft } from '../data/guilds.js';
 import { fetchPassportByProduct, passportQrSvgUrl } from '../services/craftproofApi.js';
 
@@ -563,6 +563,18 @@ export default function ProductPage() {
                 <div className="pdp-trust-tile-title">Razorpay Protected</div>
                 <div className="pdp-trust-tile-desc">Protected Payment</div>
               </div>
+              {/* Returns policy at the point of decision, not only in the
+                  footer. This is the number the policy page commits to, so the
+                  two must stay in step. */}
+              <Link
+                to="/returns-policy"
+                className="pdp-trust-tile pdp-trust-tile--link"
+                aria-label="Read the 7-day returns and refunds policy"
+              >
+                <div className="pdp-trust-tile-icon"><IconCheck size={15} /></div>
+                <div className="pdp-trust-tile-title">7-Day Returns</div>
+                <div className="pdp-trust-tile-desc">Damaged or not as listed</div>
+              </Link>
             </div>
           </div>
         </div>

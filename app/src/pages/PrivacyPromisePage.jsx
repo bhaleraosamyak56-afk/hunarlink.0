@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { IconCheck, IconShield } from '../components/LineIcons.jsx';
+import { PRIVACY_EMAIL } from '../utils/contact.js';
 import './PrivacyPromisePage.inline.css';
 
 const COPY = {
@@ -43,7 +44,7 @@ const COPY = {
     ],
     grievanceTitle: 'Grievance & Data Protection Officer',
     grievanceBody:
-      'Questions or data-erasure requests? Email our DPDP Grievance Desk at privacy@hunarlink.in (response target: 72 hours, maximum statutory window: 30 days).',
+      `Questions or data-erasure requests? Email our DPDP Grievance Desk at ${PRIVACY_EMAIL} (response target: 72 hours, maximum statutory window: 30 days).`,
     ctaProfile: 'Manage Privacy & Export Data',
     ctaHome: 'Return to Marketplace'
   },
@@ -85,7 +86,7 @@ const COPY = {
     ],
     grievanceTitle: 'शिकायत एवं डेटा संरक्षण अधिकारी',
     grievanceBody:
-      'डेटा से जुड़े किसी भी प्रश्न या शिकायत के लिए privacy@hunarlink.in पर संपर्क करें (लक्षित उत्तर समय: 72 घंटे)।',
+      `डेटा से जुड़े किसी भी प्रश्न या शिकायत के लिए ${PRIVACY_EMAIL} पर संपर्क करें (लक्षित उत्तर समय: 72 घंटे)।`,
     ctaProfile: 'डेटा एक्सपोर्ट व सेटिंग्स खोलें',
     ctaHome: 'मार्केटप्लेस पर लौटें'
   },
@@ -125,7 +126,7 @@ const COPY = {
     ],
     grievanceTitle: 'رازداری مدد تہٕ شکایت',
     grievanceBody:
-      'مدد باپتھ لؠکھِو privacy@hunarlink.in پیٹھ (72 گھنٹن اندر جواب)۔',
+      `مدد باپتھ لؠکھِو ${PRIVACY_EMAIL} پیٹھ (72 گھنٹن اندر جواب)۔`,
     ctaProfile: 'پروفائل تہٕ ڈیٹا کنٹرول',
     ctaHome: 'واپس دکانس پیٹھ'
   }
