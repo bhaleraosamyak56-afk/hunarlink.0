@@ -33,14 +33,6 @@ const PassportPage = lazy(() => import('./pages/PassportPage.jsx'));
    carry their own CSS and their own weight, so they load on demand. */
 const AdminPage = lazy(() => import('./pages/portal/AdminPage.jsx'));
 const SellerPage = lazy(() => import('./pages/portal/SellerPage.jsx'));
-/* The collector portal stylesheet is 114 KB and only four lazy pages use it,
-   but it used to ride along in the entry chunk because WholesalePage imported
-   it eagerly — 70% of it was unused on the storefront, which is where every
-   visitor lands. Loading it as its own lazy chunk means the storefront never
-   downloads it, and the first portal page pays for it once. */
-const PortalStyles = lazy(() =>
-  import('./styles/portal.css').then(() => ({ default: () => null }))
-);
 const LoginPage = lazy(() => import('./pages/portal/LoginPage.jsx'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
@@ -217,7 +209,6 @@ export default function App() {
           fallback clears as soon as the user navigates somewhere else. */}
       <ErrorBoundary resetKey={location.key}>
       <Suspense fallback={<PageFallback />}>
-      {isPortal && <PortalStyles />}
       <Routes>
         <Route path="/" element={<HomePage onSectionChange={handleSection} />} />
         <Route path="/index.html" element={<HomePage onSectionChange={handleSection} />} />
