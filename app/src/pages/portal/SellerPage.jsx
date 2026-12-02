@@ -859,7 +859,10 @@ export default function SellerPage() {
             width="50"
             height="58"
           loading="eager" decoding="async" />
-          <h1 className="gate-title">Artisan Verification Required</h1>
+          {/* h2, not h1: the workspace behind the gate already has the page h1
+              (#topbar-heading). Both exist in the DOM at once — one is hidden —
+              so two h1s would ship to screen readers on the same URL. */}
+          <h2 className="gate-title">Artisan Verification Required</h2>
           <p className="gate-desc">
             The HunarLink Seller Workspace is exclusively available to logged-in and verified Kashmiri
             artisans. Please sign in or complete your GI / Standard seller registration to list crafts,
