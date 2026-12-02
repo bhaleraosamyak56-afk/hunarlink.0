@@ -1,0 +1,231 @@
+/* Exact static styles extracted from components/wholesale/DemandBridgePanel.jsx; compare before altering. */
+
+.components-wholesale-demandbridgepanel-static-001.components-wholesale-demandbridgepanel-static-001 {
+  padding-top: 18px;
+  padding-bottom: 14px;
+}
+
+.components-wholesale-demandbridgepanel-static-002.components-wholesale-demandbridgepanel-static-002 {
+  margin-bottom: 16px;
+}
+
+.components-wholesale-demandbridgepanel-static-003.components-wholesale-demandbridgepanel-static-003 {
+  margin: 0 0 8px;
+  font-size: 1.65rem;
+  font-family: var(--font-serif, Georgia, serif);
+  color: var(--color-passport-ivory-white);
+}
+
+.components-wholesale-demandbridgepanel-static-004.components-wholesale-demandbridgepanel-static-004 {
+  margin: 0;
+  font-size: 0.88rem;
+  opacity: 0.92;
+  max-width: 820px;
+  line-height: 1.55;
+}
+
+.components-wholesale-demandbridgepanel-static-005.components-wholesale-demandbridgepanel-static-005 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.components-wholesale-demandbridgepanel-static-006.components-wholesale-demandbridgepanel-static-006 {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--color-pdp-passport-border);
+  font-size: 0.88rem;
+  font-family: inherit;
+}
+
+.components-wholesale-demandbridgepanel-static-007.components-wholesale-demandbridgepanel-static-007 {
+  margin-top: 10px;
+}
+
+.components-wholesale-demandbridgepanel-static-008.components-wholesale-demandbridgepanel-static-008 {
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--color-passport-border);
+  font-size: 0.85rem;
+}
+
+.components-wholesale-demandbridgepanel-static-009.components-wholesale-demandbridgepanel-static-009 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.components-wholesale-demandbridgepanel-static-010.components-wholesale-demandbridgepanel-static-010 {
+  margin-top: 10px;
+  color: var(--color-passport-danger-strong);
+  font-size: 0.84rem;
+}
+
+.components-wholesale-demandbridgepanel-static-011.components-wholesale-demandbridgepanel-static-011 {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--color-legacy-faf8f3);
+  border: 1px solid var(--color-legacy-rgb-6b84f58500);
+}
+
+.components-wholesale-demandbridgepanel-static-012.components-wholesale-demandbridgepanel-static-012 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.components-wholesale-demandbridgepanel-static-013.components-wholesale-demandbridgepanel-static-013 {
+  font-size: 0.86rem;
+  color: var(--color-pdp-forest);
+}
+
+.components-wholesale-demandbridgepanel-static-014.components-wholesale-demandbridgepanel-static-014 {
+  font-size: 0.76rem;
+  color: var(--color-pdp-meta);
+}
+
+.components-wholesale-demandbridgepanel-static-015.components-wholesale-demandbridgepanel-static-015 {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--color-passport-border);
+}
+
+.components-wholesale-demandbridgepanel-static-016.components-wholesale-demandbridgepanel-static-016 {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--color-passport-border);
+}
+
+.components-wholesale-demandbridgepanel-static-017.components-wholesale-demandbridgepanel-static-017 {
+  font-size: 0.8rem;
+  padding-top: 18px;
+}
+
+.components-wholesale-demandbridgepanel-static-018.components-wholesale-demandbridgepanel-static-018 {
+  margin-top: 18px;
+}
+
+.components-wholesale-demandbridgepanel-static-019.components-wholesale-demandbridgepanel-static-019 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.components-wholesale-demandbridgepanel-static-020.components-wholesale-demandbridgepanel-static-020 {
+  margin-right: 8px;
+}
+
+.components-wholesale-demandbridgepanel-static-021.components-wholesale-demandbridgepanel-static-021 {
+  font-size: 0.8rem;
+  color: var(--color-pdp-meta);
+}
+
+.components-wholesale-demandbridgepanel-static-022.components-wholesale-demandbridgepanel-static-022 {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--color-passport-success-bg);
+  border: 2px solid var(--color-passport-success);
+  margin-bottom: 14px;
+}
+
+.components-wholesale-demandbridgepanel-static-023.components-wholesale-demandbridgepanel-static-023 {
+  color: var(--color-passport-success);
+}
+
+.components-wholesale-demandbridgepanel-static-024.components-wholesale-demandbridgepanel-static-024 {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  color: var(--color-legacy-064e3b);
+}
+
+.components-wholesale-demandbridgepanel-static-025.components-wholesale-demandbridgepanel-static-025 {
+  background: var(--color-surface);
+  padding: 10px;
+  border-radius: 10px;
+}
+
+.components-wholesale-demandbridgepanel-static-026.components-wholesale-demandbridgepanel-static-026 {
+  font-size: 0.72rem;
+  color: var(--color-passport-muted);
+}
+
+.components-wholesale-demandbridgepanel-static-027.components-wholesale-demandbridgepanel-static-027 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-passport-success);
+}
+
+.components-wholesale-demandbridgepanel-static-028.components-wholesale-demandbridgepanel-static-028 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-pdp-forest);
+}
+
+.components-wholesale-demandbridgepanel-static-029.components-wholesale-demandbridgepanel-static-029 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-passport-saffron);
+}
+
+.components-wholesale-demandbridgepanel-static-030.components-wholesale-demandbridgepanel-static-030 {
+  margin-bottom: 0;
+}
+
+.components-wholesale-demandbridgepanel-static-031.components-wholesale-demandbridgepanel-static-031 {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--color-pdp-forest);
+}
+
+.components-wholesale-demandbridgepanel-static-032.components-wholesale-demandbridgepanel-static-032 {
+  font-size: 0.77rem;
+  color: var(--color-passport-muted);
+}
+
+.components-wholesale-demandbridgepanel-static-033.components-wholesale-demandbridgepanel-static-033 {
+  text-align: right;
+}
+
+.components-wholesale-demandbridgepanel-static-034.components-wholesale-demandbridgepanel-static-034 {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--color-pdp-forest);
+}
+
+.components-wholesale-demandbridgepanel-static-035.components-wholesale-demandbridgepanel-static-035 {
+  margin: 8px 0;
+}
+
+.components-wholesale-demandbridgepanel-static-036.components-wholesale-demandbridgepanel-static-036 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.77rem;
+  color: var(--color-pdp-body);
+  margin-bottom: 6px;
+}
+
+.components-wholesale-demandbridgepanel-static-037.components-wholesale-demandbridgepanel-static-037 {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 0.76rem;
+  color: var(--color-pdp-meta);
+  line-height: 1.45;
+}
