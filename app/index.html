@@ -85,16 +85,33 @@
          HeroSection's `<picture>` so the browser preloads only the width its
          viewport needs, in the same format the picture will choose. The
          `type` guard means a browser without AVIF support skips this preload
-         entirely and simply fetches the WebP source when the hero parses. -->
-    <link
-      rel="preload"
-      as="image"
-      type="image/avif"
-      href="%BASE_URL%assets/image_2-784.avif"
-      imagesrcset="%BASE_URL%assets/image_2-640.avif 640w, %BASE_URL%assets/image_2-784.avif 784w"
-      imagesizes="(max-width: 760px) 100vw, 52vw"
-      fetchpriority="high"
-    />
+         entirely and simply fetches the WebP source when the hero parses.
+
+         This shell is served for every SPA route, but HeroSection only mounts
+         at `/`; a static tag would pull ~190 kB nobody paints on /product,
+         /orders, /admin and the rest. The link is created here instead, before
+         the body parses, on the storefront path only. `%BASE_URL%` is resolved
+         at build time, so this holds at /, /hunarlink/ and /hunarlink/react/. -->
+    <script>
+      (function () {
+        var base = '%BASE_URL%';
+        var path = location.pathname.replace(/index\.html$/, '');
+        if (path !== base && path !== base + '/' && path !== '') return;
+        var prefix = base.replace(/\/$/, '');
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.type = 'image/avif';
+        link.href = prefix + '/assets/image_2-784.avif';
+        link.setAttribute(
+          'imagesrcset',
+          prefix + '/assets/image_2-640.avif 640w, ' + prefix + '/assets/image_2-784.avif 784w'
+        );
+        link.setAttribute('imagesizes', '(max-width: 760px) 100vw, 52vw');
+        link.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(link);
+      })();
+    </script>
     <!-- @font-face declarations only, so this one stays render-blocking and
          cheap: 15 KB, no visual styles, and it prevents a flash of fallback
          type. -->
