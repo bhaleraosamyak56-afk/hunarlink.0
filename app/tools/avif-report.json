@@ -1,0 +1,157 @@
+{
+ "variants": 237,
+ "webp_total_bytes": 49113412,
+ "avif_total_bytes": 26440532,
+ "heaviest": [
+  {
+   "image": "assets/products/silkrug_11-1024",
+   "source_bytes": 1234942,
+   "webp_bytes": 834658,
+   "avif_bytes": 580630
+  },
+  {
+   "image": "assets/products/silkrug_09-1024",
+   "source_bytes": 1108638,
+   "webp_bytes": 787814,
+   "avif_bytes": 554983
+  },
+  {
+   "image": "assets/products/silkrug_10-1024",
+   "source_bytes": 1046417,
+   "webp_bytes": 743366,
+   "avif_bytes": 491142
+  },
+  {
+   "image": "assets/products/silkrug_02-1038",
+   "source_bytes": 559633,
+   "webp_bytes": 669868,
+   "avif_bytes": 384321
+  },
+  {
+   "image": "assets/products/silkrug_07-1102",
+   "source_bytes": 520696,
+   "webp_bytes": 630958,
+   "avif_bytes": 357953
+  },
+  {
+   "image": "assets/products/pashmina_18-1050",
+   "source_bytes": 438871,
+   "webp_bytes": 619982,
+   "avif_bytes": 342268
+  },
+  {
+   "image": "assets/products/pashmina_12-1400",
+   "source_bytes": 497575,
+   "webp_bytes": 613166,
+   "avif_bytes": 355971
+  },
+  {
+   "image": "assets/products/thumb_cert-1536",
+   "source_bytes": 811638,
+   "webp_bytes": 610202,
+   "avif_bytes": 355434
+  },
+  {
+   "image": "assets/products/silkrug_14-999",
+   "source_bytes": 522870,
+   "webp_bytes": 598076,
+   "avif_bytes": 353412
+  },
+  {
+   "image": "assets/products/kani_02-958",
+   "source_bytes": 488973,
+   "webp_bytes": 594770,
+   "avif_bytes": 335573
+  },
+  {
+   "image": "assets/products/sozni_07-958",
+   "source_bytes": 488973,
+   "webp_bytes": 594770,
+   "avif_bytes": 335573
+  },
+  {
+   "image": "assets/products/sozni_16-958",
+   "source_bytes": 488973,
+   "webp_bytes": 594770,
+   "avif_bytes": 335573
+  },
+  {
+   "image": "assets/products/pashmina_19-1050",
+   "source_bytes": 467048,
+   "webp_bytes": 580398,
+   "avif_bytes": 321499
+  },
+  {
+   "image": "assets/products/silkrug_08-1090",
+   "source_bytes": 514116,
+   "webp_bytes": 572170,
+   "avif_bytes": 333170
+  },
+  {
+   "image": "assets/products/silkrug_15-968",
+   "source_bytes": 473443,
+   "webp_bytes": 567094,
+   "avif_bytes": 316471
+  },
+  {
+   "image": "assets/products/walnut_15-1024",
+   "source_bytes": 805066,
+   "webp_bytes": 540478,
+   "avif_bytes": 301958
+  },
+  {
+   "image": "assets/products/silkrug_06-1400",
+   "source_bytes": 422237,
+   "webp_bytes": 539076,
+   "avif_bytes": 294370
+  },
+  {
+   "image": "assets/products/silkrug_20-933",
+   "source_bytes": 436333,
+   "webp_bytes": 526172,
+   "avif_bytes": 296578
+  },
+  {
+   "image": "assets/products/pashmina_05-1400",
+   "source_bytes": 405133,
+   "webp_bytes": 501192,
+   "avif_bytes": 267035
+  },
+  {
+   "image": "assets/products/walnut_02-1024",
+   "source_bytes": 767975,
+   "webp_bytes": 498442,
+   "avif_bytes": 311370
+  },
+  {
+   "image": "assets/products/pashmina_04-1400",
+   "source_bytes": 397431,
+   "webp_bytes": 496128,
+   "avif_bytes": 261778
+  },
+  {
+   "image": "assets/products/pashmina_03-896",
+   "source_bytes": 430161,
+   "webp_bytes": 491208,
+   "avif_bytes": 296290
+  },
+  {
+   "image": "assets/products/pashmina_08-1536",
+   "source_bytes": 618833,
+   "webp_bytes": 486640,
+   "avif_bytes": 290393
+  },
+  {
+   "image": "assets/products/thumb_workshop-1536",
+   "source_bytes": 715731,
+   "webp_bytes": 479678,
+   "avif_bytes": 274418
+  },
+  {
+   "image": "assets/products/silkrug_12-1015",
+   "source_bytes": 403823,
+   "webp_bytes": 455050,
+   "avif_bytes": 252453
+  }
+ ]
+}

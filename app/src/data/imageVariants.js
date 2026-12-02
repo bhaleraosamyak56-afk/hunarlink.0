@@ -150,11 +150,6 @@ export function srcSetFor(path, format = 'webp') {
   return widths.map((w) => `${BASE}/${stem}-${w}.${ext} ${w}w`).join(', ');
 }
 
-/* True when AVIF siblings exist for this path (see tools/make_avif.py). */
-export function hasAvif(path) {
-  return Boolean(VARIANTS[path]?.length);
-}
-
 /* Highest-resolution HD WebP URL for full-resolution views (zoom magnifier,
    hero backdrops, portal banners), falling back to the source file. */
 export function hdSrcFor(path) {
