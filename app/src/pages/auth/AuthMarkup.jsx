@@ -1,5 +1,6 @@
 import React from 'react';
 import '../../styles/auth.css';
+import '../../styles/base/04-authentication.css';
 import { asset } from '../../utils/legacy.js';
 import './AuthMarkup.inline.css';
 

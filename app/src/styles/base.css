@@ -2,7 +2,9 @@
 @import './base/01-foundation.css';
 @import './base/02-home-sections.css';
 @import './base/03-commerce-and-modals.css';
-@import './base/04-authentication.css';
+/* 04-authentication.css is NOT imported here. It styles only the /auth
+   screens (and 75% of its selectors are not referenced anywhere), so it now
+   loads with the AuthPage chunk instead of in the storefront's blocking CSS. */
 @import './base/05-global-controls.css';
 @import './base/06-storefront-layout.css';
 @import './base/07-hero-ambient.css';
