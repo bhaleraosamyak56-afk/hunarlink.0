@@ -30,6 +30,14 @@ Usage
     python scripts/cleanup_inactive_catalogue.py --commit          # do it
     python scripts/cleanup_inactive_catalogue.py --keep-users      # rows only, no accounts
 
+Resetting the catalogue
+    --reset empties the whole catalogue instead of sorting it: every product,
+    listing, variant, image, passport, artisan profile and the seller accounts
+    behind them, together with the commerce records. Admin and buyer accounts
+    are left alone, because removing them would lock you out of the admin you
+    log in with. Run seed_real_artisans.py afterwards to rebuild 18 products
+    and 6 artisans.
+
 Purging the history that blocks a removal
     --purge-history empties the commerce records (orders, payments, refunds,
     payouts, reviews, audit trail) in the same transaction, before the rows
@@ -227,25 +235,24 @@ class Graph:
                 continue
         return out
 
-    def _child_ids(self, conn, child: str, column: str, ids: list[str]) -> list[str]:
-        stmt = text(
-            f"SELECT `id` FROM `{child}` WHERE `{column}` IN :ids"
-        ).bindparams(bindparam("ids", expanding=True))
-        try:
-            return [str(r[0]) for r in conn.execute(stmt, {"ids": ids}).all()]
-        except Exception:  # noqa: BLE001 - a child without an id column is skipped
-            return []
-
-    def protected_descendants(self, conn, table: str, ids: list[str]) -> dict[str, int]:
-        """History destroyed indirectly, one level below the direct children.
+    def protected_descendants_per_id(
+        self, conn, table: str, ids: list[str]
+    ) -> dict[str, dict[str, int]]:
+        """Per row: history destroyed indirectly, one level below its children.
 
         Some derived rows are themselves cascaded from. A product owns its
         craft passport, and the passport owns claim evidence, verification
         events and unboxing records. Deleting the product therefore destroys
         that evidence even though nothing points at the product directly — so
         walking only the direct children would call it safe when it is not.
+
+        One grouped query per (child, grandchild) pair, not one per row: with
+        97 products that difference is a minute of apparent hanging against a
+        cluster 2,000 km away.
         """
-        found: dict[str, int] = {}
+        out: dict[str, dict[str, int]] = {i: {} for i in ids}
+        if not ids:
+            return out
         for child, column in self.children.get(table.lower(), []):
             if child not in DERIVED or child not in self.exists:
                 continue
@@ -256,13 +263,44 @@ class Graph:
             ]
             if not grandchildren:
                 continue
-            child_ids = self._child_ids(conn, child, column, ids)
-            if not child_ids:
+            # child rows, with the parent each one belongs to
+            try:
+                pairs = conn.execute(
+                    text(
+                        f"SELECT `id`, `{column}` FROM `{child}` WHERE `{column}` IN :ids"
+                    ).bindparams(bindparam("ids", expanding=True)),
+                    {"ids": ids},
+                ).all()
+            except Exception:  # noqa: BLE001 - a child without these columns is skipped
                 continue
-            for grandchild, n in self.blockers(conn, child, child_ids).items():
-                if grandchild in PROTECTED:
-                    found[grandchild] = found.get(grandchild, 0) + n
-        return found
+            if not pairs:
+                continue
+            owner = {str(cid): str(parent) for cid, parent in pairs}
+            child_ids = list(owner)
+            for grandchild, gcol in grandchildren:
+                try:
+                    rows = conn.execute(
+                        text(
+                            f"SELECT `{gcol}`, COUNT(*) FROM `{grandchild}` "
+                            f"WHERE `{gcol}` IN :ids GROUP BY `{gcol}`"
+                        ).bindparams(bindparam("ids", expanding=True)),
+                        {"ids": child_ids},
+                    ).all()
+                except Exception:  # noqa: BLE001
+                    continue
+                for gid, n in rows:
+                    parent = owner.get(str(gid))
+                    if parent in out:
+                        out[parent][grandchild] = out[parent].get(grandchild, 0) + int(n)
+        return out
+
+    def protected_descendants(self, conn, table: str, ids: list[str]) -> dict[str, int]:
+        """Total history destroyed indirectly across all of these rows."""
+        rolled: dict[str, int] = {}
+        for per_row in self.protected_descendants_per_id(conn, table, ids).values():
+            for t, n in per_row.items():
+                rolled[t] = rolled.get(t, 0) + n
+        return rolled
 
     def _count(self, conn, child: str, column: str, ids: list[str]) -> int:
         stmt = text(
@@ -353,10 +391,8 @@ def _product_blockers_bulk(conn, graph: Graph, product_ids: list[str]) -> dict[s
             if pid and pid in per:
                 for t, n in tables.items():
                     per[pid][t] = per[pid].get(t, 0) + n
-    # one product at a time here: the descendant walk needs the passport ids
-    # of each product, so there is nothing to batch without a temp table
-    for pid in product_ids:
-        for t, n in graph.protected_descendants(conn, "products", [pid]).items():
+    for pid, found in graph.protected_descendants_per_id(conn, "products", product_ids).items():
+        for t, n in found.items():
             per.setdefault(pid, {})[t] = per.get(pid, {}).get(t, 0) + n
     return per
 
@@ -437,6 +473,7 @@ def plan(conn, graph: Graph, keep_users: bool, purge_history: bool = False) -> N
     seller_ids = [str(r[0]) for r in rows]
     per_seller = graph.blockers_per_id(conn, "seller_profiles", seller_ids)
     portraits_only = _documents_are_only_portraits_bulk(conn, seller_ids)
+    descendants = graph.protected_descendants_per_id(conn, "seller_profiles", seller_ids)
     for sid, store, status in rows:
         b = per_seller.get(str(sid), {})
         hard = {t: n for t, n in b.items() if t in PROTECTED and t not in ignored}
@@ -444,7 +481,7 @@ def plan(conn, graph: Graph, keep_users: bool, purge_history: bool = False) -> N
             hard.pop("seller_documents")
         # a passport carrying evidence must survive, so the profile that owns
         # it has to stay as well
-        for t, n in graph.protected_descendants(conn, "seller_profiles", [str(sid)]).items():
+        for t, n in descendants.get(str(sid), {}).items():
             if t not in ignored:
                 hard[t] = hard.get(t, 0) + n
         (p_kept if hard else p_removable).append((store, status, b if not hard else hard))
@@ -520,6 +557,11 @@ def main() -> int:
         help="also delete orders, payments, refunds, payouts, reviews and audit rows",
     )
     parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="empty the whole catalogue and re-seed from scratch",
+    )
+    parser.add_argument(
         "--backup",
         metavar="DIRECTORY",
         default=None,
@@ -534,18 +576,25 @@ def main() -> int:
         print("  NOTE: this is a SQLite file, not TiDB. Check backend/.env if you meant to reach TiDB.")
     graph = Graph(engine)
 
+    purge_history = args.purge_history or args.reset
+
     with engine.connect() as conn:
-        plan(conn, graph, args.keep_users, args.purge_history)
+        if args.reset:
+            _plan_reset(conn, graph)
+        else:
+            plan(conn, graph, args.keep_users, purge_history)
 
     if args.backup:
-        _backup(engine, graph, args.keep_users, Path(args.backup), args.purge_history)
+        _backup(engine, graph, args.keep_users, Path(args.backup), purge_history, args.reset)
 
     if not args.commit:
         print()
         print("Nothing was changed. Re-run with --commit to perform the deletions above.")
         return 0
 
-    return _commit(engine, graph, args.keep_users, args.purge_history)
+    if args.reset:
+        return _commit_reset(engine, graph)
+    return _commit(engine, graph, args.keep_users, purge_history)
 
 
 # Everything that records a transaction. Emptied only under --purge-history,
@@ -583,6 +632,39 @@ HISTORY_TABLES = [
 ]
 
 
+# A --reset empties these completely, whatever their status. Reference data is
+# deliberately absent: categories, roles, guardrails and the admin accounts
+# have to survive, or the site has nothing to hang a new product on.
+RESET_TABLES = [
+    *HISTORY_TABLES,
+    "wishlist_items",
+    "carts",
+    "cart_items",
+    "wholesale_carts",
+    "wholesale_cart_items",
+    "promotion_products",
+    "dealer_wholesale_listings",
+    "warehouse_stock",
+    "goods_receipt_items",
+    "supplier_purchase_order_items",
+    "product_approval_history",
+    "product_gi_claims",
+    "demand_artisan_matches",
+    "product_images",
+    "product_variants",
+    "seller_product_listings",
+    "craft_passports",
+    "artisan_capabilities",
+    "seller_verification_history",
+    "seller_verification_applications",
+    "seller_documents",
+    "seller_profiles",
+    "products",
+    "artisan_accounts",
+    "user_role_assignments",
+]
+
+
 def _deletion_order(graph: "Graph", tables: list[str]) -> list[str]:
     """Arrange these tables so a child is always emptied before its parent.
 
@@ -612,6 +694,59 @@ def _deletion_order(graph: "Graph", tables: list[str]) -> list[str]:
     return order
 
 
+def _plan_reset(conn, graph: Graph) -> None:
+    """What a --reset would empty, and what it deliberately leaves."""
+    print(RULE)
+    print("RESET THE WHOLE CATALOGUE")
+    print(RULE)
+    order = _deletion_order(graph, RESET_TABLES)
+    total = 0
+    for table in order:
+        try:
+            n = conn.execute(text(f"SELECT COUNT(*) FROM `{table}`")).scalar() or 0
+        except Exception:  # noqa: BLE001
+            continue
+        if n:
+            total += int(n)
+            print(f"  WOULD EMPTY   {table:40} {n}")
+    print(THIN)
+    print(f"  {total} row(s) across {len(order)} table(s)")
+    print()
+    print("LEFT ALONE")
+    for table in ("categories", "platform_roles", "guardrail_rules", "users"):
+        try:
+            n = conn.execute(text(f"SELECT COUNT(*) FROM `{table}`")).scalar() or 0
+        except Exception:  # noqa: BLE001
+            continue
+        print(f"  KEPT          {table:40} {n}")
+    print(THIN)
+    print("  Admin and buyer accounts stay: deleting them locks you out.")
+    print("  Re-seed afterwards with  python scripts/seed_real_artisans.py")
+
+
+def _commit_reset(engine: Engine, graph: Graph) -> int:
+    """Empty the catalogue in one transaction, deepest table first."""
+    deleted: list[tuple[str, int]] = []
+    with engine.begin() as conn:
+        for table in _deletion_order(graph, RESET_TABLES):
+            n = conn.execute(text(f"DELETE FROM `{table}`")).rowcount
+            if n:
+                deleted.append((table, n))
+
+    print()
+    print(RULE)
+    print("EMPTIED")
+    print(RULE)
+    if not deleted:
+        print("  Nothing was removed.")
+    for table, n in deleted:
+        print(f"  {table:40} {n}")
+    print(THIN)
+    print("  All statements ran in one transaction.")
+    print("  Next:  python scripts/seed_real_artisans.py")
+    return 0
+
+
 # Tables whose rows the plan can remove. Order matters for a restore: parents
 # first, so re-inserting the files top to bottom satisfies the foreign keys.
 BACKUP_ORDER = [
@@ -630,7 +765,7 @@ BACKUP_ORDER = [
 ]
 
 
-def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path, purge_history: bool = False) -> None:
+def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path, purge_history: bool = False, reset: bool = False) -> None:
     """Save every row the commit would delete, before anything is deleted.
 
     Reads the plan rather than the deletions: the point is to capture the
@@ -641,14 +776,46 @@ def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path, purge
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest = {"tables": {}, "note": "rows this cleanup would delete, captured before deletion"}
 
+    if reset:
+        tables = _deletion_order(graph, RESET_TABLES)
+        with engine.connect() as conn:
+            for table in tables:
+                rows = []
+                for row in conn.execute(text(f"SELECT * FROM `{table}`")).mappings():
+                    record = {}
+                    for key, value in row.items():
+                        if isinstance(value, (bytes, bytearray)):
+                            value = value.hex()
+                        elif isinstance(value, (datetime, date)):
+                            value = value.isoformat()
+                        elif isinstance(value, Decimal):
+                            value = str(value)
+                        record[str(key)] = value
+                    rows.append(record)
+                if rows:
+                    (out_dir / f"{table}.json").write_text(
+                        json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8"
+                    )
+                    manifest["tables"][table] = len(rows)
+        (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        total = sum(manifest["tables"].values())
+        print()
+        print(RULE)
+        print(f"BACKUP WRITTEN  {out_dir.resolve()}")
+        print(RULE)
+        for table, n in manifest["tables"].items():
+            print(f"  {table:40} {n}")
+        print(THIN)
+        print(f"  {total} row(s) across {len(manifest['tables'])} file(s)")
+        return
+
     with engine.connect() as conn:
+        inactive = _ids(conn, "SELECT `id` FROM `products` WHERE `is_active` = 0")
+        per_product = _product_blockers_bulk(conn, graph, inactive)
         product_ids = [
             pid
-            for pid in _ids(conn, "SELECT `id` FROM `products` WHERE `is_active` = 0")
-            if not any(
-                t in PROTECTED for t in _product_blockers(conn, graph, [pid])
-            )
-            and not graph.protected_descendants(conn, "products", [pid])
+            for pid in inactive
+            if not any(t in PROTECTED for t in per_product.get(pid, {}))
         ]
 
         profile_ids: list[str] = []
@@ -660,21 +827,25 @@ def _backup(engine: Engine, graph: Graph, keep_users: bool, out_dir: Path, purge
                     "WHERE sp.`profile_status` <> 'ACTIVE'"
                 )
             ).all()
+            all_users = [str(u) for u, _p in pairs]
+            all_profiles = [str(p) for _u, p in pairs]
+            per_user = graph.blockers_per_id(conn, "users", all_users)
+            sellers = graph.blockers_per_id(conn, "seller_profiles", all_profiles)
+            portraits = _documents_are_only_portraits_bulk(conn, all_profiles)
             for u, p in pairs:
+                u, p = str(u), str(p)
                 if any(
-                    t in PROTECTED
-                    for t in _hard_blockers(conn, graph, "users", [str(u)])
-                    if t != "seller_documents"
+                    t in PROTECTED and t != "seller_documents"
+                    for t in per_user.get(u, {})
                 ):
                     continue
-                sellers = graph.blockers(conn, "seller_profiles", [str(p)])
-                hard = {t: n for t, n in sellers.items() if t in PROTECTED}
-                if "seller_documents" in hard and _documents_are_only_portraits(conn, [str(p)]):
+                hard = {t: n for t, n in sellers.get(p, {}).items() if t in PROTECTED}
+                if "seller_documents" in hard and portraits.get(p, False):
                     hard.pop("seller_documents")
-                if hard or graph.protected_descendants(conn, "seller_profiles", [str(p)]):
+                if hard:
                     continue
-                profile_ids.append(str(p))
-                user_ids.append(str(u))
+                profile_ids.append(p)
+                user_ids.append(u)
 
         variant_ids = _variant_ids(conn, product_ids)
         for table in BACKUP_ORDER:
@@ -804,13 +975,11 @@ def _commit(engine: Engine, graph: Graph, keep_users: bool, purge_history: bool 
             for pid in inactive_products
             if not any(t in PROTECTED and t not in ignored for t in per_product.get(pid, {}))
         ]
+        # re-check at commit time: the report is only a snapshot, and this is
+        # the statement that would destroy the evidence
+        descendants = graph.protected_descendants_per_id(conn, "products", removable_products)
         for pid in removable_products:
-            # re-check at commit time: the report is only a snapshot, and this
-            # is the statement that would destroy the evidence
-            if any(
-                t not in ignored
-                for t in graph.protected_descendants(conn, "products", [pid])
-            ):
+            if any(t not in ignored for t in descendants.get(pid, {})):
                 continue
             _delete_product(conn, graph, pid, deleted)
 
@@ -829,6 +998,9 @@ def _commit(engine: Engine, graph: Graph, keep_users: bool, purge_history: bool 
             portraits = _documents_are_only_portraits_bulk(conn, list(profile_of.values()))
 
             ignored = set(HISTORY_TABLES) if purge_history else set()
+            prof_desc = graph.protected_descendants_per_id(
+                conn, "seller_profiles", list(profile_of.values())
+            )
             for uid in user_ids:
                 hard_user = {
                     t: n
@@ -847,10 +1019,7 @@ def _commit(engine: Engine, graph: Graph, keep_users: bool, purge_history: bool 
                     hard_seller.pop("seller_documents")
                 if hard_seller:
                     continue
-                if any(
-                    t not in ignored
-                    for t in graph.protected_descendants(conn, "seller_profiles", [pid])
-                ):
+                if any(t not in ignored for t in prof_desc.get(pid, {})):
                     continue
                 _delete_seller(conn, graph, pid, uid, deleted)
 

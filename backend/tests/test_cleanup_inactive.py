@@ -425,3 +425,52 @@ def test_passport_evidence_no_longer_blocks_when_purging(tmp_path):
             text("SELECT COUNT(*) FROM products WHERE is_active = 0")
         ).scalar()
     assert left == 0, "every retired product should be gone after a purge"
+
+
+def test_reset_empties_the_catalogue_and_can_be_re_seeded(tmp_path):
+    """--reset is the blunt path: everything goes, then the seeder rebuilds.
+
+    It must leave the reference data the site depends on -- categories, roles,
+    the admin account -- or the re-seed has nothing to attach to.
+    """
+    db = _seeded_copy(tmp_path / "reset.db")
+    engine = create_engine(f"sqlite:///{db}")
+
+    with engine.connect() as c:
+        before = {
+            "users": c.execute(text("SELECT COUNT(*) FROM users")).scalar(),
+            "categories": c.execute(text("SELECT COUNT(*) FROM categories")).scalar(),
+            "roles": c.execute(text("SELECT COUNT(*) FROM platform_roles")).scalar(),
+        }
+
+    report = _run(db, "--reset").stdout
+    assert "RESET THE WHOLE CATALOGUE" in report
+    assert "Nothing was changed" in report
+    assert "LEFT ALONE" in report
+
+    result = _run(db, "--reset", "--commit")
+    assert result.returncode == 0, result.stderr
+
+    with engine.connect() as c:
+        assert c.execute(text("SELECT COUNT(*) FROM products")).scalar() == 0
+        assert c.execute(text("SELECT COUNT(*) FROM seller_profiles")).scalar() == 0
+        assert c.execute(text("SELECT COUNT(*) FROM seller_product_listings")).scalar() == 0
+        assert c.execute(text("SELECT COUNT(*) FROM craft_passports")).scalar() == 0
+        # what has to survive
+        assert c.execute(text("SELECT COUNT(*) FROM categories")).scalar() == before["categories"]
+        assert c.execute(text("SELECT COUNT(*) FROM platform_roles")).scalar() == before["roles"]
+        assert c.execute(text("SELECT COUNT(*) FROM users")).scalar() == before["users"]
+
+    # and the seeder puts the catalogue back
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+    from sqlalchemy.orm import Session
+
+    with Session(engine) as session:
+        seed_artisans_and_catalog(session_override=session)
+        session.commit()
+
+    with engine.connect() as c:
+        assert c.execute(text("SELECT COUNT(*) FROM products")).scalar() == 18
+        assert c.execute(
+            text("SELECT COUNT(*) FROM seller_profiles WHERE profile_status = 'ACTIVE'")
+        ).scalar() == 6
