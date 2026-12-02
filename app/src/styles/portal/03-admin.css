@@ -798,15 +798,6 @@ body {
     align-items: flex-start;
     gap: 8px;
   }
-
-  /* keep the offline-data banner readable on a phone */
-  #admin-demo-banner {
-    font-size: 10.5px !important;
-    left: 12px !important;
-    right: 12px !important;
-    transform: none !important;
-    max-width: none !important;
-  }
 }
 
 /* ==========================================================================
