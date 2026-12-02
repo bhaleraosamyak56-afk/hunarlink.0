@@ -3,48 +3,118 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' https://*.clerk.accounts.dev https://*.clerk.com https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss: https://*.clerk.accounts.dev https://*.clerk.com https://clerk-telemetry.com https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com https://api.cloudinary.com; frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.clerk.accounts.dev https://*.clerk.com https://api.razorpay.com;"
+    />
     <title>HunarLink — GI-Certified Kashmiri Handicrafts Marketplace</title>
     <!-- The mark is vector first, with PNG fallbacks for the browsers and
          platforms that refuse SVG icons (older Safari, iOS home screens). -->
-    <link rel="icon" href="/hunarlink/brand/favicon-32.png" sizes="32x32" type="image/png" />
-    <link rel="icon" href="/hunarlink/brand/favicon-48.png" sizes="48x48" type="image/png" />
-    <link rel="icon" href="/hunarlink/img/brand/logo.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/hunarlink/brand/favicon-180.png" />
-    <link rel="manifest" href="/hunarlink/site.webmanifest" />
+    <link rel="icon" href="/hunarlink.0/brand/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/hunarlink.0/brand/favicon-48.png" sizes="48x48" type="image/png" />
+    <link rel="icon" href="/hunarlink.0/img/brand/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/hunarlink.0/brand/favicon-180.png" />
+    <link rel="manifest" href="/hunarlink.0/site.webmanifest" />
     <meta name="theme-color" content="#0B3A26" />
     <meta
       name="description"
       content="HunarLink connects verified Jammu &amp; Kashmir master artisans directly with collectors worldwide. GI-certified Pashmina, Kani, walnut wood, silk rugs and papier-mâché, with zero middleman cut."
     />
+    <!-- Social and crawler metadata. usePageMeta.js rewrites title, description,
+         canonical, Open Graph and Twitter tags per route at runtime; these are
+         the pre-hydration defaults, so a crawler that does not run JavaScript
+         still gets a complete, truthful card for the storefront. -->
+    <link rel="canonical" href="/hunarlink.0/" />
+    <meta property="og:site_name" content="HunarLink" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="HunarLink — GI-Certified Kashmiri Handicrafts Marketplace" />
+    <meta
+      property="og:description"
+      content="HunarLink connects verified Jammu &amp; Kashmir master artisans directly with collectors worldwide. GI-certified Pashmina, Kani, walnut wood, silk rugs and papier-mâché, with zero middleman cut."
+    />
+    <meta property="og:url" content="/hunarlink.0/" />
+    <meta property="og:image" content="/hunarlink.0/assets/og-cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Kashmiri craft photographed on a HunarLink loom" />
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="HunarLink — GI-Certified Kashmiri Handicrafts Marketplace" />
+    <meta
+      name="twitter:description"
+      content="Verified Kashmiri master artisans, GI-certified craft, artisan-direct pricing."
+    />
+    <meta name="twitter:image" content="/hunarlink.0/assets/og-cover.jpg" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+
     <!-- Fonts are self-hosted. The previous version linked a stylesheet from
          fonts.googleapis.com, which blocked first paint on a third-party DNS
          lookup, TLS handshake and CSS round trip (measured at 2,250 ms). Now
-         the browser already has the connection open, and the two faces used
-         above the fold are preloaded so text paints with the first frame
+         the browser already has the connection open, and the three faces the
+         hero paints in are preloaded so text paints with the first frame
          instead of swapping in afterwards.
 
-         Preload only what the first screen needs: the sans at 400 (body) and
-         the serif at 700 (the h1). Everything else loads when used. Each file
-         is the `latin` subset; `latin-ext` and the other weights are declared
-         in fonts.css and fetched on demand. -->
+         Preload only what the first screen needs, and nothing else: the sans
+         at 400 (body copy), the serif at 700 (the h1's roman run) and the
+         serif at 500 italic (the `<em>` inside that same h1). Those three are
+         the only faces the first viewport paints in. Each file is the `latin`
+         subset; `latin-ext` and the other weights are declared in fonts.css
+         and fetched on demand by whichever page asks for them first. -->
     <link
       rel="preload"
-      href="/hunarlink/fonts/PlusJakartaSans-400-normal-latin.woff2"
+      href="/hunarlink.0/fonts/PlusJakartaSans-400-normal-latin.woff2"
       as="font"
       type="font/woff2"
       crossorigin
     />
     <link
       rel="preload"
-      href="/hunarlink/fonts/CormorantGaramond-700-normal-latin.woff2"
+      href="/hunarlink.0/fonts/CormorantGaramond-700-normal-latin.woff2"
       as="font"
       type="font/woff2"
       crossorigin
     />
+    <link
+      rel="preload"
+      href="/hunarlink.0/fonts/CormorantGaramond-500-italic-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <!-- The primary hero visual is the largest above-the-fold image. Mirror
+         HeroSection's `<picture>` so the browser preloads only the width its
+         viewport needs, in the same format the picture will choose. The
+         `type` guard means a browser without AVIF support skips this preload
+         entirely and simply fetches the WebP source when the hero parses.
+
+         This shell is served for every SPA route, but HeroSection only mounts
+         at `/`; a static tag would pull ~190 kB nobody paints on /product,
+         /orders, /admin and the rest. The link is created here instead, before
+         the body parses, on the storefront path only. `/hunarlink.0/` is resolved
+         at build time, so this holds at /, /hunarlink/ and /hunarlink/react/. -->
+    <script>
+      (function () {
+        var prefix = '/hunarlink.0/'.replace(/\/$/, '');
+        var path = location.pathname.replace(/index\.html$/, '').replace(/\/$/, '');
+        if (path !== prefix) return;
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.type = 'image/avif';
+        link.href = prefix + '/assets/image_2-784.avif';
+        link.setAttribute(
+          'imagesrcset',
+          prefix + '/assets/image_2-640.avif 640w, ' + prefix + '/assets/image_2-784.avif 784w'
+        );
+        link.setAttribute('imagesizes', '(max-width: 760px) 100vw, 52vw');
+        link.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(link);
+      })();
+    </script>
     <!-- @font-face declarations only, so this one stays render-blocking and
          cheap: 15 KB, no visual styles, and it prevents a flash of fallback
          type. -->
-    <link rel="stylesheet" href="/hunarlink/fonts/fonts.css" />
+    <link rel="stylesheet" href="/hunarlink.0/fonts/fonts.css" />
 
     <!--
       The main stylesheet is left render-blocking on purpose.
@@ -61,11 +131,11 @@
       instead of riding along in this file, which took 79 KB off the storefront
       entry from 214 KB to 144 KB.
     -->
-    <script type="module" crossorigin src="/hunarlink/assets/index-CmiuOWpt.js"></script>
-    <link rel="modulepreload" crossorigin href="/hunarlink/assets/rolldown-runtime-XKyaHtl9.js">
-    <link rel="modulepreload" crossorigin href="/hunarlink/assets/vendor-react-KPuNr9iS.js">
-    <link rel="modulepreload" crossorigin href="/hunarlink/assets/vendor-router-DKX7Qf-s.js">
-    <link rel="stylesheet" crossorigin href="/hunarlink/assets/index-sYbmEzUd.css">
+    <script type="module" crossorigin src="/hunarlink.0/assets/index-D_9D1QYo.js"></script>
+    <link rel="modulepreload" crossorigin href="/hunarlink.0/assets/rolldown-runtime-WkwZ5CU-.js">
+    <link rel="modulepreload" crossorigin href="/hunarlink.0/assets/vendor-react-DctBZRDK.js">
+    <link rel="modulepreload" crossorigin href="/hunarlink.0/assets/vendor-router-ei_Q7hln.js">
+    <link rel="stylesheet" crossorigin href="/hunarlink.0/assets/index-gqbJUpbL.css">
   </head>
   <body>
     <div id="root"></div>
