@@ -80,7 +80,7 @@ export default function AdminLoginPage({
       <header className="admin-login-topbar">
         <div className="admin-login-topbar-inner">
           <Link to="/" className="admin-login-brand" aria-label="HunarLink storefront">
-            <img src={`${import.meta.env.BASE_URL}img/brand/logo.svg`} alt="" />
+            <img src={`${import.meta.env.BASE_URL}img/brand/logo.svg`} alt="" width="39" height="39" />
             <span>
               <strong>HunarLink</strong>
               <small>ADMIN CONSOLE</small>
@@ -96,14 +96,25 @@ export default function AdminLoginPage({
         <div className="admin-login-backdrop" aria-hidden="true">
           <picture>
             {srcSetFor('img/artisan-loom-light.jpg') && (
-              <source
-                type="image/webp"
-                srcSet={srcSetFor('img/artisan-loom-light.jpg')}
-                sizes="100vw"
-              />
+              <>
+                <source
+                  type="image/avif"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif')}
+                  sizes="100vw"
+                />
+                <source
+                  type="image/webp"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg')}
+                  sizes="100vw"
+                />
+              </>
             )}
             <img
               src={`${import.meta.env.BASE_URL}img/artisan-loom-light.jpg`}
+              srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif') || undefined}
+              sizes="100vw"
+              width="1774"
+              height="887"
               alt=""
               loading="eager"
               decoding="async"

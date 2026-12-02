@@ -52,7 +52,10 @@ function ProductCard({ product: p, onBuyNow }) {
             density; the <img> falls back to the high-quality JPEG source. */}
         <picture>
           {srcSetFor(p.image) && (
-            <source type="image/webp" srcSet={srcSetFor(p.image)} sizes={imgSizes} />
+            <>
+              <source type="image/avif" srcSet={srcSetFor(p.image, 'avif')} sizes={imgSizes} />
+              <source type="image/webp" srcSet={srcSetFor(p.image)} sizes={imgSizes} />
+            </>
           )}
           <img
             loading="lazy"

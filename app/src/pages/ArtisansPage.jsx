@@ -133,11 +133,18 @@ export default function ArtisansPage() {
                     <div className="artisan-directory-image">
                       <picture>
                         {srcSet && (
-                          <source
-                            type="image/webp"
-                            srcSet={srcSet}
-                            sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 34vw"
-                          />
+                          <>
+                            <source
+                              type="image/avif"
+                              srcSet={srcSetFor(artisan.image, 'avif')}
+                              sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 34vw"
+                            />
+                            <source
+                              type="image/webp"
+                              srcSet={srcSet}
+                              sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 34vw"
+                            />
+                          </>
                         )}
                         <img
                           src={asset(artisan.image)}

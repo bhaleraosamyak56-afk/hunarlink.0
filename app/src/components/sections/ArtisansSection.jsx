@@ -156,11 +156,18 @@ export default function ArtisansSection() {
               >
                 <picture>
                   {srcSetFor(portraitImg) && (
-                    <source
-                      type="image/webp"
-                      srcSet={srcSetFor(portraitImg)}
-                      sizes="(max-width: 760px) 100vw, 45vw"
-                    />
+                    <>
+                      <source
+                        type="image/avif"
+                        srcSet={srcSetFor(portraitImg, 'avif')}
+                        sizes="(max-width: 760px) 100vw, 45vw"
+                      />
+                      <source
+                        type="image/webp"
+                        srcSet={srcSetFor(portraitImg)}
+                        sizes="(max-width: 760px) 100vw, 45vw"
+                      />
+                    </>
                   )}
                   <img
                     src={asset(portraitImg)}
@@ -200,11 +207,18 @@ export default function ArtisansSection() {
                   <span className="artisan-product-thumb">
                     <picture>
                       {srcSetFor(topProduct.image) && (
-                        <source
-                          type="image/webp"
-                          srcSet={srcSetFor(topProduct.image)}
-                          sizes="200px"
-                        />
+                        <>
+                          <source
+                            type="image/avif"
+                            srcSet={srcSetFor(topProduct.image, 'avif')}
+                            sizes="200px"
+                          />
+                          <source
+                            type="image/webp"
+                            srcSet={srcSetFor(topProduct.image)}
+                            sizes="200px"
+                          />
+                        </>
                       )}
                       <img
                         src={asset(topProduct.image)}

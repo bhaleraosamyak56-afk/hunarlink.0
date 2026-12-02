@@ -456,6 +456,7 @@ export default function LoginPage() {
               src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
               alt=""
               className="up-emblem-mark"
+              width="33"
               height="38"
             />
             <div>
@@ -508,15 +509,26 @@ export default function LoginPage() {
         <div className="login-ambient" aria-hidden="true">
           <picture>
             {srcSetFor('img/artisan-loom-light.jpg') && (
-              <source
-                type="image/webp"
-                srcSet={srcSetFor('img/artisan-loom-light.jpg')}
-                sizes="100vw"
-              />
+              <>
+                <source
+                  type="image/avif"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif')}
+                  sizes="100vw"
+                />
+                <source
+                  type="image/webp"
+                  srcSet={srcSetFor('img/artisan-loom-light.jpg')}
+                  sizes="100vw"
+                />
+              </>
             )}
             <img
               className="login-ambient-img"
               src={`${import.meta.env.BASE_URL}img/artisan-loom-light.jpg`}
+              srcSet={srcSetFor('img/artisan-loom-light.jpg', 'avif') || undefined}
+              sizes="100vw"
+              width="1774"
+              height="887"
               alt=""
               loading="eager"
               decoding="async"

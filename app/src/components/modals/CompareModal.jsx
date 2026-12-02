@@ -46,8 +46,7 @@ export default function CompareModal() {
                   <th key={p.id} className="components-modals-comparemodal-static-003" >
                     <img
                       src={asset(p.image)}
-                      alt="" className="components-modals-comparemodal-static-004"
-                    />
+                      alt="" className="components-modals-comparemodal-static-004" width="120" height="110" />
                     <div className="components-modals-comparemodal-static-005" >{p.title}</div>
                     <button
                       type="button"

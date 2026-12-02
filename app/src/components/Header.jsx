@@ -197,6 +197,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
               src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
               alt=""
               className="brand-mark"
+              width="35"
               height="40"
               fetchPriority="high"
             />
@@ -271,7 +272,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
                         navigate(`/product?id=${encodeURIComponent(p.id)}`);
                       }}
                     >
-                      <img src={asset(p.image)} alt="" className="suggestion-thumb" />
+                      <img src={asset(p.image)} alt="" className="suggestion-thumb" width="36" height="36" />
                       <span>
                         <span className="suggestion-title">{p.title}</span>
                         <span className="suggestion-meta">

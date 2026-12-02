@@ -373,7 +373,10 @@ export default function ArtisanProfilePage() {
               <div className="ap-avatar-wrap">
                 <picture>
                   {avatarSrcSet && (
-                    <source type="image/webp" srcSet={avatarSrcSet} sizes="224px" />
+                    <>
+                      <source type="image/avif" srcSet={srcSetFor(artisan.image, 'avif')} sizes="224px" />
+                      <source type="image/webp" srcSet={avatarSrcSet} sizes="224px" />
+                    </>
                   )}
                   <img
                     src={asset(artisan.image)}

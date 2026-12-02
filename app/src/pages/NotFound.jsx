@@ -47,6 +47,7 @@ export default function NotFound() {
           src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
           alt=""
           className="nf-mark"
+          width="52"
           height="60"
         />
         <p className="nf-code">Error 404</p>

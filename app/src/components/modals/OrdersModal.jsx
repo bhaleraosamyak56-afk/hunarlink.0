@@ -88,8 +88,7 @@ export default function OrdersModal() {
                         {it.image && (
                           <img
                             src={asset(it.image)}
-                            alt="" className="components-modals-ordersmodal-static-012"
-                          />
+                            alt="" className="components-modals-ordersmodal-static-012" width="46" height="46" />
                         )}
                         <span className="components-modals-ordersmodal-static-013" >
                           <strong>{it.title}</strong>

@@ -454,8 +454,7 @@ function OrderCard({
               <img
                 src={resolveImg(item.image)}
                 className="fk-item-thumb"
-                alt={item.title}
-              />
+                alt={item.title} width="64" height="54" />
               <div className="orders-static-029">
                 <Link
                   to={`/product?id=${encodeURIComponent(item.productId || 'hl-pash-001')}`} className="orders-static-030">

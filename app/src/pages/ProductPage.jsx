@@ -405,7 +405,10 @@ export default function ProductPage() {
                   return (
                     <picture>
                       {avatarSrcSet && (
-                        <source type="image/webp" srcSet={avatarSrcSet} sizes="112px" />
+                        <>
+                          <source type="image/avif" srcSet={srcSetFor(avatarImg, 'avif')} sizes="112px" />
+                          <source type="image/webp" srcSet={avatarSrcSet} sizes="112px" />
+                        </>
                       )}
                       <img
                         loading="lazy"

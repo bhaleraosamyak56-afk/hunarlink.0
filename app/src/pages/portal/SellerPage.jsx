@@ -856,6 +856,7 @@ export default function SellerPage() {
             src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
             alt=""
             className="gate-emblem-mark"
+            width="50"
             height="58"
           />
           <h2 className="gate-title">Artisan Verification Required</h2>
@@ -890,6 +891,7 @@ export default function SellerPage() {
                 src={`${import.meta.env.BASE_URL}img/brand/logo.svg`}
                 alt=""
                 className="up-emblem-mark"
+                width="33"
                 height="38"
               />
               <div>
@@ -1330,8 +1332,7 @@ export default function SellerPage() {
                         className="upload-preview-thumb"
                         style={{ display: newPhotoName ? 'block' : 'none' }}
                         src={newPhotoName ? resolveImg(newImage) : undefined}
-                        alt="Uploaded craft preview"
-                      />
+                        alt="Uploaded craft preview" width="78" height="58" />
                       <span className="field-hint" id="np-photo-status" aria-live="polite">
                         {photoUploadBusy
                           ? 'Optimizing and uploading photo…'
@@ -1891,7 +1892,7 @@ export default function SellerPage() {
                 <div className="field-group full pages-portal-sellerpage-static-034" >
                   <span className="field-label" id="edit-photo-label">Update Product Photograph</span>
                   <div className="custom-photo-upload-row pages-portal-sellerpage-static-035" >
-                    <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" />
+                    <img id="edit-photo-preview" className="upload-preview-thumb" src={resolveImg(editImage)} alt="Current product photo" width="78" height="58" />
                     <label className="btn-outline pages-portal-sellerpage-static-014" >Change Photo
                       <input
                         type="file" id="edit-photo-file" accept="image/jpeg,image/png,image/webp"

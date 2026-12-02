@@ -82,9 +82,9 @@ export default function HeroSection() {
           the headline remains the primary content and the images are hidden
           from assistive technology. */}
       <div className="hero-atmosphere" aria-hidden="true">
-        <img className="ha-img ha-1" src={hdSrcFor('img/artisans/artisan-02.jpg')} alt="" loading="lazy" decoding="async" />
-        <img className="ha-img ha-2" src={hdSrcFor('img/artisans/artisan-03.jpg')} alt="" loading="lazy" decoding="async" />
-        <img className="ha-img ha-3" src={hdSrcFor('img/artisans/artisan-05.jpg')} alt="" loading="lazy" decoding="async" />
+        <img className="ha-img ha-1" src={hdSrcFor('img/artisans/artisan-02.jpg')} alt="" loading="lazy" decoding="async" width="1024" height="1536" />
+        <img className="ha-img ha-2" src={hdSrcFor('img/artisans/artisan-03.jpg')} alt="" loading="lazy" decoding="async" width="1024" height="1536" />
+        <img className="ha-img ha-3" src={hdSrcFor('img/artisans/artisan-05.jpg')} alt="" loading="lazy" decoding="async" width="1024" height="1536" />
       </div>
       <div className="container">
         <div className="hero-grid">
@@ -153,12 +153,17 @@ export default function HeroSection() {
             <div className="hero-artisan-proof">
               <picture>
                 {srcSetFor('assets/image_1.jpg') && (
-                  <source type="image/webp" srcSet={srcSetFor('assets/image_1.jpg')} sizes="120px" />
+                  <>
+                    <source type="image/avif" srcSet={srcSetFor('assets/image_1.jpg', 'avif')} sizes="120px" />
+                    <source type="image/webp" srcSet={srcSetFor('assets/image_1.jpg')} sizes="120px" />
+                  </>
                 )}
                 <img
                   src={asset('assets/image_1.jpg')}
                   alt="Registered Kashmiri Artisans"
                   className="proof-thumb"
+                  width="54"
+                  height="34"
                 />
               </picture>
               <div>
@@ -183,11 +188,18 @@ export default function HeroSection() {
                     centerpiece and flanking craft cards render razor-sharp. */}
                 <picture>
                   {srcSetFor(`assets/${b.img}`) && (
-                    <source
-                      type="image/webp"
-                      srcSet={srcSetFor(`assets/${b.img}`)}
-                      sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
-                    />
+                    <>
+                      <source
+                        type="image/avif"
+                        srcSet={srcSetFor(`assets/${b.img}`, 'avif')}
+                        sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
+                      />
+                      <source
+                        type="image/webp"
+                        srcSet={srcSetFor(`assets/${b.img}`)}
+                        sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
+                      />
+                    </>
                   )}
                   <img
                     src={asset(`assets/${b.img}`)}
