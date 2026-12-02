@@ -1005,13 +1005,16 @@ h1, h2, h3, h4 {
   }
 }
 
+/* The portal's own rules give several of these `display: inline-flex` /
+   `flex`, so each selector is qualified by where it sits instead of reaching
+   for `!important`: (0,2,0) beats every one of them. */
 @media print {
-  .up-header,
-  .orders-filter-card,
-  .orders-search-bar,
-  .btn-orange,
-  .btn-orange-outline {
-    display: none !important;
+  .portal-user .up-header,
+  .portal-user .orders-filter-card,
+  .portal-user .orders-search-bar,
+  .portal-user .btn-orange,
+  .portal-user .btn-orange-outline {
+    display: none;
   }
   .orders-layout {
     display: block;

@@ -249,20 +249,25 @@
        (Suppressing everything behind (hover: none) is what made the feature
        invisible on hybrids that do have a trackpad.) */
     @media (hover: none) {
+      /* Neither element sets `display` anywhere else, and the lens is only
+         ever shown by JS adding `.is-open` (which flips opacity, not display),
+         so a plain declaration hides it here. */
       .pdp-zoom-lens,
       .pdp-zoom-marker {
-        display: none !important;
+        display: none;
       }
       .pdp-stage-box {
         cursor: zoom-in;
       }
     }
 
-    /* reduced motion: no fades, just appear */
+    /* Reduced motion: no fades, just appear. Both transitions it cancels are
+       declared earlier in this sheet at this same (0,1,0) specificity, so
+       sitting later in source order is enough — no `!important` needed. */
     @media (prefers-reduced-motion: reduce) {
       .pdp-zoom-lens,
       .pdp-zoom-marker {
-        transition: none !important;
+        transition: none;
       }
     }
 

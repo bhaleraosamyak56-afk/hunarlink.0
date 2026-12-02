@@ -1334,14 +1334,17 @@ button, input, select, textarea {
   }
 }
 
+/* Print the workspace, not the rail. These elements all carry a `display:
+   flex` rule of their own, so the selectors are qualified by the portal root
+   the page sets on <html> rather than forced. */
 @media print {
-  .portal-sidebar,
-  .portal-topbar,
-  .order-seller-response-row,
-  .btn-outline,
-  .btn-forest,
-  .btn-gold {
-    display: none !important;
+  .portal-seller .portal-sidebar,
+  .portal-seller .portal-topbar,
+  .portal-seller .order-seller-response-row,
+  .portal-seller .btn-outline,
+  .portal-seller .btn-forest,
+  .portal-seller .btn-gold {
+    display: none;
   }
   .portal-shell {
     display: block;
