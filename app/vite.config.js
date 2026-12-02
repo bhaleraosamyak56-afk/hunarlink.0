@@ -2,6 +2,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
 
 /* robots.txt and sitemap.xml are hand-written but must carry the deployment
    prefix, and Vite only substitutes %BASE_URL% in index.html — public/ files
@@ -16,7 +19,7 @@ function baseUrlInPublicFiles(base) {
     writeBundle(options) {
       /* Copy and rewrite in the same pass: Vite has not necessarily flushed
          public/ to disk when this hook runs, so rely on the source file. */
-      const publicDir = path.resolve(__dirname, 'public')
+      const publicDir = path.join(HERE, 'public')
       const dir = options.dir
       if (!dir) return
       for (const file of files) {
