@@ -1,4 +1,4 @@
-"""Idempotent database seeder for all 53 verified Kashmiri artisans & 96 craft listings.
+"""Idempotent database seeder for the 6 showcase artisans & the 18 GI-tagged crafts.
 
 Works seamlessly on BOTH MySQL 8.4 LTS (configured via MYSQL_* in backend/.env)
 AND local SQLite (configured via DATABASE_URL=sqlite:///./hunarlink_dev.db).
@@ -66,8 +66,13 @@ def slugify(raw: str) -> str:
 CATEGORY_MAP = {
     "pashmina": ("PASHMINA", "Pashmina Textiles", "pashmina", True),
     "walnut": ("WALNUT_WOOD", "Walnut Woodcarving", "walnut", True),
-    "papier-mache": ("PAPIER_MACHE", "Papier-Mâché Art", "papier-mache", True),
+    "papier-mache": ("PAPIER_MACHE", "Papier-Mâché & Basohli", "papier-mache", True),
     "silk-rugs": ("SILK_CARPETS", "Silk-on-Silk Rugs", "silk-rugs", True),
+    # Added with the 18 GI-craft catalogue: Namda/Gabba/Wagguv are felt, and
+    # tweed with chain-stitch/crewel is a wool textile family. Keeping them
+    # inside "pashmina" would have filed a felted rug under shawls.
+    "namda": ("NAMDA", "Namda, Gabba & Wagguv", "namda", True),
+    "tweed": ("TWEED", "Kashmir Tweed & Chain Stitch", "tweed", True),
 }
 
 
@@ -420,15 +425,60 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
 
             artisan_entities[norm_key] = (user, seller)
 
-        # 5. Remove obsolete placeholder 4-item demo SKUs (`HL-SILK-001`, `HL-PMAC-001`) if unreferenced
-        # and seed all 96 authentic HunarLink catalogue products with deterministic UUIDs
+        # 5. Deactivate everything that is not in the current seed dataset.
+        #
+        # The catalogue is now the 18 GI-tagged non-edible crafts of Jammu &
+        # Kashmir, one listing each, carried by the six showcase artisans. An
+        # earlier dataset seeded 96 listings across 53 artisans, and the seeder
+        # below only ever upserts -- it never removed anything -- so without this
+        # step the storefront would keep showing the old 96 next to the new 18.
+        #
+        # Deactivate rather than DELETE. Seventeen tables carry a foreign key to
+        # `products.id` or `seller_product_listings.id` (order items, payouts,
+        # passports, reviews, wishlists, wholesale lines), so deleting a row that
+        # any historic order points at would either fail the constraint or orphan
+        # someone's purchase history. Both public queries already filter on
+        # exactly these flags:
+        #     Product.is_active == True                     (catalogue)
+        #     SellerProductListing.listing_status == "ACTIVE" (listings)
+        #     SellerProfile.profile_status == "ACTIVE"      (artisan directory)
+        # so flipping them is enough to hide a row from the shop while leaving it
+        # intact for the orders that reference it.
         seeded_skus = {p["id"].strip().upper() for p in products_list}
         stale_listings = db.scalars(
             select(SellerProductListing).where(SellerProductListing.seller_sku.notin_(seeded_skus))
         ).all()
+        deactivated_listings = 0
         for sl in stale_listings:
-            if sl.seller_sku.startswith("HL-"):
+            if sl.seller_sku.startswith("HL-") and sl.listing_status != "PAUSED":
                 sl.listing_status = "PAUSED"
+                deactivated_listings += 1
+
+        # The products behind those listings would otherwise still be reachable
+        # by id through /product?id=, and would still appear on category pages.
+        stale_products = db.scalars(
+            select(Product).where(Product.sku_root.notin_(seeded_skus))
+        ).all()
+        deactivated_products = 0
+        for prod in stale_products:
+            if prod.sku_root.startswith("HL-") and prod.is_active:
+                prod.is_active = False
+                deactivated_products += 1
+
+        # Artisans whose crafts are no longer in the catalogue leave the artisan
+        # directory. Their accounts and history stay; only the public profile is
+        # retired.
+        # `artisan_entities` was built above from the showcase + products, so it
+        # already holds exactly the artisans this dataset keeps — no second list
+        # to drift out of sync.
+        kept_seller_ids = {seller.id for _, seller in artisan_entities.values()}
+        retired_artisans = 0
+        for seller in db.scalars(select(SellerProfile)).all():
+            if seller.id in kept_seller_ids:
+                continue
+            if seller.profile_status == "ACTIVE":
+                seller.profile_status = "SUSPENDED"
+                retired_artisans += 1
         db.flush()
 
         for p in products_list:
@@ -590,11 +640,20 @@ def seed_artisans_and_catalog(*, session_override: Session | None = None) -> dic
             "total_products": len(products_list),
             "new_artisans": upserted_artisans,
             "new_listings": upserted_listings,
+            "deactivated_listings": deactivated_listings,
+            "deactivated_products": deactivated_products,
+            "retired_artisans": retired_artisans,
         }
         print(
             f"Seeded {dialect_label} DB cleanly: "
             f"{stats['total_artisans']} verified artisans (unique UUIDs), "
             f"{stats['total_products']} active craft listings (unique UUIDs)."
+        )
+        print(
+            f"Deactivated out-of-catalogue rows: "
+            f"{stats['deactivated_products']} products, "
+            f"{stats['deactivated_listings']} listings, "
+            f"{stats['retired_artisans']} artisan profiles retired."
         )
         return stats
 

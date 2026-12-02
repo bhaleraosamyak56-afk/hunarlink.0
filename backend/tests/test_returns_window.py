@@ -15,11 +15,10 @@ These tests pin the two properties that matter:
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 from app.models.base import utcnow
-from app.models.core_models import CraftUnboxingVerification
-from app.models.craftproof_models import CraftPassport
+from app.models.craftproof_models import CraftPassport, CraftUnboxingVerification
 from app.modules.trust.service import RETURN_WINDOW_DAYS, _delivery_evidence_at
 from tests.conftest import create_retail_order, seed_marketplace_entities
 
@@ -86,6 +85,12 @@ def test_unboxing_scan_is_used_as_delivery_evidence(db_session):
 
     evidence = _delivery_evidence_at(db_session, order=order)
     assert evidence is not None
+    # `_delivery_evidence_at` normalises through the module's `_as_utc`, which
+    # returns an aware datetime, while `utcnow()` is deliberately naive to match
+    # MySQL DATETIME storage. Normalise the fixtures the same way before
+    # comparing rather than mixing the two.
+    scanned_aware = scanned_at.replace(tzinfo=timezone.utc)
+    now_aware = utcnow().replace(tzinfo=timezone.utc)
     deadline = evidence + timedelta(days=RETURN_WINDOW_DAYS)
-    assert deadline > scanned_at
-    assert deadline > utcnow()
+    assert deadline > scanned_aware
+    assert deadline > now_aware

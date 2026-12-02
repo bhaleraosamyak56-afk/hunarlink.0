@@ -277,27 +277,46 @@ def test_09_unverified_or_suspended_artisan_uuid_is_blocked_and_audited(app_and_
     assert audit_rows[0].target_id == seller.id
 
 
-def test_10_full_96_products_and_53_artisans_seeder_hydrates_images_and_uuids(app_and_client, db_session):
+def test_10_gi_catalogue_seeder_hydrates_images_and_uuids(app_and_client, db_session):
+    """The catalogue is the 18 GI-tagged non-edible J&K crafts on 6 artisans.
+
+    This used to assert 96 products across 53 artisans. The catalogue was cut
+    down to one listing per GI craft, carried by the six showcase masters who
+    have real studio portraits, so the counts and the portrait rule both changed.
+    """
     from scripts.seed_real_artisans import seed_artisans_and_catalog
 
     _app, client = app_and_client
     stats = seed_artisans_and_catalog(session_override=db_session)
-    assert stats["total_artisans"] == 53
-    assert stats["total_products"] == 96
+    assert stats["total_artisans"] == 6
+    assert stats["total_products"] == 18
 
     products = client.get("/api/v1/catalog/products?limit=200").json()
-    assert len(products) == 96
+    assert len(products) == 18
     listing_uuids = {p["listing_id"] for p in products}
-    assert len(listing_uuids) == 96
+    assert len(listing_uuids) == 18
     assert all(p["image_url"] and p["image_url"].startswith("assets/products/") for p in products)
 
     artisans = client.get("/api/v1/artisans").json()
-    assert len(artisans) == 53
+    assert len(artisans) == 6
     artisan_uuids = {a["seller_profile_id"] for a in artisans}
-    assert len(artisan_uuids) == 53
+    assert len(artisan_uuids) == 6
     showcase = [a for a in artisans if a["is_featured_showcase"]]
     assert len(showcase) == 6
-    assert all(a["portrait_url"].startswith("img/artisans/artisan-0") for a in showcase)
+    # Every listed artisan is one of the six with a real portrait: no card can
+    # borrow another master's face.
+    assert all(a["portrait_url"].startswith("img/artisans/artisan-0") for a in artisans)
+
+    # Every GI craft in the published list is represented exactly once.
+    titles = {p["title"] for p in products}
+    for craft in (
+        "Kani Shawl", "Kashmir Pashmina", "Kashmir Sozani Craft", "Kashmir Paper Machie",
+        "Kashmir Walnut Wood Carving", "Khatamband", "Kashmiri Hand Knotted Carpet",
+        "Basohli Painting", "Rajouri Chikri Wood Craft", "Basohli Pashmina Woolen Products",
+        "Kashmir Namda", "Kashmir Wagguv", "Shikara", "Gabba", "Kashmir Willow Bat",
+        "Kashmir Chain Stitch", "Kashmir Crewel", "Kashmir Tweed",
+    ):
+        assert craft in titles, f"missing GI craft: {craft}"
 
 
 def test_11_seller_studio_asigs_guardrails_to_admin_approval_and_live_catalog(app_and_client, db_session):
@@ -786,3 +805,55 @@ def test_admin_delete_listing_removes_unpurchased_and_archives_ordered(app_and_c
 
 
 
+
+
+def test_11a_reseeding_retires_the_superseded_catalogue(app_and_client, db_session):
+    """Re-running the seeder must not leave the previous catalogue on sale.
+
+    The seeder only upserts, so before the prune step a second run left every
+    earlier listing ACTIVE and the storefront showed both catalogues at once.
+    This asserts the three public filters actually end up excluding the old rows,
+    and that the rows themselves survive (historic orders still reference them).
+    """
+    from scripts.seed_real_artisans import seed_artisans_and_catalog
+    from sqlalchemy import select
+    from app.models.core_models import Product, SellerProfile
+
+    _app, client = app_and_client
+    first = seed_artisans_and_catalog(session_override=db_session)
+    assert first["total_products"] == 18
+
+    # Simulate a leftover from the previous 96-product dataset.
+    from app.models.core_models import Category
+
+    any_category = db_session.scalar(select(Category).limit(1))
+    stale = Product(
+        id="99999999-0000-4000-8000-00000000dead",
+        category_id=any_category.id,
+        created_by_user_id=None,
+        sku_root="HL-PASH-001",
+        name="Legacy Khudrang Shawl",
+        slug="legacy-khudrang-shawl",
+        short_description="row from the superseded catalogue",
+        description="row from the superseded catalogue",
+        approval_status="APPROVED",
+        is_active=True,
+    )
+    db_session.add(stale)
+    db_session.commit()
+
+    second = seed_artisans_and_catalog(session_override=db_session)
+    assert second["deactivated_products"] >= 1
+
+    # Hidden from the shop...
+    active = client.get("/api/v1/catalog/products?limit=200").json()
+    assert len(active) == 18
+    assert all(p["title"] != "Legacy Khudrang Shawl" for p in active)
+
+    # ...but not deleted, because an order may point at it.
+    row = db_session.scalar(select(Product).where(Product.sku_root == "HL-PASH-001"))
+    assert row is not None
+    assert row.is_active is False
+
+    # And no artisan outside the six is left on the directory.
+    assert len(client.get("/api/v1/artisans").json()) == 6

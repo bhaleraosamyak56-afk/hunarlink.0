@@ -1,4 +1,4 @@
-/* The five heritage craft clusters shown on the storefront, and the filters
+/* The craft clusters shown on the storefront, and the filters
    used by the marketplace. Copy is lifted from the static guild bento grid;
    the trailing "Discover Looms →" in the rug card was part of the original
    description text, so it is kept. */
@@ -66,6 +66,30 @@ export const GUILDS = [
       'Mulberry silk on a cotton warp, knotted by hand at up to a thousand knots to the '
         + 'square inch. A single carpet can hold a family at the loom for eighteen months, '
         + 'and the back of it should read as cleanly as the front.',
+    techniques: []
+  },
+  {
+    id: 'namda',
+    label: 'Namda, Gabba & Wagguv',
+    short: 'Felt & Gabba',
+    blurb: 'Needle-felted Namda rugs, appliqué Gabba and Wagguv floor covers.',
+    story:
+      'Namda is wool felted by hand and then needled with a coarse thread, so the surface is '
+        + 'soft and slightly raised rather than woven. Gabba is patchwork — old woollens cut, '
+        + 'arranged and stitched into a new ground — and Wagguv is the same felted craft worked '
+        + 'as a floor spread. Three names, one valley tradition of making warmth out of wool.',
+    techniques: []
+  },
+  {
+    id: 'tweed',
+    label: 'Kashmir Tweed & Chain Stitch',
+    short: 'Tweed & Crewel',
+    blurb: 'Hand-loomed tweed, chain stitch and crewel embroidery on wool.',
+    story:
+      'Kashmiri tweed is woven from local wool on hand looms and takes its character from the '
+        + 'yarn rather than a printed pattern. Chain stitch and crewel are the embroidery '
+        + 'vocabulary worked onto it — a hooked chain of loops in one, a longer crewel stitch '
+        + 'in the other — used for naqashi-style borders and full field covers.',
     techniques: []
   }
 ];

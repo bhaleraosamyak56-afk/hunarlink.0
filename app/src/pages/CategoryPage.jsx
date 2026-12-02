@@ -116,8 +116,8 @@ export default function CategoryPage() {
         <div className="cat-wrap cat-empty">
           <h1>That craft is not in the guild</h1>
           <p>
-            There is no category called &ldquo;{slug}&rdquo;. The four craft families are
-            listed below, and each one has its own techniques.
+            There is no category called &ldquo;{slug}&rdquo;. The {GUILDS.length} craft
+            families are listed below, and each one has its own techniques.
           </p>
           <div className="cat-switch">
             {GUILDS.map((g) => (
