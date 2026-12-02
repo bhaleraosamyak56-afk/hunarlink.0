@@ -1,0 +1,1107 @@
+/* ---------- wholesale portal ---------- */
+/* ==========================================================================
+   HunarLink — Wholesale Trade Portal (Buyers → Specified Artisan | Local Sellers → Admin)
+   Saffron Orange Buttons • Terracotta-Sienna Headings • Auto-Adaptive Responsive
+   ========================================================================== */
+
+:root {
+  --btn-orange: #B4471F;
+  --btn-orange-hover: #A03C19;
+  --btn-orange-soft: #FBEFE9;
+  --heading-color: #8A3418;
+  --heading-on-dark: #FFB46B;
+  --forest-950: #0C1F17;
+  --forest-900: #112A20;
+  --forest-800: #1B3B2E;
+  --forest-50: #F4F7F5;
+  --gold-500: #D4AF37;
+  --gold-400: #E5C158;
+  --bg-ivory: #FAF8F2;
+  --bg-card: #FFFFFF;
+  --border-light: #E8E2D5;
+  --border-mid: #D7CEBD;
+  --text-900: #1A1F1D;
+  --text-700: #3D4743;
+  --text-500: #66736E;
+  --success-600: #15803D;
+  --success-bg: #ECFDF5;
+  --info-600: #1D4ED8;
+  --info-bg: #EFF6FF;
+  --shadow-sm: 0 2px 8px rgba(17, 42, 32, 0.06);
+  --shadow-md: 0 8px 24px rgba(17, 42, 32, 0.09);
+  --shadow-lg: 0 16px 40px rgba(17, 42, 32, 0.14);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--bg-ivory);
+  color: var(--text-900);
+  line-height: 1.55;
+  min-height: 100dvh;
+}
+
+h1, h2, h3, h4 {
+  font-family: "Playfair Display", Georgia, serif;
+  color: var(--heading-color);
+  line-height: 1.2;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Top Navigation Header
+   ========================================================================== */
+.wp-header {
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.wp-header-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 12px clamp(14px, 3vw, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.wp-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.wp-emblem {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--btn-orange);
+  color: #FFFFFF;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #FFBE86;
+  flex-shrink: 0;
+}
+
+.wp-brand-name {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--heading-color);
+}
+
+.wp-brand-sub {
+  font-size: 0.72rem;
+  color: var(--text-500);
+  font-weight: 500;
+}
+
+.wp-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wp-nav-btn {
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid var(--border-mid);
+  background: #FFFFFF;
+  color: var(--text-700);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.18s ease;
+}
+
+.wp-nav-btn:hover {
+  border-color: var(--btn-orange);
+  color: var(--btn-orange);
+  background: var(--btn-orange-soft);
+}
+
+.wp-nav-btn.primary {
+  background: var(--btn-orange);
+  border-color: var(--btn-orange);
+  color: #FFFFFF;
+}
+
+.wp-nav-btn.primary:hover {
+  background: var(--btn-orange-hover);
+  color: #FFFFFF;
+}
+
+/* ==========================================================================
+   Hero Banner
+   ========================================================================== */
+.wp-hero {
+  background: linear-gradient(135deg, var(--forest-950) 0%, var(--forest-900) 60%, #1F352A 100%);
+  color: #FFFFFF;
+  padding: clamp(26px, 4vw, 48px) clamp(14px, 3vw, 28px);
+  border-bottom: 3px solid var(--btn-orange);
+}
+
+.wp-hero-inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: clamp(18px, 3vw, 36px);
+  align-items: center;
+}
+
+.wp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 180, 107, 0.15);
+  border: 1px solid rgba(255, 180, 107, 0.35);
+  color: var(--heading-on-dark);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.wp-hero h1 {
+  color: var(--heading-on-dark);
+  font-size: clamp(1.65rem, 3.2vw, 2.5rem);
+  margin-bottom: 12px;
+}
+
+.wp-hero-desc {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: clamp(0.88rem, 1.3vw, 0.98rem);
+  max-width: 660px;
+}
+
+.wp-routing-diagram {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wp-route-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+  border-left: 3px solid var(--btn-orange);
+}
+
+.wp-route-step.admin {
+  border-left-color: #F59E0B;
+}
+
+.wp-route-icon {
+  font-size: 1.3rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.wp-route-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--heading-on-dark);
+  margin-bottom: 2px;
+}
+
+.wp-route-sub {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* ==========================================================================
+   Main Container & Role Switcher Tabs
+   ========================================================================== */
+.wp-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(20px, 3vw, 34px) clamp(14px, 3vw, 28px) 60px;
+}
+
+.wp-tabs-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.wp-tab-btn {
+  padding: 15px 16px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-light);
+  background: #FFFFFF;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: all 0.2s ease;
+  box-shadow: var(--shadow-sm);
+}
+
+.wp-tab-btn:hover {
+  border-color: var(--btn-orange);
+  transform: translateY(-1px);
+}
+
+.wp-tab-btn.active {
+  background: var(--btn-orange);
+  border-color: var(--btn-orange);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px rgba(180, 71, 31, 0.25);
+}
+
+.wp-tab-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  display: block;
+}
+
+.wp-tab-sub {
+  font-size: 0.75rem;
+  opacity: 0.82;
+  display: block;
+  margin-top: 2px;
+}
+
+.wp-tab-badge {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--btn-orange-soft);
+  color: var(--heading-color);
+  font-size: 0.76rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wp-tab-btn.active .wp-tab-badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
+.wp-panel {
+  display: none;
+}
+
+.wp-panel.active {
+  display: block;
+}
+
+/* ==========================================================================
+   Two-Column Form + Routing Preview Layout
+   ========================================================================== */
+.wp-grid-2 {
+  display: grid;
+  grid-template-columns: 1.05fr 1.15fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.wp-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: clamp(18px, 2.5vw, 26px);
+  box-shadow: var(--shadow-sm);
+}
+
+.wp-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.wp-card-head h2,
+.wp-card-head h3 {
+  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+  color: var(--heading-color);
+}
+
+.wp-card-sub {
+  font-size: 0.82rem;
+  color: var(--text-500);
+  margin-top: 4px;
+}
+
+/* Product Picker */
+.wp-filter-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.wp-cat-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-mid);
+  background: var(--bg-ivory);
+  color: var(--text-700);
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: all 0.16s ease;
+}
+
+.wp-cat-pill:hover,
+.wp-cat-pill.active {
+  background: var(--btn-orange);
+  border-color: var(--btn-orange);
+  color: #FFFFFF;
+}
+
+.wp-search-row {
+  margin-bottom: 12px;
+}
+
+.wp-product-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 16px;
+}
+
+.wp-prod-option {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-light);
+  background: #FFFFFF;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: all 0.16s ease;
+}
+
+.wp-prod-option:hover {
+  border-color: var(--btn-orange);
+  background: #FFFBF7;
+}
+
+.wp-prod-option.selected {
+  border-color: var(--btn-orange);
+  background: var(--btn-orange-soft);
+  box-shadow: 0 2px 10px rgba(180, 71, 31, 0.14);
+}
+
+.wp-prod-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: center 20%;
+  flex-shrink: 0;
+  border: 1px solid var(--border-light);
+}
+
+.wp-prod-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.wp-prod-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wp-prod-artisan {
+  font-size: 0.75rem;
+  color: var(--heading-color);
+  font-weight: 600;
+}
+
+.wp-prod-sub {
+  font-size: 0.72rem;
+  color: var(--text-500);
+}
+
+/* Specified Seller Routing Target Box */
+.wp-seller-target-box {
+  background: linear-gradient(135deg, #FFF7ED 0%, #FFFBF5 100%);
+  border: 1.5px solid #FDBA74;
+  border-radius: var(--radius-md);
+  padding: 15px;
+  margin-bottom: 16px;
+}
+
+.wp-target-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8A3418;
+  background: #FFEDD5;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.wp-target-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wp-target-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  object-fit: cover;
+  object-position: center 20%;
+  border: 2px solid #FFFFFF;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+
+.wp-target-name {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--heading-color);
+}
+
+.wp-target-artisan-row {
+  font-size: 0.82rem;
+  color: var(--text-700);
+  margin-top: 3px;
+}
+
+.wp-target-artisan-row strong {
+  color: var(--forest-900);
+}
+
+/* Live Pricing Breakdown */
+.wp-calc-box {
+  background: var(--forest-900);
+  color: #FFFFFF;
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.wp-calc-title {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--heading-on-dark);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.wp-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.wp-calc-cell {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.wp-calc-label {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.wp-calc-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  margin-top: 2px;
+}
+
+.wp-calc-val.accent {
+  color: var(--heading-on-dark);
+}
+
+/* Forms */
+.wp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 13px;
+}
+
+.wp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.wp-field.full {
+  grid-column: 1 / -1;
+}
+
+.wp-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-700);
+}
+
+.wp-input,
+.wp-select,
+.wp-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-mid);
+  background: #FFFFFF;
+  color: var(--text-900);
+  font-size: 0.88rem;
+  font-family: inherit;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.wp-input:focus,
+.wp-select:focus,
+.wp-textarea:focus {
+  outline: none;
+  border-color: var(--btn-orange);
+  box-shadow: 0 0 0 3px rgba(180, 71, 31, 0.14);
+}
+
+.wp-textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+
+.wp-submit-btn {
+  width: 100%;
+  margin-top: 16px;
+  padding: 13px 18px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--btn-orange);
+  color: #FFFFFF;
+  font-size: 0.94rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(180, 71, 31, 0.25);
+  transition: background-color 0.18s ease, transform 0.15s ease;
+}
+
+.wp-submit-btn:hover {
+  background: var(--btn-orange-hover);
+  transform: translateY(-1px);
+}
+
+/* Admin Routing Notice */
+.wp-admin-notice {
+  background: linear-gradient(135deg, #FEF3C7 0%, #FFFBEB 100%);
+  border: 1.5px solid #F59E0B;
+  border-radius: var(--radius-md);
+  padding: 15px 18px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.wp-admin-notice-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.wp-admin-notice h3 {
+  font-size: 1rem;
+  color: #92400E;
+  margin-bottom: 4px;
+}
+
+.wp-admin-notice p {
+  font-size: 0.83rem;
+  color: #78350F;
+}
+
+/* Transfer Receipt Card */
+.wp-receipt {
+  margin-top: 18px;
+  background: var(--success-bg);
+  border: 1.5px solid #86EFAC;
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: none;
+}
+
+.wp-receipt.show {
+  display: block;
+}
+
+.wp-receipt-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #166534;
+  margin-bottom: 6px;
+}
+
+.wp-receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 10px 0 12px;
+  font-size: 0.8rem;
+  color: #14532D;
+}
+
+.wp-receipt-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wp-btn-sm {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: none;
+  background: var(--btn-orange);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wp-btn-sm:hover {
+  background: var(--btn-orange-hover);
+}
+
+.wp-btn-sm.outline {
+  background: #FFFFFF;
+  color: var(--heading-color);
+  border: 1.5px solid var(--btn-orange);
+}
+
+.wp-btn-sm.outline:hover {
+  background: var(--btn-orange-soft);
+}
+
+/* ==========================================================================
+   Live Transfer Desk (Dual Queue: Specified Sellers + HunarLink Admin)
+   ========================================================================== */
+.wp-tracker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.wp-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wp-req-item {
+  border: 1.5px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: #FFFDF9;
+}
+
+.wp-req-item.admin-item {
+  border-left: 4px solid #F59E0B;
+}
+
+.wp-req-item.seller-item {
+  border-left: 4px solid var(--btn-orange);
+}
+
+.wp-req-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.wp-req-id {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-500);
+}
+
+.wp-req-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--heading-color);
+}
+
+.wp-status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--btn-orange-soft);
+  color: var(--heading-color);
+}
+
+.wp-status-pill.approved {
+  background: var(--success-bg);
+  color: var(--success-600);
+}
+
+.wp-status-pill.admin {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.wp-req-details {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 12px;
+  font-size: 0.78rem;
+  color: var(--text-700);
+  margin: 8px 0;
+}
+
+.wp-req-details strong {
+  color: var(--text-900);
+}
+
+.wp-req-target-strip {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #FFF7ED;
+  color: #8A3418;
+  margin-top: 8px;
+}
+
+.wp-req-target-strip.admin {
+  background: #FEF3C7;
+  color: #92400E;
+}
+
+.wp-admin-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.wp-empty {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--text-500);
+  font-size: 0.86rem;
+  border: 1.5px dashed var(--border-mid);
+  border-radius: var(--radius-md);
+}
+
+/* Toast */
+.wp-toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  max-width: min(520px, calc(100vw - 32px));
+  z-index: 1200;
+  background: var(--forest-950);
+  color: #FFFFFF;
+  padding: 12px 18px;
+  border-radius: var(--radius-sm);
+  border-left: 4px solid var(--btn-orange);
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translateX(-50%) translateY(-18px);
+  pointer-events: none;
+  transition: all 0.22s ease;
+}
+
+.wp-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ==========================================================================
+   Auto-Adaptive Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 980px) {
+  .wp-hero-inner,
+  .wp-grid-2,
+  .wp-tracker-grid {
+    grid-template-columns: 1fr;
+  }
+  .wp-tabs-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .wp-form-grid,
+  .wp-calc-grid,
+  .wp-receipt-grid,
+  .wp-req-details {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Mobile overflow fixes
+   --------------------------------------------------------------------------
+   CSS grid items default to min-width:auto, so a 1fr column refuses to shrink
+   below its content's intrinsic width. At 390px that pushed .wp-card to 385px
+   inside a 362px content box and created horizontal scroll on the page.
+   ========================================================================== */
+.wp-grid-2,
+.wp-hero-inner,
+.wp-tracker-grid,
+.wp-form-grid,
+.wp-calc-grid,
+.wp-receipt-grid,
+.wp-req-details {
+  min-width: 0;
+}
+
+.wp-grid-2 > *,
+.wp-hero-inner > *,
+.wp-tracker-grid > * {
+  min-width: 0;
+}
+
+.wp-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Long identifiers (GSTIN, email, order ids) must wrap rather than stretch */
+.wp-card input,
+.wp-card select,
+.wp-card textarea,
+.wp-card p,
+.wp-card td {
+  max-width: 100%;
+}
+
+@media (max-width: 980px) {
+  .wp-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .wp-main {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  /* keep wide tables scrolling inside their card, not the whole page */
+  .wp-card table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ==========================================================================
+   DESIGN PASS — "WARM CRAFT" BUTTON SYSTEM (wholesale console)
+   Same clay material as the storefront. Labels untouched.
+   ========================================================================== */
+
+:root {
+  --btn-ink: #B4471F;
+  --btn-ink-hover: #A03C19;
+  --btn-ink-deep: #8E3616;
+  --btn-ink-soft: #FBEFE9;
+  --btn-ink-border: #EBD2C5;
+  --btn-ink-glow: rgba(180, 71, 31, 0.26);
+  --btn-sheen: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.30) 0%,
+      rgba(255, 255, 255, 0.08) 42%,
+      rgba(0, 0, 0, 0.16) 100%);
+  --btn-lift:
+    0 1px 1px rgba(28, 16, 11, 0.06),
+    0 2px 5px -1px var(--btn-ink-glow),
+    0 7px 16px -6px var(--btn-ink-glow);
+  --btn-lift-hover:
+    0 1px 1px rgba(28, 16, 11, 0.09),
+    0 4px 9px -2px var(--btn-ink-glow),
+    0 14px 26px -8px var(--btn-ink-glow);
+  --btn-press: inset 0 2px 5px rgba(0, 0, 0, 0.22);
+  --btn-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  --btn-orange: var(--btn-ink);
+  --btn-orange-hover: var(--btn-ink-hover);
+  --btn-orange-soft: var(--btn-ink-soft);
+}
+
+.wp-nav-btn,
+.wp-submit-btn,
+.wp-tab-btn {
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    background-color 0.26s var(--btn-ease),
+    border-color 0.26s var(--btn-ease),
+    color 0.2s var(--btn-ease),
+    box-shadow 0.3s var(--btn-ease),
+    transform 0.22s var(--btn-ease);
+}
+
+.wp-nav-btn.primary::after,
+.wp-submit-btn::after,
+.wp-tab-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--btn-sheen);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.34s var(--btn-ease);
+}
+
+.wp-nav-btn.primary:hover::after,
+.wp-submit-btn:hover::after,
+.wp-tab-btn.active:hover::after {
+  opacity: 1;
+}
+
+.wp-nav-btn.primary,
+.wp-submit-btn,
+.wp-tab-btn.active {
+  background-color: var(--btn-ink);
+  background-image: none;
+  border-color: var(--btn-ink);
+  color: #FFFFFF;
+  box-shadow: var(--btn-lift);
+}
+
+.wp-nav-btn.primary:hover,
+.wp-submit-btn:hover,
+.wp-tab-btn.active:hover {
+  background-color: var(--btn-ink-hover);
+  border-color: var(--btn-ink-deep);
+  color: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: var(--btn-lift-hover);
+}
+
+.wp-submit-btn:active,
+.wp-nav-btn.primary:active {
+  transform: translateY(0);
+  background-color: var(--btn-ink-deep);
+  box-shadow: var(--btn-press);
+}
+
+.wp-nav-btn {
+  background-color: #FFFFFF;
+  border: 1px solid var(--btn-ink-border);
+  color: #7A4A33;
+  box-shadow: 0 1px 2px rgba(28, 16, 11, 0.04);
+}
+
+.wp-nav-btn:hover {
+  background-color: var(--btn-ink-soft);
+  border-color: var(--btn-ink);
+  color: #8A3A15;
+}
+
+.wp-tab-btn {
+  background-color: #FFFFFF;
+  border: 1px solid #E9DFD2;
+  box-shadow: 0 1px 2px rgba(28, 16, 11, 0.04);
+}
+
+.wp-tab-btn:hover {
+  border-color: var(--btn-ink);
+  box-shadow: 0 4px 12px -4px rgba(180, 71, 31, 0.18);
+}
+
+.wp-nav-btn:focus-visible,
+.wp-submit-btn:focus-visible,
+.wp-tab-btn:focus-visible {
+  outline: 2px solid var(--btn-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wp-nav-btn,
+  .wp-submit-btn,
+  .wp-tab-btn {
+    transition-duration: 0.01ms;
+  }
+  .wp-nav-btn:hover,
+  .wp-submit-btn:hover,
+  .wp-tab-btn:hover {
+    transform: none;
+  }
+}
+
