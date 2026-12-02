@@ -211,17 +211,16 @@ export default function HeroSection() {
                       />
                     </>
                   )}
+                  {/* The main card is preloaded from index.html with the same
+                      imagesrcset/imagesizes, so the browser reuses that
+                      request. The match only holds if the <img> and the
+                      preload agree on fetchpriority — otherwise the preload is
+                      ignored and the file is fetched a second time. */}
                   <img
                     src={asset(`assets/${b.img}`)}
                     alt={b.alt}
                     width={b.main ? '640' : '320'}
                     height={b.main ? '300' : '210'}
-                    /* The main card is preloaded from index.html with the same
-                       imagesrcset/imagesizes, so the browser reuses that
-                       request. The match is only guaranteed if the <img> and
-                       the preload agree on fetchpriority, otherwise the
-                       preload is silently ignored and the file is fetched a
-                       second time. */
                     loading={b.main ? 'eager' : 'lazy'}
                     decoding={b.main ? 'sync' : 'async'}
                     fetchPriority={b.main ? 'high' : undefined}

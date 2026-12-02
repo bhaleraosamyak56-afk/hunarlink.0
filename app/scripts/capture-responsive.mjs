@@ -14,7 +14,10 @@ const readArg = (name, fallback) => {
 };
 const label = readArg('--label', '');
 if (!label || !/^[a-zA-Z0-9_-]+$/.test(label)) {
-  console.error('Usage: node scripts/capture-responsive.mjs --label before|after [--routes "/,/orders,..."]');
+  console.error(
+    'Usage: node scripts/capture-responsive.mjs --label before|after ' +
+      '[--routes "/,/orders,..."] [--base http://127.0.0.1:8123] [--port 5173]'
+  );
   process.exit(2);
 }
 
@@ -31,7 +34,10 @@ const defaultRoutes = [
 const routesArg = readArg('--routes', '');
 const routes = routesArg ? routesArg.split(',').map((route) => route.trim()).filter(Boolean) : defaultRoutes;
 const widths = [390, 768, 1280];
-const baseUrl = 'http://127.0.0.1:5173';
+/* The capture runs against the dev server by default. Pass --base to shoot a
+   different origin instead (a built preview: `npm run serve` on :8123). */
+const port = readArg('--port', '5173');
+const baseUrl = readArg('--base', `http://127.0.0.1:${port}`).replace(/\/$/, '');
 let server;
 let browser;
 
@@ -59,12 +65,13 @@ try {
   }
 
   await mkdir(outputDir, { recursive: true });
-  server = spawn(
+  const external = Boolean(readArg('--external', '')) ;
+  server = external ? null : spawn(
     process.execPath,
-    [path.join(appDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '5173', '--strictPort'],
+    [path.join(appDir, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', port, '--strictPort'],
     { cwd: appDir, stdio: 'inherit', env: process.env }
   );
-  await waitForVite(server);
+  if (server) await waitForVite(server);
   browser = await chromium.launch({ headless: true });
 
   for (const route of routes) {
