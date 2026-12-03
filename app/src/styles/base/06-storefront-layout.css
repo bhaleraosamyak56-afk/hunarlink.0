@@ -1282,7 +1282,6 @@ html {
   flex-wrap: wrap;
   margin: auto 0 0;
   padding-top: 16px;
-  border-top: 1px solid var(--border-light);
 }
 
 .artisan-stat dt {
