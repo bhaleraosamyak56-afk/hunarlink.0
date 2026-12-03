@@ -1123,11 +1123,11 @@
 /* Compact Laptops & Landscape Tablets */
 @media (max-width: 1180px) {
   .header-controls {
-    gap: 6px;
+    gap: 8px;
   }
   .btn-login {
-    padding: 8px 14px;
-    font-size: 0.68rem;
+    padding: 10px 18px;
+    font-size: 0.76rem;
   }
   .footer-grid {
     grid-template-columns: 1.25fr 0.8fr 0.85fr 0.85fr 1.18fr;
@@ -1229,14 +1229,14 @@
     display: none;
   }
   .btn-login {
-    padding: 7px 12px;
-    font-size: 0.66rem;
-    letter-spacing: 0.06em;
+    padding: 9px 16px;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
   }
   .icon-badge-btn,
   .profile-avatar-btn {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
   }
   .hero-cta-row {
     flex-direction: column;

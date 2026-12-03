@@ -317,7 +317,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
               aria-label={`Open Wishlist (${wishlistCount} saved)`}
               onClick={() => openDrawer('wishlist')}
             >
-              <Heart size={21} />
+              <Heart size={24} />
               <span className="badge-counter" id="wishlist-count">
                 {wishlistCount}
               </span>
@@ -330,7 +330,7 @@ export default function Header({ showSectionNav = true, activeSection = 'home' }
               aria-label={`Open Bag (${cartCount} items)`}
               onClick={() => openDrawer('cart')}
             >
-              <Bag size={21} />
+              <Bag size={24} />
               <span className="badge-counter gold" id="cart-count">
                 {cartCount}
               </span>
