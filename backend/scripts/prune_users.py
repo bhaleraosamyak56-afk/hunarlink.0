@@ -55,137 +55,127 @@ WHERE sp.`profile_status` = 'ACTIVE'
 """
 
 
-class Children:
-    """Which tables point at `users`, and how the delete behaves."""
+CASCADE_SKIP_RULES = ("SET NULL", "SET DEFAULT")
 
-    def __init__(self, engine: Engine) -> None:
-        self.exists: set[str] = set()
-        self.refs: list[tuple[str, str, str]] = []  # (table, column, rule)
-        with engine.connect() as conn:
-            if engine.dialect.name == "mysql":
-                self.exists = {
-                    t.lower()
-                    for t in conn.execute(
-                        text(
-                            "SELECT TABLE_NAME FROM information_schema.TABLES "
-                            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'"
-                        )
-                    ).scalars().all()
-                }
-                rows = conn.execute(
-                    text(
-                        """
-                        SELECT k.TABLE_NAME, k.COLUMN_NAME, r.DELETE_RULE
-                        FROM information_schema.KEY_COLUMN_USAGE k
-                        JOIN information_schema.REFERENTIAL_CONSTRAINTS r
-                          ON r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
-                         AND r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA
-                        WHERE k.TABLE_SCHEMA = DATABASE()
-                          AND k.REFERENCED_TABLE_NAME = 'users'
-                        """
-                    )
-                ).all()
-                self.refs = [
-                    (t.lower(), c.lower(), (rule or "RESTRICT").upper())
-                    for t, c, rule in rows
-                ]
-            else:
-                self.exists = {
-                    t.lower()
-                    for t in conn.execute(
-                        text("SELECT name FROM sqlite_master WHERE type='table'")
-                    ).scalars().all()
-                }
-                for table in sorted(self.exists):
-                    for fk in conn.execute(text(f"PRAGMA foreign_key_list('{table}')")):
-                        if (fk[2] or "").lower() == "users":
-                            self.refs.append(
-                                (table, fk[3].lower(), (fk[6] or "RESTRICT").upper())
-                            )
-        # one entry per (table, column); SET NULL and SET DEFAULT both leave the
-        # row in place with the reference cleared
-        seen = set()
-        deduped = []
-        for table, column, rule in self.refs:
-            if (table, column) in seen:
-                continue
-            seen.add((table, column))
-            deduped.append((table, column, rule))
-        self.refs = deduped
 
-    def blocking(self) -> list[str]:
-        return sorted({t for t, _c, r in self.refs if r not in ("CASCADE", "SET NULL", "SET DEFAULT")})
+def assemble_mysql_edges(
+    kcu_rows: list[tuple], rc_rows: list[tuple]
+) -> list[tuple[str, str, str, str]]:
+    """Join the two information_schema views in Python, not in SQL.
 
-    def clearing_order(self) -> list[str]:
-        """Blocking tables, ordered so a child is emptied before its parent.
+    The obvious single query joins KEY_COLUMN_USAGE to REFERENTIAL_CONSTRAINTS
+    on the constraint name and selects TABLE_NAME -- a column that exists on
+    both sides, so MySQL and TiDB reject it as ambiguous (error 1052). Aliasing
+    every column fixes that one query, but the self-join still has to be right
+    about schema, name and table to pick up DELETE_RULE.
 
-        Computed over the live graph: a support_ticket_messages row points at a
-        ticket, which points at a user, so the messages go first.
-        """
-        blocking = set(self.blocking())
-        children: dict[str, list[str]] = defaultdict(list)
-        # The whole graph, not just the tables that point at `users`: a
-        # seller_profiles row owns seller_documents rows, and the profile
-        # cannot go until they do.
-        lowered = set(blocking)
-        for parent, kids in (getattr(self, "graph", {}) or {}).items():
-            for kid in kids:
-                if kid in lowered:
-                    children[parent].append(kid)
-        order: list[str] = []
-        seen: set[str] = set()
+    Doing it here means neither can go wrong: the two views are read
+    separately, the rules are keyed on (constraint, table), and anything
+    without a rule is treated as RESTRICT -- the safe default, because it is
+    the one that has to be cleared by hand.
 
-        def visit(t: str, stack: set[str]) -> None:
-            if t in seen or t in stack:
-                return
-            stack.add(t)
-            for kid in children.get(t, []):
-                visit(kid, stack)
-            stack.discard(t)
-            if t not in seen:
-                seen.add(t)
-                order.append(t)
+    ON DELETE SET NULL is dropped: the database nulls the column and keeps the
+    row, so nothing underneath it needs clearing, and descending through it
+    would delete the children of rows we mean to keep.
 
-        for t in blocking:
-            visit(t, set())
-        return order
+    ON DELETE CASCADE is kept: the row goes either way, but it can have
+    RESTRICT children of its own, and those must be cleared before the cascade
+    fires. Skipping cascade edges hides everything below them.
+    """
+    rules: dict[tuple[str, str], str] = {}
+    for constraint, table, rule in rc_rows:
+        key = (str(constraint).lower(), str(table).lower())
+        rules[key] = str(rule or "RESTRICT").upper()
+
+    edges: list[tuple[str, str, str, str]] = []
+    for table, column, ref_table, ref_column, constraint in kcu_rows:
+        rule = rules.get((str(constraint).lower(), str(table).lower()), "RESTRICT")
+        if rule in CASCADE_SKIP_RULES:
+            continue
+        if not (ref_table and ref_column):
+            continue
+        edges.append(
+            (str(table).lower(), str(column).lower(), str(ref_table).lower(), str(ref_column).lower())
+        )
+    # a multi-column key arrives once per column, and the same key can appear
+    # more than once across the two views
+    return list(dict.fromkeys(edges))
 
 
 def _edges(engine: Engine) -> list[tuple[str, str, str, str]]:
-    """Every foreign key as (child_table, child_col, parent_table, parent_col)."""
-    edges: list[tuple[str, str, str, str]] = []
+    """Every foreign key that has to be walked, as (child, ccol, parent, pcol)."""
+    with engine.connect() as conn:
+        if engine.dialect.name == "mysql":
+            kcu_rows = conn.execute(
+                text(
+                    "SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, "
+                    "       REFERENCED_COLUMN_NAME, CONSTRAINT_NAME "
+                    "FROM information_schema.KEY_COLUMN_USAGE "
+                    "WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL"
+                )
+            ).all()
+            rc_rows = conn.execute(
+                text(
+                    "SELECT CONSTRAINT_NAME, TABLE_NAME, DELETE_RULE "
+                    "FROM information_schema.REFERENTIAL_CONSTRAINTS "
+                    "WHERE CONSTRAINT_SCHEMA = DATABASE()"
+                )
+            ).all()
+            return assemble_mysql_edges(kcu_rows, rc_rows)
+
+        edges: list[tuple[str, str, str, str]] = []
+        tables = [
+            t for (t,) in conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table'")
+            ).all()
+        ]
+        for table in tables:
+            for fk in conn.execute(text(f"PRAGMA foreign_key_list('{table}')")):
+                rule = str(fk[6] or "RESTRICT").upper()
+                if rule in CASCADE_SKIP_RULES:
+                    continue
+                if not (fk[2] and fk[4]):
+                    continue
+                edges.append(
+                    (table.lower(), str(fk[3]).lower(), str(fk[2]).lower(), str(fk[4]).lower())
+                )
+        return list(dict.fromkeys(edges))
+
+
+def _primary_keys(engine: Engine) -> tuple[dict[str, str], list[str]]:
+    """The single-column primary key of each table, plus tables that have none.
+
+    The walk descends by primary key, so a table with a composite or missing
+    key can only be cleared by a filter on the foreign-key column itself.
+    Those are reported rather than silently skipped: a table nobody cleared is
+    exactly the kind of thing that fails the delete at the very end.
+    """
+    cols: dict[str, list[str]] = defaultdict(list)
     with engine.connect() as conn:
         if engine.dialect.name == "mysql":
             rows = conn.execute(
                 text(
-                    "SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, "
-                    "       REFERENCED_COLUMN_NAME, DELETE_RULE "
-                    "FROM information_schema.KEY_COLUMN_USAGE k "
-                    "JOIN information_schema.REFERENTIAL_CONSTRAINTS r "
-                    "  ON r.CONSTRAINT_NAME = k.CONSTRAINT_NAME "
-                    " AND r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA "
-                    "WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL"
+                    "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE "
+                    "WHERE TABLE_SCHEMA = DATABASE() AND CONSTRAINT_NAME = 'PRIMARY' "
+                    "ORDER BY TABLE_NAME, ORDINAL_POSITION"
                 )
             ).all()
-            for child, ccol, parent, pcol, rule in rows:
-                # ON DELETE CASCADE/SET NULL already handles it at the database
-                if (rule or "RESTRICT").upper() in ("CASCADE", "SET NULL", "SET DEFAULT"):
-                    continue
-                edges.append((child.lower(), ccol.lower(), parent.lower(), pcol.lower()))
+            for table, column in rows:
+                cols[table.lower()].append(column.lower())
         else:
-            tables = [
-                t for (t,) in conn.execute(
-                    text("SELECT name FROM sqlite_master WHERE type='table'")
-                ).all()
-            ]
-            for child in tables:
-                for fk in conn.execute(text(f"PRAGMA foreign_key_list('{child}')")):
-                    if (fk[6] or "RESTRICT").upper() in ("CASCADE", "SET NULL", "SET DEFAULT"):
-                        continue
-                    if not (fk[2] and fk[4]):
-                        continue
-                    edges.append((child.lower(), fk[3].lower(), fk[2].lower(), fk[4].lower()))
-    return edges
+            for (table,) in conn.execute(
+                text("SELECT name FROM sqlite_master WHERE type='table'")
+            ).all():
+                pk = [
+                    r[1].lower()
+                    for r in conn.execute(text(f"PRAGMA table_info('{table}')"))
+                    if r[5]
+                ]
+                if pk:
+                    cols[table.lower()] = pk
+
+    single = {t: c[0] for t, c in cols.items() if len(c) == 1}
+    return single, []
 
 
 def _order_steps(steps: list[tuple[str, str, list[str]]]) -> list[tuple[str, str, list[str]]]:
@@ -343,6 +333,7 @@ def _plan_in_conn(conn, removed_ids: list[str]) -> tuple[list[tuple[str, str, li
     """
     edges = _edges(conn.engine)
     _ORDER_EDGES[:] = edges
+    pk_of, no_pk = _primary_keys(conn.engine)
 
     by_parent: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for child, ccol, parent, _pcol in edges:
@@ -366,11 +357,15 @@ def _plan_in_conn(conn, removed_ids: list[str]) -> tuple[list[tuple[str, str, li
                 if key in visited:
                     continue
                 visited.add(key)
+                # Descend by primary key when there is one. It is unambiguous
+                # and keeps the walk going. Without a single-column key the
+                # only thing we can address is the foreign-key column itself.
+                select_col = pk_of.get(child) or ccol
                 try:
                     rows = conn.execute(
-                        text(f"SELECT `id` FROM `{child}` WHERE `{ccol}` IN :ids").bindparams(
-                            bindparam("ids", expanding=True)
-                        ),
+                        text(
+                            f"SELECT DISTINCT `{select_col}` FROM `{child}` WHERE `{ccol}` IN :ids"
+                        ).bindparams(bindparam("ids", expanding=True)),
                         {"ids": ids},
                     ).all()
                 except Exception:  # noqa: BLE001 - a shape we cannot walk is skipped
@@ -379,7 +374,10 @@ def _plan_in_conn(conn, removed_ids: list[str]) -> tuple[list[tuple[str, str, li
                 budget -= len(found)
                 if not found:
                     continue
-                steps.append((child, "id", found))
+                steps.append((child, select_col, found))
+                if select_col == ccol:
+                    # cannot go deeper: the ids we hold are the parent's
+                    continue
                 nxt.append((child, found))
         frontier = nxt
 

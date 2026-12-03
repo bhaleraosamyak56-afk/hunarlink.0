@@ -550,3 +550,117 @@ def test_prune_users_keeps_the_admin_and_the_artisans(tmp_path):
 
 def _run_script(db_path, name, *args):
     return _run_script_at(db_path, name, *args)
+
+
+# --------------------------------------------------------------------------
+# The MySQL foreign-key reader. This path used to be wrong in a way no
+# SQLite test could see: it joined the two information_schema views in one
+# SQL statement and selected an unqualified TABLE_NAME, which both views
+# have, so MySQL and TiDB rejected the whole script with error 1052. The
+# join now happens in Python, so it can be tested without a MySQL server --
+# which matters, because the integration job that would otherwise cover it
+# is failing for unrelated reasons and cannot be relied on.
+# --------------------------------------------------------------------------
+def test_mysql_edges_join_does_not_send_an_ambiguous_table_name():
+    import ast
+
+    source = Path(__file__).resolve().parents[1] / "scripts" / "prune_users.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+
+    # Only the SQL actually handed to the driver counts; the docstrings talk
+    # about the old query deliberately.
+    statements = [
+        node.args[0].value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "text"
+        and node.args
+        and isinstance(node.args[0], ast.Constant)
+        and isinstance(node.args[0].value, str)
+    ]
+    assert statements, "expected the script to build its SQL with text(...)"
+
+    joined = [q for q in statements if "information_schema.KEY_COLUMN_USAGE" in q]
+    assert joined, "expected the MySQL foreign-key query"
+    for query in joined:
+        # joining the two views in SQL is what produced the 1052 ambiguity
+        assert "information_schema.REFERENTIAL_CONSTRAINTS" not in query, query
+
+    # the reader still needs both views, just not in one statement
+    assert any("REFERENTIAL_CONSTRAINTS" in q for q in statements)
+
+
+def test_no_script_joins_the_two_information_schema_views():
+    """The 1052 bug was copy-pasted into the catalogue script too.
+
+    Reading foreign keys by joining KEY_COLUMN_USAGE to
+    REFERENTIAL_CONSTRAINTS and selecting TABLE_NAME fails on MySQL and TiDB
+    alike. Every script that needs both views has to read them separately.
+    """
+    import ast
+
+    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    offenders = []
+    for path in sorted(scripts.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "text"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+            ):
+                continue
+            query = " ".join(node.args[0].value.split())
+            if "KEY_COLUMN_USAGE" in query and "REFERENTIAL_CONSTRAINTS" in query:
+                offenders.append(f"{path.name}: {query[:80]}")
+
+    assert not offenders, "ambiguous information_schema join:\n" + "\n".join(offenders)
+
+
+def test_mysql_edges_are_assembled_with_their_delete_rules():
+    from scripts.prune_users import assemble_mysql_edges
+
+    kcu = [
+        ("users", "id", None, None, "PRIMARY"),                   # not a foreign key
+        ("seller_profiles", "user_id", "users", "id", "fk_prof"), # restrict
+        ("wishlists", "user_id", "users", "id", "fk_wish"),       # cascade
+        ("audit_log", "actor_id", "users", "id", "fk_audit"),     # set null
+        ("orders", "buyer_id", "users", "id", "fk_ord"),          # no rule row
+    ]
+    rc = [
+        ("fk_prof", "seller_profiles", "RESTRICT"),
+        ("fk_wish", "wishlists", "CASCADE"),
+        ("fk_audit", "audit_log", "SET NULL"),
+    ]
+
+    edges = assemble_mysql_edges(kcu, rc)
+
+    assert ("seller_profiles", "user_id", "users", "id") in edges
+    # a cascade row still has to be walked: it can carry RESTRICT children
+    assert ("wishlists", "user_id", "users", "id") in edges
+    # set null keeps the row, so nothing beneath it may be deleted
+    assert ("audit_log", "actor_id", "users", "id") not in edges
+    # a key with no rule row is treated as RESTRICT, the safe default
+    assert ("orders", "buyer_id", "users", "id") in edges
+    assert len(edges) == 3
+
+
+def test_mysql_edges_tolerate_view_case_and_duplicates():
+    from scripts.prune_users import assemble_mysql_edges
+
+    kcu = [
+        ("Users", "id", "Users", "id", "fk_self"),
+        ("wishlists", "user_id", "users", "id", "fk_wish"),
+        ("wishlists", "user_id", "users", "id", "fk_wish"),
+    ]
+    rc = [("FK_WISH", "WISHLISTS", "cascade")]
+
+    edges = assemble_mysql_edges(kcu, rc)
+
+    # matched case-insensitively, and the repeated column collapsed
+    assert edges.count(("wishlists", "user_id", "users", "id")) == 1
+    assert ("users", "id", "users", "id") in edges
