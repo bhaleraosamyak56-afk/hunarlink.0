@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { srcSetFor, hdSrcFor } from '../../data/imageVariants.js';
 import { useNavigate } from 'react-router-dom';
 import useReducedMotion from '../../hooks/useReducedMotion.js';
@@ -59,18 +59,70 @@ const BENTO = [
 
 export default function HeroSection() {
   const navigate = useNavigate();
-  const { openModal, openDrawer, productById } = useStore();
-
-  /* The price and UUID on each feature card are resolved from the live DB catalogue. */
-  const featurePrice = productById(BENTO[0].id)?.price;
-  const openBentoProduct = (legacyCode) => {
-    const match = productById(legacyCode);
-    const targetId = match ? match.id : legacyCode;
-    navigate(`/product?id=${encodeURIComponent(targetId)}`);
-  };
+  const { openModal, openDrawer, productById, catalogue, artisans, dbSyncStatus } = useStore();
   const [place, setPlace] = useState(0);
-
+  const [featureIndex, setFeatureIndex] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
   const reducedMotion = useReducedMotion();
+
+  const liveFeatures = useMemo(() => {
+    const seenImages = new Set();
+    return catalogue
+      .filter((product) => product?.id && product?.title && product?.image)
+      .filter((product) => {
+        const imageKey = String(product.image).trim();
+        if (!imageKey || seenImages.has(imageKey)) return false;
+        seenImages.add(imageKey);
+        return true;
+      })
+      .map((product) => ({
+        id: product.id,
+        image: product.image,
+        alt: product.title,
+        pill: `${product.giStatus === 'GI_VERIFIED' ? 'GI Verified · ' : ''}${product.guildLabel || 'Valley Craft'}`,
+        kicker: `${product.artisan || 'Verified Artisan'} · ${product.district || 'Jammu & Kashmir'}`,
+        name: product.title,
+        price: product.price
+      }));
+  }, [catalogue]);
+
+  const featurePool = useMemo(() => {
+    if (liveFeatures.length >= 3) return liveFeatures;
+    return BENTO.map((item) => {
+      const product = productById(item.id);
+      return product
+        ? {
+            id: product.id,
+            image: product.image || `assets/${item.img}`,
+            alt: product.title || item.alt,
+            pill: product.guildLabel || item.pill,
+            kicker: `${product.artisan || item.kicker} · ${product.district || 'Jammu & Kashmir'}`,
+            name: product.title || item.name,
+            price: product.price
+          }
+        : { ...item, image: `assets/${item.img}` };
+    });
+  }, [liveFeatures, productById]);
+
+  const visibleFeatures = Array.from({ length: 3 }, (_, slot) =>
+    featurePool[(featureIndex + slot) % featurePool.length]
+  );
+  const openBentoProduct = (id) => {
+    const match = productById(id);
+    navigate(`/product?id=${encodeURIComponent(match?.id || id)}`);
+  };
+
+  useEffect(() => {
+    setFeatureIndex(0);
+  }, [featurePool.length]);
+
+  useEffect(() => {
+    if (reducedMotion || carouselPaused || featurePool.length <= 3) return undefined;
+    const timer = window.setInterval(() => {
+      setFeatureIndex((index) => (index + 1) % featurePool.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [carouselPaused, featurePool.length, reducedMotion]);
 
   /* The place names rotate every 2.6s. Under prefers-reduced-motion the list
      is a static first entry instead of a loop — the text is already exposed to
@@ -164,25 +216,25 @@ export default function HeroSection() {
             </div>
 
             <div className="hero-artisan-proof">
-              <picture>
-                {srcSetFor('assets/image_1.jpg') && (
-                  <>
-                    <source type="image/avif" srcSet={srcSetFor('assets/image_1.jpg', 'avif')} sizes="120px" />
-                    <source type="image/webp" srcSet={srcSetFor('assets/image_1.jpg')} sizes="120px" />
-                  </>
-                )}
-                <img
-                  src={asset('assets/image_1.jpg')}
-                  alt="Registered Kashmiri Artisans"
-                  className="proof-thumb"
-                  width="54"
-                  height="34"
-                loading="eager" decoding="async" />
-              </picture>
+              <img
+                src={artisans[0]?.portrait_url || asset('assets/image_1.jpg')}
+                alt="Featured HunarLink artisan"
+                className="proof-thumb"
+                width="66"
+                height="48"
+                loading="lazy"
+                decoding="async"
+              />
               <div>
-                <div className="proof-title">2,400+ Registered Artisans</div>
+                <div className="proof-title">
+                  {dbSyncStatus === 'ready'
+                    ? `${artisans.length} Featured Artisans`
+                    : dbSyncStatus === 'loading'
+                      ? 'Loading artisan directory…'
+                      : 'Meet Featured Artisans'}
+                </div>
                 <div className="proof-sub">
-                  Direct payout to geo-verified workshops across Srinagar, Budgam &amp; Anantnag
+                  Meet verified makers and workshops across Jammu &amp; Kashmir
                 </div>
               </div>
             </div>
@@ -190,57 +242,49 @@ export default function HeroSection() {
           </div>
 
           <div className="hero-bento">
-            {BENTO.map((b) => (
-              <button
-                type="button"
-                key={b.id}
-                className={`bento-card${b.main ? ' bento-main' : ''}`}
-                onClick={() => openBentoProduct(b.id)}
-              >
-                {/* Full-HD WebP srcSet with Retina-aware sizes so the hero
-                    centerpiece and flanking craft cards render razor-sharp. */}
-                <picture>
-                  {srcSetFor(`assets/${b.img}`) && (
-                    <>
-                      <source
-                        type="image/avif"
-                        srcSet={srcSetFor(`assets/${b.img}`, 'avif')}
-                        sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
-                      />
-                      <source
-                        type="image/webp"
-                        srcSet={srcSetFor(`assets/${b.img}`)}
-                        sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
-                      />
-                    </>
-                  )}
-                  {/* The main card is preloaded from index.html with the same
-                      imagesrcset/imagesizes, so the browser reuses that
-                      request. The match only holds if the <img> and the
-                      preload agree on fetchpriority — otherwise the preload is
-                      ignored and the file is fetched a second time. */}
-                  <img
-                    src={asset(`assets/${b.img}`)}
-                    alt={b.alt}
-                    width={b.main ? '640' : '320'}
-                    height={b.main ? '300' : '210'}
-                    loading={b.main ? 'eager' : 'lazy'}
-                    decoding={b.main ? 'sync' : 'async'}
-                    fetchPriority={b.main ? 'high' : undefined}
-                  />
-                </picture>
-                <div className="bento-overlay">
-                  <span className="bento-top-pill">
-                    {b.pill}
-                    {b.main && featurePrice ? ` \u2022 ${formatINR(featurePrice)}` : ''}
-                  </span>
-                  <div>
-                    <span className="bento-kicker">{b.kicker}</span>
-                    <div className="bento-name">{b.name}</div>
+            {visibleFeatures.map((b, slot) => {
+              const webpSrcSet = srcSetFor(b.image);
+              const avifSrcSet = srcSetFor(b.image, 'avif');
+              const isMain = slot === 0;
+              return (
+                <button
+                  type="button"
+                  key={`feature-slot-${slot}`}
+                  className={`bento-card${isMain ? ' bento-main' : ''}`}
+                  onClick={() => openBentoProduct(b.id)}
+                  onMouseEnter={() => setCarouselPaused(true)}
+                  onMouseLeave={() => setCarouselPaused(false)}
+                  onFocus={() => setCarouselPaused(true)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setCarouselPaused(false);
+                  }}
+                  aria-label={`View ${b.name}`}
+                >
+                  <picture key={`${b.id}-${b.image}`} className="bento-picture">
+                    {avifSrcSet && <source type="image/avif" srcSet={avifSrcSet} sizes={isMain ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'} />}
+                    {webpSrcSet && <source type="image/webp" srcSet={webpSrcSet} sizes={isMain ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'} />}
+                    <img
+                      src={asset(b.image)}
+                      alt={b.alt}
+                      width={isMain ? '640' : '320'}
+                      height={isMain ? '300' : '210'}
+                      loading={isMain ? 'eager' : 'lazy'}
+                      decoding="async"
+                      fetchPriority={isMain ? 'high' : undefined}
+                    />
+                  </picture>
+                  <div className="bento-overlay">
+                    <span className="bento-top-pill">
+                      {b.pill}{b.price ? ` · ${formatINR(b.price)}` : ''}
+                    </span>
+                    <div>
+                      <span className="bento-kicker">{b.kicker}</span>
+                      <div className="bento-name">{b.name}</div>
+                    </div>
                   </div>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -252,8 +296,8 @@ export default function HeroSection() {
           >
             <div className="trust-icon-box"><IconBadgeCheck size={16} /></div>
             <div>
-              <div className="trust-value">2,400+</div>
-              <div className="trust-label">Direct Valley Artisans</div>
+              <div className="trust-value">{dbSyncStatus === 'ready' ? artisans.length : '—'}</div>
+              <div className="trust-label">Featured Valley Artisans</div>
             </div>
           </button>
 

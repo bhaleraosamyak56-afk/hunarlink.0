@@ -4,6 +4,7 @@ import './styles/utilities.css';
 import './styles/craft.css';
 import './styles/widget.css';
 import './styles/header-hero.css';
+import './styles/voice-storefront-polish.css';
 
 import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
