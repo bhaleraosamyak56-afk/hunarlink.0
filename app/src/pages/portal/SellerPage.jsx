@@ -941,6 +941,9 @@ export default function SellerPage() {
             </a>
             <a href={appHref('/auth?mode=register&role=artisan')} className="btn-gold pages-portal-sellerpage-static-001" >Complete Seller Registration &amp; Verification
             </a>
+            <a href={appHref('/artisan-card')} className="btn-outline pages-portal-sellerpage-static-001" >
+              Don&rsquo;t have an Artisan Card yet? See what you need →
+            </a>
             <a href={appHref('/')} className="btn-outline pages-portal-sellerpage-static-001" >
               ← Back to HunarLink Marketplace
             </a>

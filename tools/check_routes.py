@@ -30,6 +30,7 @@ ROUTES = [
     PREFIX + "/category/walnut",
     PREFIX + "/category/silk-rugs",
     PREFIX + "/artisans",
+    PREFIX + "/artisan-card",
     PREFIX + "/category/not-a-craft",
     PREFIX + "/index.html",
     PREFIX + "/user-portal/login.html",

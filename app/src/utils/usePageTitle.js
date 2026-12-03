@@ -44,7 +44,9 @@ const TITLES = {
   '/privacy': 'Privacy & DPDP Promise',
   '/terms': 'Terms of Service',
   '/returns-policy': 'Returns & Refunds SLA',
-  '/shipping-policy': 'Insured Shipping Policy'
+  '/shipping-policy': 'Insured Shipping Policy',
+  '/artisan-card': 'Getting your Artisan Card',
+  '/artisan-card.html': 'Getting your Artisan Card'
 };
 
 export default function usePageTitle() {
