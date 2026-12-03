@@ -112,31 +112,40 @@
   background-color: var(--forest-50);
 }
 
+/* The artisan proof badge. It was 0.8rem over 0.7rem on a 54x34 thumbnail,
+   which is small enough that the sub-line becomes unreadable at a glance --
+   and it is the one line carrying the credibility claim. Sized up, given a
+   minimum width so the two lines do not raggedly wrap, and the thumbnail
+   takes the height of the text rather than dictating it. */
 .hero-artisan-proof {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 14px 8px 8px;
-  background: rgba(255, 255, 255, 0.78);
+  gap: 14px;
+  padding: 12px 18px 12px 12px;
+  background: rgba(255, 255, 255, 0.88);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
+  max-width: 30rem;
 }
 
 .proof-thumb {
-  width: 54px;
-  height: 34px;
-  border-radius: 6px;
+  width: 72px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-radius: 8px;
   object-fit: cover;
 }
 
 .proof-title {
-  font-size: 0.8rem;
+  font-size: 1rem;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--forest-900);
 }
 
 .proof-sub {
-  font-size: 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.4;
   color: var(--text-500);
 }
 
@@ -162,11 +171,36 @@
   grid-column: 1 / -1;
 }
 
+/* The collage cross-fades every five seconds. React remounts this element on
+   each change (keyed on the cycle), so the animation replays each time and the
+   photograph fades in over the card instead of snapping. */
+.bento-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: bento-fade 0.9s ease both;
+}
+
+@keyframes bento-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* The hover zoom lives on the image; the fade lives on the picture wrapper, so
+   the two transforms do not fight over the same element. */
 .bento-card img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   transition: transform 0.45s ease;
+}
+
+/* Respect the setting rather than animating regardless. The hero already drops
+   its rotation under this preference; the fade follows. */
+@media (prefers-reduced-motion: reduce) {
+  .bento-shot {
+    animation: none;
+  }
 }
 
 .bento-card:hover img {
