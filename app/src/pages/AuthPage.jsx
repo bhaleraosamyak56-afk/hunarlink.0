@@ -1376,6 +1376,12 @@ export default function AuthPage() {
                     <span className="pages-authpage-static-015" >
                       Sent directly to private DB storage for Admin verification before activating your artisan profile.
                     </span>
+                    <Link
+                      to="/artisan-card"
+                      className="pages-authpage-static-051"
+                    >
+                      Don&rsquo;t have an Artisan Card yet? See how to get one &rarr;
+                    </Link>
                   </div>
                 )}
 

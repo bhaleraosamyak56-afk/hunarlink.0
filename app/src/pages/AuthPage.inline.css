@@ -96,6 +96,30 @@
   margin-top: 0.28rem;
 }
 
+/* "Don't have an Artisan Card yet?" — under the required Pehchan card
+   upload. Deliberately an inline link rather than another button: it sits
+   beside a required field and should read as help, not as an alternative
+   way to finish the form. */
+.pages-authpage-static-051.pages-authpage-static-051 {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-pdp-forest);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pages-authpage-static-051.pages-authpage-static-051:hover {
+  color: var(--color-legacy-0b3a26);
+}
+
+.pages-authpage-static-051.pages-authpage-static-051:focus-visible {
+  outline: 2px solid var(--color-legacy-0b3a26);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 .pages-authpage-static-016.pages-authpage-static-016 {
   display: flex;
   align-items: center;
