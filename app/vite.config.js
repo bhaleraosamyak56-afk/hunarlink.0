@@ -68,7 +68,9 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react(), baseUrlInPublicFiles(rootBase), ...(adminPreviewEntry ? [adminPreviewEntry] : [])],
     base: rootBase,
     build: {
-      outDir: atRoot ? '../dist' : '../react',
+      // Vercel's project root is `app`, so its output must remain inside that
+      // root. Other deployments retain the repository-level `react` artifact.
+      outDir: atRoot ? '../dist' : process.env.VERCEL ? 'dist' : '../react',
       emptyOutDir: true,
       chunkSizeWarningLimit: 1200,
       rollupOptions: {
