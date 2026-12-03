@@ -26,13 +26,19 @@ const PLACES = [
   'Pashmina \u00b7 Walnut \u00b7 Kani'
 ];
 
+/* Each collage card cross-fades through a small pool of photographs. The pool
+   for a card starts with its own image and then borrows from the other hero
+   assets, so the hero always shows all six of them rather than the same three
+   forever. Everything here is a file that exists under assets/ with a matching
+   entry in the generated imageVariants manifest; adding a name that is not on
+   disk means a card that fades to a broken image. */
 const BENTO = [
   /* `id` must match a row in the seed dataset, because the card links straight
      to /product?id=<id> and resolves its price from the live catalogue. These
      were pointing at the old 96-product SKUs, which no longer exist. */
   {
     id: 'hl-gi-02',
-    img: 'image_2.jpg',
+    imgs: ['image_2.jpg', 'image_5.jpg'],
     alt: 'Kani Shawl',
     main: true,
     pill: 'GI Certified \u00b7 Kani',
@@ -41,7 +47,7 @@ const BENTO = [
   },
   {
     id: 'hl-gi-12',
-    img: 'image_3.jpg',
+    imgs: ['image_3.jpg', 'image_6.jpg'],
     alt: 'Kashmir Walnut Wood Carving',
     pill: 'GI Walnut',
     kicker: '300-Yr Seasoned Timber',
@@ -49,13 +55,16 @@ const BENTO = [
   },
   {
     id: 'hl-gi-17',
-    img: 'image_4.jpg',
+    imgs: ['image_4.jpg', 'image_1.jpg'],
     alt: 'Kashmir Paper Machie',
     pill: '24K Naqash',
     kicker: 'Hand-Painted Lacquer',
     name: 'Kashmir Paper Machie'
   }
 ];
+
+/* How long each photograph holds before the card cross-fades to the next. */
+const SLIDE_MS = 5000;
 
 export default function HeroSection() {
   const navigate = useNavigate();
@@ -69,6 +78,14 @@ export default function HeroSection() {
     navigate(`/product?id=${encodeURIComponent(targetId)}`);
   };
   const [place, setPlace] = useState(0);
+  /* Which photograph each collage card is currently showing. One index shared
+     by all three, so the collage changes together instead of three images
+     flicking at unrelated moments. */
+  const [slide, setSlide] = useState(0);
+  /* Bumped on every change so React remounts the <img>. Reusing the element
+     would swap the pixels with no transition; remounting lets the CSS fade
+     the incoming photograph in. */
+  const [fadeKey, setFadeKey] = useState(0);
 
   const reducedMotion = useReducedMotion();
 
@@ -81,6 +98,20 @@ export default function HeroSection() {
       return undefined;
     }
     const t = setInterval(() => setPlace((i) => (i + 1) % PLACES.length), 2600);
+    return () => clearInterval(t);
+  }, [reducedMotion]);
+
+  /* Five seconds per photograph, cycling the collage. Suppressed under
+     prefers-reduced-motion: the point of that setting is that things stop
+     moving, so each card simply keeps its first image. */
+  useEffect(() => {
+    if (reducedMotion) return undefined;
+    const longest = Math.max(...BENTO.map((b) => b.imgs.length));
+    if (longest < 2) return undefined;
+    const t = setInterval(() => {
+      setSlide((i) => i + 1);
+      setFadeKey((k) => k + 1);
+    }, SLIDE_MS);
     return () => clearInterval(t);
   }, [reducedMotion]);
 
@@ -190,37 +221,44 @@ export default function HeroSection() {
           </div>
 
           <div className="hero-bento">
-            {BENTO.map((b) => (
+            {BENTO.map((b) => {
+              const shot = b.imgs[slide % b.imgs.length];
+              return (
               <button
                 type="button"
                 key={b.id}
                 className={`bento-card${b.main ? ' bento-main' : ''}`}
                 onClick={() => openBentoProduct(b.id)}
               >
-                {/* Full-HD WebP srcSet with Retina-aware sizes so the hero
-                    centerpiece and flanking craft cards render razor-sharp. */}
-                <picture>
-                  {srcSetFor(`assets/${b.img}`) && (
+                {/* One <picture> per card, keyed on the cycle so React builds
+                    a fresh element for each photograph. Reusing it would swap
+                    the pixels with no transition; remounting lets the fade-in
+                    on .bento-shot play. Nested <picture> would be invalid HTML,
+                    so the sources live here rather than in a wrapper.
+
+                    The main card is preloaded from index.html with the same
+                    imagesrcset/imagesizes, so the browser reuses that request
+                    on first paint. That match only holds if the <img> and the
+                    preload agree on fetchpriority, otherwise the file is
+                    fetched twice -- which is why only the main card keeps
+                    eager/high and the rest stay lazy. */}
+                <picture className="bento-shot" key={`${b.id}-${fadeKey}`}>
+                  {srcSetFor(`assets/${shot}`) && (
                     <>
                       <source
                         type="image/avif"
-                        srcSet={srcSetFor(`assets/${b.img}`, 'avif')}
+                        srcSet={srcSetFor(`assets/${shot}`, 'avif')}
                         sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
                       />
                       <source
                         type="image/webp"
-                        srcSet={srcSetFor(`assets/${b.img}`)}
+                        srcSet={srcSetFor(`assets/${shot}`)}
                         sizes={b.main ? '(max-width: 760px) 100vw, 52vw' : '(max-width: 760px) 50vw, 32vw'}
                       />
                     </>
                   )}
-                  {/* The main card is preloaded from index.html with the same
-                      imagesrcset/imagesizes, so the browser reuses that
-                      request. The match only holds if the <img> and the
-                      preload agree on fetchpriority — otherwise the preload is
-                      ignored and the file is fetched a second time. */}
                   <img
-                    src={asset(`assets/${b.img}`)}
+                    src={asset(`assets/${shot}`)}
                     alt={b.alt}
                     width={b.main ? '640' : '320'}
                     height={b.main ? '300' : '210'}
@@ -240,7 +278,8 @@ export default function HeroSection() {
                   </div>
                 </div>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
 

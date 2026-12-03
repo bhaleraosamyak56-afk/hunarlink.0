@@ -209,9 +209,10 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-500) 22%, transparent);
 }
 
+/* Sizes live in base/02-home-sections.css because this file loads last;
+   anything set here wins. Only colours and radii belong in this layer. */
 .hero-artisan-proof {
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  gap: 14px;
   border-color: var(--color-border);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--color-surface) 90%, transparent);
