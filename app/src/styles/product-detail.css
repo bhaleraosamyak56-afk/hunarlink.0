@@ -112,3 +112,70 @@
   color: var(--color-pdp-secondary);
   font-size: var(--font-size-pdp-small);
 }
+
+/* Product page visual cleanup: calmer spacing, fewer competing card edges,
+   and a clearer hierarchy between the craft, price, and purchase actions. */
+.pdp-showcase-container {
+  max-width: min(1320px, 94vw);
+  margin-top: clamp(16px, 2vw, 28px);
+  margin-bottom: clamp(28px, 4vw, 48px);
+}
+
+.pdp-showcase-grid {
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  gap: clamp(24px, 3vw, 40px);
+}
+
+.pdp-thumbnails-strip { gap: 8px; margin-top: 10px; }
+.pdp-thumb-card { border-width: 1px; border-radius: 8px; }
+.pdp-thumb-img { height: clamp(48px, 5.2vw, 68px); }
+.pdp-thumb-caption { font-size: 0.58rem; letter-spacing: 0.035em; padding: 4px 2px; }
+.pdp-pills-row { gap: 6px; margin-bottom: 8px; }
+.pdp-badge-pill { font-size: 0.64rem; letter-spacing: 0.045em; padding: 4px 9px; }
+.pdp-title { font-size: clamp(2rem, 3vw, 2.45rem); line-height: 1.08; margin: 2px 0 4px; }
+.pdp-subtitle { font-size: 1.08rem; margin-bottom: 14px; }
+.pdp-artisan-box { padding: 11px 14px; border-radius: 12px; margin-bottom: 17px; }
+.pdp-artisan-avatar-img { width: 44px; height: 44px; }
+.pdp-artisan-profile { gap: 11px; }
+.pdp-artisan-eyebrow { font-size: 0.62rem; }
+.pdp-artisan-fullname { font-size: 1.12rem; }
+.pdp-artisan-location { font-size: 0.72rem; }
+.pdp-artisan-exp-pill { font-size: 0.68rem; padding: 4px 9px; }
+.pdp-artisan-open { font-size: 0.68rem; }
+.pdp-price-wrap { margin-bottom: 12px; }
+.pdp-price-eyebrow { font-size: 0.64rem; letter-spacing: 0.07em; }
+.pdp-price-main { font-size: clamp(1.85rem, 2.8vw, 2.2rem); }
+.pdp-price-row { gap: 10px; }
+.pdp-price-mrp { font-size: 0.95rem; }
+.pdp-price-discount { font-size: 0.72rem; padding: 4px 8px; }
+.pdp-price-note { max-width: 62ch; font-size: 0.78rem; line-height: 1.5; }
+.pdp-narrative { margin: 0 0 14px; font-size: 0.84rem; line-height: 1.55; }
+.pdp-specs-grid { gap: 8px; margin-bottom: 16px; }
+.pdp-spec-box { background: #FBFAF7; border-color: #EEE9E0; border-radius: 10px; padding: 10px 12px; }
+.pdp-spec-label { font-size: 0.61rem; margin-bottom: 3px; }
+.pdp-spec-val { font-size: 0.79rem; }
+.pdp-cta-row { gap: 10px; margin-bottom: 16px; }
+.pdp-trust-grid { gap: 8px; }
+.pdp-trust-tile { background: rgba(255, 255, 255, 0.72); border-color: #EEE9E0; border-radius: 10px; padding: 10px 8px; }
+.pdp-trust-tile-title { font-size: 0.72rem; }
+.pdp-trust-tile-desc { font-size: 0.65rem; }
+.pdp-reviews-section { margin-top: 20px; }
+.pdp-reviews-card { border-color: #EEE9E0; border-radius: 14px; box-shadow: 0 6px 20px rgba(17, 42, 32, 0.035); }
+
+@media (max-width: 980px) {
+  .pdp-showcase-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .pdp-gallery-col, .pdp-details-col { max-width: 760px; width: 100%; margin-inline: auto; }
+}
+
+@media (max-width: 640px) {
+  .pdp-showcase-container { max-width: 100%; margin: 12px auto 28px; padding-inline: 16px; }
+  .pdp-showcase-grid { gap: 20px; }
+  .pdp-pills-row { margin-bottom: 6px; }
+  .pdp-artisan-box { align-items: flex-start; gap: 8px; padding: 10px; }
+  .pdp-artisan-location { max-width: 34ch; }
+  .pdp-artisan-right { gap: 5px; }
+  .pdp-specs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pdp-trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pdp-cta-row { flex-direction: row; align-items: stretch; }
+  .pdp-cta-row > button { min-width: 0; padding-inline: 10px; font-size: 0.72rem; }
+}
