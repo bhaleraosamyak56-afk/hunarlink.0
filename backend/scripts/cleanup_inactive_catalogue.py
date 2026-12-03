@@ -166,24 +166,35 @@ class Graph:
                     )
                 ).scalars().all()
                 self.exists = {t.lower() for t in tables}
-                rows = conn.execute(
+                # Read the two views separately and join them in Python.
+                # Selecting an unqualified TABLE_NAME across this join is a
+                # 1052 ambiguity error on both MySQL and TiDB, because both
+                # views expose that column.
+                kcu_rows = conn.execute(
                     text(
-                        """
-                        SELECT k.TABLE_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_NAME,
-                               r.DELETE_RULE
-                        FROM information_schema.KEY_COLUMN_USAGE k
-                        JOIN information_schema.REFERENTIAL_CONSTRAINTS r
-                          ON r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
-                         AND r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA
-                        WHERE k.TABLE_SCHEMA = DATABASE()
-                          AND k.REFERENCED_TABLE_NAME IS NOT NULL
-                        """
+                        "SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, "
+                        "       CONSTRAINT_NAME "
+                        "FROM information_schema.KEY_COLUMN_USAGE "
+                        "WHERE TABLE_SCHEMA = DATABASE() "
+                        "  AND REFERENCED_TABLE_NAME IS NOT NULL"
                     )
                 ).all()
-                for table, column, parent, rule in rows:
-                    table, parent = table.lower(), parent.lower()
+                rc_rows = conn.execute(
+                    text(
+                        "SELECT CONSTRAINT_NAME, TABLE_NAME, DELETE_RULE "
+                        "FROM information_schema.REFERENTIAL_CONSTRAINTS "
+                        "WHERE CONSTRAINT_SCHEMA = DATABASE()"
+                    )
+                ).all()
+                rules = {
+                    (str(c).lower(), str(t).lower()): str(r or "RESTRICT").upper()
+                    for c, t, r in rc_rows
+                }
+                for table, column, parent, constraint in kcu_rows:
+                    table, parent = str(table).lower(), str(parent).lower()
+                    rule = rules.get((str(constraint).lower(), table), "RESTRICT")
                     self.children[parent].append((table, column))
-                    self.rules[(table, column)] = (rule or "RESTRICT").upper()
+                    self.rules[(table, column)] = rule
             else:
                 tables = conn.execute(
                     text("SELECT name FROM sqlite_master WHERE type='table'")
