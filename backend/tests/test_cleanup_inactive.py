@@ -114,6 +114,16 @@ def _add_one_order(db) -> None:
     db.commit()
 
 
+def _run_script_at(db_path: Path, name: str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(BACKEND / "scripts" / name), *args],
+        cwd=BACKEND,
+        capture_output=True,
+        text=True,
+        env={"DATABASE_URL": f"sqlite:///{db_path}", "PATH": "/usr/bin:/bin"},
+    )
+
+
 def _run(db_path: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
@@ -490,3 +500,53 @@ def test_reset_empties_the_catalogue_and_can_be_re_seeded(tmp_path):
         assert c.execute(
             text("SELECT COUNT(*) FROM seller_profiles WHERE profile_status = 'ACTIVE'")
         ).scalar() == 6
+
+
+def test_prune_users_keeps_the_admin_and_the_artisans(tmp_path):
+    """The two classes of account that must survive a user prune.
+
+    An admin account with no ADMIN grant is unreachable, and an artisan whose
+    user row is gone cannot sign in -- so the prune has to keep both, and the
+    rows that point at them (credentials, profiles, roles) with them.
+    """
+    db = _seeded_copy(tmp_path / "prune.db")
+
+    from scripts.create_admin_account import upsert_admin
+    from sqlalchemy.orm import Session
+
+    engine = create_engine(f"sqlite:///{db}")
+    with Session(engine) as session:
+        upsert_admin(session, "admin@example.com", "adminpass123", "Test Admin", "sqlite")
+        session.commit()
+
+    with engine.connect() as c:
+        before_users = c.execute(text("SELECT COUNT(*) FROM users")).scalar()
+        before_profiles = c.execute(
+            text("SELECT COUNT(*) FROM seller_profiles WHERE profile_status = 'ACTIVE'")
+        ).scalar()
+        assert before_users > before_profiles, "the fixture needs an account to prune"
+
+    result = _run_script(db, "prune_users.py", "--commit")
+    assert result.returncode == 0, result.stderr
+    assert "All statements ran in one transaction" in result.stdout
+
+    with engine.connect() as c:
+        users = c.execute(text("SELECT COUNT(*) FROM users")).scalar()
+        admins = c.execute(
+            text("SELECT COUNT(*) FROM users WHERE account_role = 'ADMIN'")
+        ).scalar()
+        profiles = c.execute(
+            text("SELECT COUNT(*) FROM seller_profiles WHERE profile_status = 'ACTIVE'")
+        ).scalar()
+        creds = c.execute(text("SELECT COUNT(*) FROM admin_credentials")).scalar()
+        roles = c.execute(text("SELECT COUNT(*) FROM user_role_assignments")).scalar()
+
+    assert admins == 1, "the admin account must survive"
+    assert profiles == before_profiles, "no active artisan may be removed"
+    assert users == before_profiles + 1, "only the admin and the artisans should remain"
+    assert creds == 1, "the admin's password row must survive"
+    assert roles >= 1, "the ADMIN grant must survive"
+
+
+def _run_script(db_path, name, *args):
+    return _run_script_at(db_path, name, *args)
