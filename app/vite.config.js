@@ -63,7 +63,7 @@ export default defineConfig(({ command, mode }) => {
      because every script resolves to a folder that does not exist.
      `npm run build:root` writes the deployable build to ../dist, and
      sync-build.ps1 copies it to the repo root that Pages publishes. */
-  const rootBase = adminPreview || isDevServer ? '/' : atRoot ? '/hunarlink.0/' : '/hunarlink/react/'
+  const rootBase = adminPreview || isDevServer || process.env.VERCEL ? '/' : atRoot ? '/hunarlink.0/' : '/hunarlink/react/'
   return {
     plugins: [react(), baseUrlInPublicFiles(rootBase), ...(adminPreviewEntry ? [adminPreviewEntry] : [])],
     base: rootBase,

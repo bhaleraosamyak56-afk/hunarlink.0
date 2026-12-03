@@ -20,11 +20,9 @@
       name="description"
       content="HunarLink connects verified Jammu &amp; Kashmir master artisans directly with collectors worldwide. GI-certified Pashmina, Kani, walnut wood, silk rugs and papier-mâché, with zero middleman cut."
     />
-    <!-- Social and crawler metadata. usePageMeta.js rewrites title, description,
-         canonical, Open Graph and Twitter tags per route at runtime; these are
-         the pre-hydration defaults, so a crawler that does not run JavaScript
-         still gets a complete, truthful card for the storefront. -->
-    <link rel="canonical" href="%BASE_URL%" />
+    <!-- Social and crawler metadata. usePageMeta.js creates the canonical URL
+         and rewrites route-specific metadata at runtime; these static values
+         provide the storefront defaults before the app hydrates. -->
     <meta property="og:site_name" content="HunarLink" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="HunarLink — GI-Certified Kashmiri Handicrafts Marketplace" />
