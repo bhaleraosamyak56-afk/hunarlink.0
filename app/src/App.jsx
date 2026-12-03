@@ -10,6 +10,7 @@ import WishlistDrawer from './components/WishlistDrawer.jsx';
 import CompareBar from './components/CompareBar.jsx';
 import Toasts from './components/Toasts.jsx';
 import ChatWidget from './components/ChatWidget.jsx';
+import { VoiceAssistant } from './voice-assistant/index.js';
 import CookieConsentBanner from './components/CookieConsentBanner.jsx';
 import AmbientField from './components/AmbientField.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -269,6 +270,7 @@ export default function App() {
       <Toasts />
       <CookieConsentBanner />
       <ChatWidget />
+      <VoiceAssistant />
     </>
   );
 }
