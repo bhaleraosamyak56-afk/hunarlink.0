@@ -217,3 +217,57 @@
     padding: 24px 16px 56px;
   }
 }
+
+/* --- language switcher --- */
+
+.pages-artisancard-static-027.pages-artisancard-static-027 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pages-artisancard-static-028.pages-artisancard-static-028 {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--color-legacy-rgb-ac6b24f1fc);
+  background: var(--color-legacy-fff);
+  color: var(--color-pdp-forest);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pages-artisancard-static-028.is-active.pages-artisancard-static-028 {
+  border-color: var(--color-legacy-0b3a26);
+  background: var(--color-legacy-0b3a26);
+  color: var(--color-legacy-fff);
+}
+
+.pages-artisancard-static-028.pages-artisancard-static-028:hover:not(.is-active) {
+  background: var(--color-legacy-edf5ef);
+}
+
+.pages-artisancard-static-028.pages-artisancard-static-028:focus-visible {
+  outline: 2px solid var(--color-legacy-0b3a26);
+  outline-offset: 2px;
+}
+
+/* --- right-to-left (Kashmiri) ---
+   dir="rtl" mirrors the text, but the document list and the numbered steps
+   rely on padding, which does not mirror on its own. */
+
+[dir='rtl'].pages-artisancard-static-001 .pages-artisancard-static-022 {
+  padding-left: 0;
+  padding-right: 20px;
+}
+
+[dir='rtl'].pages-artisancard-static-001 .pages-artisancard-static-016 {
+  /* the tick badge sits on the right in RTL */
+  flex-direction: row;
+}
+
+[dir='rtl'].pages-artisancard-static-001 .pages-artisancard-static-011 {
+  /* keeps the outward arrow after the label instead of jumping to the left */
+  unicode-bidi: isolate;
+}
