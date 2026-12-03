@@ -87,8 +87,7 @@ export default function HeroSection() {
   }, [catalogue]);
 
   const featurePool = useMemo(() => {
-    if (liveFeatures.length >= 3) return liveFeatures;
-    return BENTO.map((item) => {
+    const fallbackFeatures = BENTO.map((item) => {
       const product = productById(item.id);
       return product
         ? {
@@ -102,6 +101,11 @@ export default function HeroSection() {
           }
         : { ...item, image: `assets/${item.img}` };
     });
+    if (liveFeatures.length >= 3) return liveFeatures;
+    const unusedFallbacks = fallbackFeatures.filter(
+      (fallback) => !liveFeatures.some((live) => live.id === fallback.id || live.image === fallback.image)
+    );
+    return [...liveFeatures, ...unusedFallbacks];
   }, [liveFeatures, productById]);
 
   const visibleFeatures = Array.from({ length: 3 }, (_, slot) =>
@@ -117,10 +121,10 @@ export default function HeroSection() {
   }, [featurePool.length]);
 
   useEffect(() => {
-    if (reducedMotion || carouselPaused || featurePool.length <= 3) return undefined;
+    if (reducedMotion || carouselPaused || featurePool.length <= 1) return undefined;
     const timer = window.setInterval(() => {
       setFeatureIndex((index) => (index + 1) % featurePool.length);
-    }, 6500);
+    }, 4000);
     return () => window.clearInterval(timer);
   }, [carouselPaused, featurePool.length, reducedMotion]);
 
@@ -227,11 +231,11 @@ export default function HeroSection() {
               />
               <div>
                 <div className="proof-title">
-                  {dbSyncStatus === 'ready'
+                  {dbSyncStatus === 'ready' && artisans.length > 0
                     ? `${artisans.length} Featured Artisans`
                     : dbSyncStatus === 'loading'
                       ? 'Loading artisan directory…'
-                      : 'Meet Featured Artisans'}
+                      : 'Discover Valley Artisans'}
                 </div>
                 <div className="proof-sub">
                   Meet verified makers and workshops across Jammu &amp; Kashmir
@@ -296,7 +300,7 @@ export default function HeroSection() {
           >
             <div className="trust-icon-box"><IconBadgeCheck size={16} /></div>
             <div>
-              <div className="trust-value">{dbSyncStatus === 'ready' ? artisans.length : '—'}</div>
+              <div className="trust-value">{dbSyncStatus === 'ready' ? (artisans.length || 'Meet') : '—'}</div>
               <div className="trust-label">Featured Valley Artisans</div>
             </div>
           </button>
