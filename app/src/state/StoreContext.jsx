@@ -562,16 +562,27 @@ export function StoreProvider({ children }) {
   const loadPublicCatalog = useCallback(async () => {
     dispatch({ type: 'db/loading' });
     try {
-      const [rawProducts, rawArtisans] = await Promise.all([
-        fetchCatalogProducts(null, null).catch(() => []),
-        fetchArtisans(null).catch(() => [])
+      const [productsResult, artisansResult] = await Promise.allSettled([
+        fetchCatalogProducts(null, null),
+        fetchArtisans(null)
       ]);
+      if (productsResult.status === 'rejected') throw productsResult.reason;
+      if (!Array.isArray(productsResult.value)) {
+        throw new Error('The catalog endpoint returned an unexpected response.');
+      }
+      const rawArtisans = artisansResult.status === 'fulfilled' && Array.isArray(artisansResult.value)
+        ? artisansResult.value
+        : [];
+      if (artisansResult.status === 'rejected') {
+        console.warn('Could not load the public artisan directory.');
+      }
       dispatch({
         type: 'db/publicLoaded',
-        catalogue: Array.isArray(rawProducts) ? rawProducts.map(mapDbListingToProduct) : [],
-        artisans: Array.isArray(rawArtisans) ? rawArtisans : []
+        catalogue: productsResult.value.map(mapDbListingToProduct),
+        artisans: rawArtisans
       });
     } catch (err) {
+      console.error('Public catalog request failed:', err?.message || err);
       dispatch({ type: 'db/error', error: err?.message || 'Could not load catalog from database.' });
     }
   }, []);

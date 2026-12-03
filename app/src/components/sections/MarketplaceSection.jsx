@@ -37,7 +37,10 @@ export default function MarketplaceSection() {
     catalogue,
     filteredProducts,
     recentlyViewedItems,
-    clearRecentlyViewed
+    clearRecentlyViewed,
+    dbSyncStatus,
+    dbSyncError,
+    loadPublicCatalog
   } = useStore();
   const f = ui.filters;
 
@@ -363,26 +366,53 @@ export default function MarketplaceSection() {
         <div className="products-stage" id="products-stage" ref={stageRef} aria-busy={veil.open}>
           <div className="product-grid" id="product-grid">
             {shown === 0 ? (
-              <div className="marketplace-empty-state">
-                <h3 className="marketplace-empty-title">
-                  No Matching Heirloom Crafts Found
-                </h3>
-                <p className="marketplace-empty-description">
-                  Try broadening your price slider or resetting active guild filters.
-                </p>
-                <button
-                  type="button"
-                  className="btn-primary-forest"
-                  onClick={() => {
-                    raiseVeil('Returning to the full collection\u2026');
-                    measure();
-                    clearTimeout(timers.current.hide);
-                    resetFilters();
-                    timers.current.hide = setTimeout(() => lowerVeil(), LOADER_MIN_MS);
-                  }}
-                >
-                  Reset All Filters
-                </button>
+              <div className="marketplace-empty-state" role="status" aria-live="polite">
+                {dbSyncStatus === 'loading' ? (
+                  <>
+                    <h3 className="marketplace-empty-title">Loading verified crafts…</h3>
+                    <p className="marketplace-empty-description">Connecting to the HunarLink catalog.</p>
+                  </>
+                ) : dbSyncStatus === 'error' ? (
+                  <>
+                    <h3 className="marketplace-empty-title">Couldn’t load the craft catalog</h3>
+                    <p className="marketplace-empty-description">
+                      The backend request failed. Check the HunarLink API connection, then retry.
+                    </p>
+                    <button type="button" className="btn-primary-forest" onClick={loadPublicCatalog}>
+                      Retry catalog connection
+                    </button>
+                  </>
+                ) : catalogue.length === 0 ? (
+                  <>
+                    <h3 className="marketplace-empty-title">No public crafts were returned</h3>
+                    <p className="marketplace-empty-description">
+                      The API responded, but returned no active, approved listings. Check the backend’s database and listing eligibility.
+                    </p>
+                    <button type="button" className="btn-primary-forest" onClick={loadPublicCatalog}>
+                      Reload catalog
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="marketplace-empty-title">No Matching Heirloom Crafts Found</h3>
+                    <p className="marketplace-empty-description">
+                      Try broadening your price slider or resetting active guild filters.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-primary-forest"
+                      onClick={() => {
+                        raiseVeil('Returning to the full collection\u2026');
+                        measure();
+                        clearTimeout(timers.current.hide);
+                        resetFilters();
+                        timers.current.hide = setTimeout(() => lowerVeil(), LOADER_MIN_MS);
+                      }}
+                    >
+                      Reset All Filters
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               filteredProducts.map((p) => <ProductCard key={p.id} product={p} />)
