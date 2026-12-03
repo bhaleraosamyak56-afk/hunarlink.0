@@ -10,6 +10,12 @@ razorpay==1.4.2
 setuptools<81
 PyJWT[crypto]==2.15.1
 python-multipart==0.0.34
+websockets>=14.0
+sarvamai>=0.1.50
+google-genai>=1.0.0
+edge-tts>=7.0.0
+# Optional Dogri local ONNX runtime; install only when a compatible wheel is available:
+# sherpa-onnx>=2.0.0
 
 # Testing & SQL verification
 httpx==0.28.1

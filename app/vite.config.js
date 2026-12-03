@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -37,6 +37,8 @@ function baseUrlInPublicFiles(base) {
 export default defineConfig(({ command, mode }) => {
   const atRoot = mode === 'root'
   const isDevServer = command === 'serve'
+  const env = loadEnv(mode, HERE, '')
+  const apiBackendTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000'
   const adminPreview = process.env.HUNARLINK_ADMIN_PREVIEW === '1'
   const adminPreviewEntry = adminPreview ? {
     name: 'admin-login-preview-entry',
@@ -97,6 +99,9 @@ export default defineConfig(({ command, mode }) => {
       port: 5173,
       allowedHosts: true,
       proxy: {
+        /* Real-time voice WebSocket gateway from ai_voice_assistANT. */
+        '/api/v1/voice/ws': { target: apiBackendTarget, ws: true, changeOrigin: true },
+        '/api/v1/voice': { target: apiBackendTarget, changeOrigin: true },
         /* HunarSathi AI Buyer Chatbot (:5050) — matched before /api -> FastAPI (:8000) */
         '/api/chat': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/session': { target: 'http://127.0.0.1:5050', changeOrigin: true },
@@ -104,9 +109,9 @@ export default defineConfig(({ command, mode }) => {
         '/api/warmup': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         '/api/reset': { target: 'http://127.0.0.1:5050', changeOrigin: true },
         /* HunarLink FastAPI Marketplace Backend (:8000) */
-        '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-        '/healthz': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-        '/readyz': { target: 'http://127.0.0.1:8000', changeOrigin: true }
+        '/api': { target: apiBackendTarget, changeOrigin: true },
+        '/healthz': { target: apiBackendTarget, changeOrigin: true },
+        '/readyz': { target: apiBackendTarget, changeOrigin: true }
       }
     }
   }
