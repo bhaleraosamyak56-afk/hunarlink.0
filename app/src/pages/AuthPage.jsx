@@ -531,6 +531,12 @@ export default function AuthPage() {
       setErrMsg('Enter your GI Certificate / Authorized User Registration Number.');
       return;
     }
+    if (giMode === 'with_gi' && !cardFile) {
+      setErrMsg(
+        'Please upload your GI Certificate image. The GI number alone cannot be checked against the certificate, so an Administrator needs the document.'
+      );
+      return;
+    }
     if (giMode === 'without_gi' && !cardFile) {
       setErrMsg('Please upload your Artisan Card image (J&K Handicrafts / Pehchan / Workshop ID) for Admin verification.');
       return;
@@ -745,14 +751,14 @@ export default function AuthPage() {
               </div>
               <h1>Kashmiri Artisan Verification</h1>
               <p>
-                Every artisan on HunarLink verifies their identity via Clerk and submits either a
-                GI Authorized User certificate or an Artisan Card image. Applications stay staged
-                in our database until verified by an Administrator in the Admin Console.
+                Every artisan on HunarLink verifies their identity, then submits either a GI
+                Authorized User certificate or an Artisan Card image. An Administrator checks
+                every application before your workshop goes live.
               </p>
             </div>
             <ul className="login-perks">
-              <li><IconBadgeCheck size={14} /> Staged in seller_verification_applications &amp; seller_documents</li>
-              <li><IconShield size={14} /> Promoted to live Verified Artisans only after Admin approval</li>
+              <li><IconBadgeCheck size={14} /> Your documents are saved securely the moment you submit</li>
+              <li><IconShield size={14} /> You go live as a Verified Artisan only after an Admin checks them</li>
             </ul>
           </div>
 
@@ -1154,25 +1160,20 @@ export default function AuthPage() {
               <div>
                 <div className="login-head">
                   <span className="pages-authpage-static-009">
-                    ● Staged in Database • Awaiting Admin Verification
+                    ● Application received • Awaiting Admin verification
                   </span>
                   <h2 className="login-title">Application Under Admin Review</h2>
                   <p className="login-sub">
-                    Your workshop <strong>{dbSellerProfile.store_name}</strong> is saved in{' '}
-                    <code>seller_verification_applications</code> and awaiting inspection in the
-                    Admin Panel. Once approved by Admin, your profile automatically goes live on the
-                    Artisan Directory and unlocks your Seller Studio.
+                    Your workshop <strong>{dbSellerProfile.store_name}</strong> has applied to become
+                    a Verified Artisan. An Administrator will check your documents. Once approved,
+                    your profile goes live on the Artisan Directory and your Seller Studio unlocks.
                   </p>
                 </div>
 
                 <div className="pages-authpage-static-010">
                   <div>
-                    <strong>Application #:</strong>{' '}
+                    <strong>Application reference:</strong>{' '}
                     <code>{dbSellerProfile.latest_application_number || 'SUBMITTED'}</code>
-                  </div>
-                  <div>
-                    <strong>Assigned Artisan UUID:</strong>{' '}
-                    <code className="pages-authpage-static-011" >{dbSellerProfile.seller_profile_id}</code>
                   </div>
                   <div>
                     <strong>Track:</strong>{' '}
@@ -1185,9 +1186,7 @@ export default function AuthPage() {
                     {dbSellerProfile.craft_specialty}
                   </div>
                   <div>
-                    <strong>Current DB Status:</strong>{' '}
-                    <code>{dbSellerProfile.verification_status}</code> /{' '}
-                    <code>{dbSellerProfile.profile_status}</code>
+                    <strong>Status:</strong> Under review by an Administrator
                   </div>
                 </div>
 
@@ -1197,14 +1196,14 @@ export default function AuthPage() {
                     className="btn-orange pages-authpage-static-013"
                     disabled={checkingDbStatus}
                     onClick={() => refreshLiveApplicationStatus(true)}>
-                    {checkingDbStatus ? 'Checking Database…' : 'Check Approval Status'}
+                    {checkingDbStatus ? 'Checking…' : 'Check Approval Status'}
                   </button>
                   <button
                     type="button"
                     className="btn-orange-outline"
                     onClick={() => setResubmitMode(true)}
                   >
-                    Update / Re-upload Card
+                    Update / Re-upload Documents
                   </button>
                 </div>
               </div>
@@ -1349,15 +1348,20 @@ export default function AuthPage() {
                     </div>
                     <div className="form-field">
                       <label className="up-label" htmlFor="art-card-gi">
-                        GI Certificate / Artisan Card Image (Optional — JPG, PNG, WebP, PDF)
+                        GI Certificate Image (JPG, PNG, WebP, PDF) *
                       </label>
                       <input
                         id="art-card-gi"
                         type="file"
+                        required
                         accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                         className="up-input"
                         onChange={handleCardFileChange}
                       />
+                      <span className="pages-authpage-static-015">
+                        Your GI Certificate or Authorized User certificate, so the GI number above
+                        can be checked against it before approval.
+                      </span>
                     </div>
                   </>
                 ) : (
