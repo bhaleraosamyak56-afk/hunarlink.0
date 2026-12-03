@@ -126,6 +126,7 @@ export default function ProductPage() {
 
   const product = rejectedByDb ? null : fetchedProduct || cachedProduct;
   const [craftPassport, setCraftPassport] = useState(null);
+  const [productStoryOpen, setProductStoryOpen] = useState(false);
   const [reviewsData, setReviewsData] = useState(null);
   const [reviewsLoading, setReviewsLoading] = useState(false);
   const [reviewFormOpen, setReviewFormOpen] = useState(false);
@@ -494,16 +495,24 @@ export default function ProductPage() {
                   Save {formatINR(retailPrice - product.price)} ({discountPct}% Off)
                 </span>
               </div>
-              <div className="pdp-price-note" id="pdp-price-note">
-                Original market price {formatINR(retailPrice)} &middot; retail
-                galleries typically list this piece higher because of two or
-                three middlemen. Here the artisan is paid directly.
-              </div>
             </div>
 
-            <p className="pdp-narrative" id="pdp-narrative">
-              {product.description}
-            </p>
+            {product.description && (
+              <div className="pdp-story-preview">
+                <p className="pdp-narrative" id="pdp-narrative">
+                  {product.description}
+                </p>
+                <button
+                  type="button"
+                  className="pdp-read-more"
+                  aria-expanded={productStoryOpen}
+                  aria-controls="pdp-story-drawer"
+                  onClick={() => setProductStoryOpen(true)}
+                >
+                  Read more about this piece <span aria-hidden="true">&rarr;</span>
+                </button>
+              </div>
+            )}
 
             <div className="pdp-specs-grid">
               <div className="pdp-spec-box">
@@ -919,6 +928,52 @@ export default function ProductPage() {
           </section>
         )}
       </main>
+
+      {productStoryOpen && (
+        <div
+          className="pdp-story-scrim"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setProductStoryOpen(false);
+          }}
+        >
+          <aside
+            className="pdp-story-drawer"
+            id="pdp-story-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pdp-story-title"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setProductStoryOpen(false);
+            }}
+            tabIndex={-1}
+          >
+            <div className="pdp-story-drawer-head">
+              <div>
+                <div className="pdp-section-kicker">THE STORY BEHIND THE CRAFT</div>
+                <h2 id="pdp-story-title">{product.title}</h2>
+              </div>
+              <button
+                type="button"
+                className="pdp-story-close"
+                aria-label="Close product story"
+                onClick={() => setProductStoryOpen(false)}
+              >
+                &times;
+              </button>
+            </div>
+            <div className="pdp-story-drawer-body">
+              <p>{product.description}</p>
+              <section className="pdp-story-price-context" aria-labelledby="pdp-price-context-title">
+                <h3 id="pdp-price-context-title">Artisan-direct pricing</h3>
+                <p>
+                  Original market price {formatINR(retailPrice)}. Retail galleries may list this piece
+                  higher due to intermediary costs; this listing connects you directly with the artisan.
+                </p>
+              </section>
+            </div>
+          </aside>
+        </div>
+      )}
     </>
   );
 }

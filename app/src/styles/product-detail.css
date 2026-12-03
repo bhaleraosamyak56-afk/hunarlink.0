@@ -179,3 +179,122 @@
   .pdp-cta-row { flex-direction: row; align-items: stretch; }
   .pdp-cta-row > button { min-width: 0; padding-inline: 10px; font-size: 0.72rem; }
 }
+
+/* A little more breathing room in the purchase column without adding more cards. */
+.pdp-showcase-grid { gap: clamp(30px, 3.8vw, 52px); }
+.pdp-pills-row { margin-bottom: 12px; }
+.pdp-subtitle { margin-bottom: 20px; }
+.pdp-artisan-box { margin-bottom: 24px; }
+.pdp-price-wrap { margin-bottom: 20px; }
+.pdp-specs-grid { gap: 12px; margin: 18px 0 22px; }
+.pdp-spec-box { padding: 13px 14px; }
+.pdp-cta-row { margin-bottom: 22px; }
+.pdp-trust-grid { gap: 10px; }
+.pdp-trust-tile { padding: 13px 10px; }
+
+.pdp-story-preview { margin: 2px 0 0; }
+.pdp-narrative {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  margin: 0;
+  color: #53645A;
+}
+.pdp-read-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #28523D;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pdp-read-more:hover { color: #A94320; }
+.pdp-read-more:focus-visible, .pdp-story-close:focus-visible {
+  outline: 2px solid #28523D;
+  outline-offset: 3px;
+}
+
+.pdp-story-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 27, 21, 0.42);
+  animation: pdp-story-fade-in 160ms ease-out;
+}
+.pdp-story-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  height: 100%;
+  padding: clamp(22px, 4vw, 36px);
+  overflow-y: auto;
+  background: #FFFEFB;
+  box-shadow: -16px 0 48px rgba(14, 31, 22, 0.18);
+  animation: pdp-story-slide-in 220ms ease-out;
+}
+.pdp-story-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #E9E5DB;
+}
+.pdp-story-drawer-head h2 {
+  margin: 7px 0 0;
+  color: #17382A;
+  font: 700 1.8rem/1.12 'Cormorant Garamond', Georgia, serif;
+}
+.pdp-story-close {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #E4E0D6;
+  border-radius: 50%;
+  background: #fff;
+  color: #17382A;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.pdp-story-drawer-body {
+  padding-top: 22px;
+  color: #43564B;
+  font-size: 0.96rem;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+.pdp-story-drawer-body > p { margin: 0; }
+.pdp-story-price-context {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #E9E5DB;
+}
+.pdp-story-price-context h3 {
+  margin: 0 0 8px;
+  color: #17382A;
+  font-size: 0.94rem;
+}
+.pdp-story-price-context p { margin: 0; font-size: 0.88rem; }
+@keyframes pdp-story-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pdp-story-slide-in { from { transform: translateX(24px); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .pdp-story-scrim, .pdp-story-drawer { animation-duration: 0.01ms; }
+}
+@media (max-width: 640px) {
+  .pdp-showcase-grid { gap: 24px; }
+  .pdp-specs-grid { gap: 9px; margin: 15px 0 18px; }
+  .pdp-spec-box { padding: 11px; }
+  .pdp-trust-grid { gap: 8px; }
+  .pdp-trust-tile { padding: 11px 8px; }
+}
