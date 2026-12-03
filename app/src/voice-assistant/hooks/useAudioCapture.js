@@ -5,7 +5,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_VOICE_CONFIG } from "../config/voiceConfig.js";
-import { AUDIO_WORKLET_PROCESSOR_SOURCE } from "../services/audioProcessor.js";
 
 export function useAudioCapture({
   targetSampleRate = DEFAULT_VOICE_CONFIG.targetSampleRate,
@@ -24,7 +23,6 @@ export function useAudioCapture({
   const audioCtxRef = useRef(null);
   const workletNodeRef = useRef(null);
   const sourceNodeRef = useRef(null);
-  const workletUrlRef = useRef(null);
 
   const stopCapture = useCallback(async () => {
     if (workletNodeRef.current) {
@@ -49,10 +47,6 @@ export function useAudioCapture({
         await audioCtxRef.current.close();
       } catch (_e) {}
       audioCtxRef.current = null;
-    }
-    if (workletUrlRef.current) {
-      URL.revokeObjectURL(workletUrlRef.current);
-      workletUrlRef.current = null;
     }
     setIsCapturing(false);
     setInputLevel(0);
@@ -89,10 +83,13 @@ export function useAudioCapture({
       sourceNodeRef.current = source;
 
       if (ctx.audioWorklet && typeof Blob !== "undefined") {
-        const blob = new Blob([AUDIO_WORKLET_PROCESSOR_SOURCE], { type: "application/javascript" });
-        const workletUrl = URL.createObjectURL(blob);
-        workletUrlRef.current = workletUrl;
-        await ctx.audioWorklet.addModule(workletUrl);
+        // Load the processor as a same-origin static module. Blob worklets can
+        // be rejected by browser CSP / worklet module-origin checks.
+        const workletUrl = new URL(
+          `${import.meta.env.BASE_URL}voice/audio-worklet-processor.js`,
+          window.location.origin
+        );
+        await ctx.audioWorklet.addModule(workletUrl.href);
 
         const node = new AudioWorkletNode(ctx, "hunarlink-capture-processor", {
           processorOptions: { targetSampleRate, chunkDurationMs }
