@@ -43,6 +43,7 @@ const SsoCallbackPage = lazy(() => import('./pages/SsoCallbackPage.jsx'));
 const PrivacyPromisePage = lazy(() => import('./pages/PrivacyPromisePage.jsx'));
 const LegalPoliciesPage = lazy(() => import('./pages/LegalPoliciesPage.jsx'));
 const ContactPage = lazy(() => import('./pages/ContactPage.jsx'));
+const ArtisanCardPage = lazy(() => import('./pages/ArtisanCardPage.jsx'));
 import NotFound from './pages/NotFound.jsx';
 import SpaRedirect from './pages/SpaRedirect.jsx';
 import usePageTitle from './utils/usePageTitle.js';
@@ -250,6 +251,8 @@ export default function App() {
         <Route path="/returns-policy" element={<LegalPoliciesPage kind="returns" />} />
         <Route path="/shipping-policy" element={<LegalPoliciesPage kind="shipping" />} />
         <Route path="/contact" element={<ContactPage />} />
+        <Route path="/artisan-card" element={<ArtisanCardPage />} />
+        <Route path="/artisan-card.html" element={<ArtisanCardPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
