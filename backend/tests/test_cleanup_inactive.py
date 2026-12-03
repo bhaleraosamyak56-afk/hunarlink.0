@@ -6,6 +6,7 @@ constraints are the genuine ones rather than a hand-built approximation.
 from __future__ import annotations
 
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -664,3 +665,174 @@ def test_mysql_edges_tolerate_view_case_and_duplicates():
     # matched case-insensitively, and the repeated column collapsed
     assert edges.count(("wishlists", "user_id", "users", "id")) == 1
     assert ("users", "id", "users", "id") in edges
+
+
+# --------------------------------------------------------------------------
+# The empty shelf.
+#
+# The public catalogue endpoint only shows listings whose seller holds an
+# ACTIVE DIRECT_SELLER grant. A `--reset` that emptied user_role_assignments
+# therefore took the whole storefront down while leaving all 18 products, all 6
+# seller profiles and all 18 listings perfectly intact -- the endpoint answered
+# 200 with an empty array, so nothing errored and it looked like an empty shop.
+#
+# These tests pin both halves: that the repair restores what the endpoint shows,
+# and that the endpoint really does filter on that table. Without the second
+# one, a future change could stop filtering and the first test would still pass
+# while proving nothing.
+# --------------------------------------------------------------------------
+def _direct_seller_grant_count(db_path: Path) -> int:
+    con = sqlite3.connect(db_path)
+    try:
+        return con.execute(
+            "SELECT COUNT(*) FROM user_role_assignments ura "
+            "JOIN platform_roles p ON p.id = ura.platform_role_id "
+            "WHERE p.code = 'DIRECT_SELLER' AND ura.assignment_status = 'ACTIVE'"
+        ).fetchone()[0]
+    finally:
+        con.close()
+
+
+def _wipe_seller_grants(db_path: Path) -> None:
+    """Reproduce the reset: keep the role rows, empty the assignments."""
+    con = sqlite3.connect(db_path)
+    try:
+        con.execute(
+            "DELETE FROM user_role_assignments WHERE platform_role_id IN "
+            "(SELECT id FROM platform_roles WHERE code = 'DIRECT_SELLER')"
+        )
+        con.commit()
+    finally:
+        con.close()
+
+
+def test_repaired_roles_restore_the_public_catalogue(tmp_path):
+    db = _seeded_copy(tmp_path / "repair_catalogue.db")
+    _wipe_seller_grants(db)
+    assert _direct_seller_grant_count(db) == 0, "the fixture must start with no seller grants"
+
+    report = _run_script_at(db, "repair_seller_roles.py")
+    assert report.returncode == 0, report.stderr
+    assert "Nothing was changed" in report.stdout
+    # the report must not have written anything
+    assert _direct_seller_grant_count(db) == 0
+
+    applied = _run_script_at(db, "repair_seller_roles.py", "--commit")
+    assert applied.returncode == 0, applied.stderr
+    assert "REPAIRED" in applied.stdout
+    assert _direct_seller_grant_count(db) > 0
+
+    # And the endpoint's own filter now returns the listings it was hiding.
+    # Bind the session to the fixture explicitly: importing the app's settings
+    # would read backend/.env and point this at the live database, which a test
+    # must never touch.
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from app.models.core_models import (
+        Category,
+        Product,
+        SellerProductListing,
+        SellerProfile,
+        User,
+    )
+    from app.modules.storefront.router import (
+        _filter_active_direct_seller_user_ids,
+        _verified_seller_conditions,
+    )
+
+    engine = create_engine(f"sqlite:///{db}")
+    session = Session(engine)
+    try:
+        stmt = (
+            select(SellerProductListing, Product, Category, SellerProfile, User)
+            .join(Product, Product.id == SellerProductListing.product_id)
+            .join(Category, Category.id == Product.category_id)
+            .join(SellerProfile, SellerProfile.id == SellerProductListing.seller_profile_id)
+            .join(User, User.id == SellerProfile.user_id)
+            .where(
+                SellerProductListing.listing_status == "ACTIVE",
+                Product.is_active == True,  # noqa: E712
+                Product.approval_status == "APPROVED",
+                *_verified_seller_conditions(),
+            )
+        )
+        raw = session.execute(stmt).all()
+        allowed = _filter_active_direct_seller_user_ids(session, [r[4].id for r in raw])
+        visible = [r for r in raw if r[4].id in allowed]
+    finally:
+        session.close()
+
+    assert raw, "the fixture must contain sellable listings"
+    assert len(visible) == len(raw), (
+        "every eligible listing should be public once the grants exist; "
+        f"{len(raw)} matched the join but only {len(visible)} survived the role gate"
+    )
+
+
+def test_repair_is_idempotent_and_leaves_the_admin_alone(tmp_path):
+    db = _seeded_copy(tmp_path / "repair_idempotent.db")
+    _wipe_seller_grants(db)
+    con = sqlite3.connect(db)
+    admin_before = con.execute(
+        "SELECT COUNT(*) FROM user_role_assignments ura JOIN platform_roles p "
+        "ON p.id = ura.platform_role_id WHERE p.code = 'ADMIN'"
+    ).fetchone()[0]
+    product_before = con.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+    con.close()
+
+    first = _run_script_at(db, "repair_seller_roles.py", "--commit")
+    assert first.returncode == 0, first.stderr
+    after_first = _direct_seller_grant_count(db)
+
+    second = _run_script_at(db, "repair_seller_roles.py", "--commit")
+    assert second.returncode == 0, second.stderr
+    assert "Nothing to repair" in second.stdout
+    assert _direct_seller_grant_count(db) == after_first, "a second run must not duplicate grants"
+
+    con = sqlite3.connect(db)
+    try:
+        admin_after = con.execute(
+            "SELECT COUNT(*) FROM user_role_assignments ura JOIN platform_roles p "
+            "ON p.id = ura.platform_role_id WHERE p.code = 'ADMIN'"
+        ).fetchone()[0]
+        product_after = con.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+    finally:
+        con.close()
+
+    assert admin_after == admin_before, "the repair must not touch identity rows"
+    assert product_after == product_before, "the repair must not touch the catalogue"
+
+
+def test_repair_reactivates_a_suspended_grant_rather_than_duplicating_it(tmp_path):
+    db = _seeded_copy(tmp_path / "repair_suspended.db")
+    _wipe_seller_grants(db)
+    assert _run_script_at(db, "repair_seller_roles.py", "--commit").returncode == 0
+    total = _direct_seller_grant_count(db)
+
+    con = sqlite3.connect(db)
+    try:
+        con.execute(
+            "UPDATE user_role_assignments SET assignment_status = 'SUSPENDED' "
+            "WHERE platform_role_id IN "
+            "(SELECT id FROM platform_roles WHERE code = 'DIRECT_SELLER')"
+        )
+        con.commit()
+    finally:
+        con.close()
+    assert _direct_seller_grant_count(db) == 0
+
+    out = _run_script_at(db, "repair_seller_roles.py", "--commit")
+    assert out.returncode == 0, out.stderr
+    assert "reactivated" in out.stdout
+    # reactivated in place: the same number of rows, not twice as many
+    assert _direct_seller_grant_count(db) == total
+    con = sqlite3.connect(db)
+    try:
+        rows = con.execute(
+            "SELECT COUNT(*) FROM user_role_assignments ura JOIN platform_roles p "
+            "ON p.id = ura.platform_role_id WHERE p.code = 'DIRECT_SELLER'"
+        ).fetchone()[0]
+    finally:
+        con.close()
+    assert rows == total, "reactivation must reuse the existing row"
