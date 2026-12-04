@@ -13,6 +13,10 @@ __pycache__/
 .venv/
 venv/
 
+# Uploaded private seller documents (KYC, GI certificates) — never commit
+backend/var/
+**/private_uploads/
+
 # Not part of the static demo (React SPA + FastAPI backend live upstream)
 frontend/node_modules/
 __pycache__/

@@ -130,6 +130,36 @@ Point them elsewhere with `HUNARLINK_BASE=https://example.com npm run check:rout
 
 ---
 
+## Run the API (FastAPI backend)
+
+The backend is a separate Python package in `backend/`. **It must be started from
+inside `backend/`** — the top-level `app/` folder is the Vite frontend source, not
+the FastAPI package, so running the usual command from the repository root fails
+with `Could not import module "app.main"`.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt
+
+cd backend                            # <-- required: settings and .env live here
+cp .env.example .env                  # then fill in MySQL / Clerk / Razorpay values
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+From the repository root the equivalent is:
+
+```bash
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
+```
+
+Then open <http://127.0.0.1:8000/docs> for the interactive API docs, or check
+<http://127.0.0.1:8000/healthz>. `app/.env.local` is not needed until you want the
+storefront to call the API: `VITE_API_PROXY_TARGET` already points the Vite dev
+server at `127.0.0.1:8000`.
+
+---
+
 ## Pages
 
 All routes are client-side. Legacy v1 URLs (`product.html`, `user-portal/login.html`,

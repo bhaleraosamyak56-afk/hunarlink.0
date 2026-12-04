@@ -92,6 +92,21 @@ cd backend
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+> **The `cd backend` is required.** The repository root also has an `app/` folder,
+> but it is the Vite/React frontend source. Running `uvicorn app.main:app` from the
+> root resolves `app` to that frontend folder and fails with
+> `Error loading ASGI app. Could not import module "app.main"` — a message that
+> looks like a missing file but only means "wrong directory". If you must start
+> from the root, add `--app-dir backend`:
+>
+> ```bash
+> uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
+> ```
+>
+> `backend/.env` is read by absolute path, so settings do not change with the
+> directory you launch from, and relative `PRIVATE_STORAGE_DIR` paths resolve
+> under `backend/` rather than wherever the shell happened to be.
+
 ### TiDB Cloud Connection (Local App, Remote Database)
 
 The SQLAlchemy URL already uses the MySQL wire protocol through PyMySQL. For a TiDB

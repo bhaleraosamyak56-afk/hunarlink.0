@@ -3,16 +3,26 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
+# backend/app/core/config.py -> backend/
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+# `backend/.env` is authoritative no matter which directory the process was
+# started from; a `.env` in the current working directory is read first and may
+# fill gaps, but pydantic-settings lets later files win, so `backend/.env`
+# overrides it. Relative paths like PRIVATE_STORAGE_DIR are resolved against the
+# backend folder (see `private_storage_path`) so uploads never land in the
+# frontend's folder when the API is started from the repository root.
+_ENV_FILES: Tuple[str, ...] = (".env", str(BACKEND_DIR / ".env"))
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_ENV_FILES,
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -137,7 +147,16 @@ class Settings(BaseSettings):
 
     @property
     def private_storage_path(self) -> Path:
-        return Path(self.private_storage_dir).resolve()
+        """Absolute private-upload root, anchored to `backend/` unless absolute.
+
+        Uploaded KYC/craft documents are stored and later looked up relative to
+        this root, so it must not move with the working directory: starting the
+        API from the repo root used to write them under the frontend's `app/`.
+        """
+        configured = Path(self.private_storage_dir).expanduser()
+        if configured.is_absolute():
+            return configured.resolve()
+        return (BACKEND_DIR / configured).resolve()
 
     def build_mysql_url(self) -> URL:
         """Build a safe SQLAlchemy MySQL URL even when passwords contain special chars."""

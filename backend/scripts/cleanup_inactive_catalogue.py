@@ -67,9 +67,9 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-# Settings load ".env" relative to the working directory, so running this from
-# the repository root would silently pick up the wrong (or no) configuration.
-# Switch to the backend folder first: the connection details live there.
+# Settings read `backend/.env` by absolute path, so the working directory no
+# longer decides which configuration is loaded. Switch to the backend folder
+# anyway: relative paths printed in this report then match the running app.
 if Path.cwd().resolve() != BACKEND_ROOT:
     os.chdir(BACKEND_ROOT)
 
