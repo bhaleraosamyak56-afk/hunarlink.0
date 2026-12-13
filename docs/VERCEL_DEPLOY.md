@@ -60,3 +60,20 @@ the file is present:
 The homepage also carries `<meta name="google-site-verification">` as an
 alternative, but only one method is needed. If the token changes, update both
 the file name/content and the meta tag together.
+
+## SEO files: origin is configurable
+
+`sitemap.xml` and `robots.txt` are generated with **absolute** URLs. Every
+`<loc>` must be fully qualified or the sitemap is invalid, and the `Sitemap:`
+line in robots.txt must be absolute too. The origin comes from
+`VITE_SITE_ORIGIN` (default `https://hunarlink.in`):
+
+```bash
+# in the Vercel project's Environment Variables once a domain is live
+VITE_SITE_ORIGIN=https://hunarlink.in
+```
+
+Until the default domain actually serves the site, Google is being pointed at
+an origin that does not resolve yet. Submitting the sitemap in Search Console
+before that will fail with "couldn't fetch"; set this variable to the live host
+if you want to submit now, then switch it when the domain is attached.

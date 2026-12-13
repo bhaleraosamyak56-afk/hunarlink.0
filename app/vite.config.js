@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
    get correct URLs from one source. 404.html matters most: it is the file
    GitHub Pages serves for every deep link, and a stale prefix in it bounces
    visitors to a different repository's site. */
-function baseUrlInPublicFiles(base) {
+function baseUrlInPublicFiles(base, siteOrigin) {
   const files = ['robots.txt', 'sitemap.xml', '404.html']
   return {
     name: 'base-url-in-public-files',
@@ -24,10 +24,32 @@ function baseUrlInPublicFiles(base) {
       const publicDir = path.join(HERE, 'public')
       const dir = options.dir
       if (!dir) return
+      /* Two tokens, deliberately:
+         %BASE_URL%  a path prefix ("/", "/hunarlink.0/") for 404.html's asset
+                     links, where an absolute URL would be wrong.
+         %SITE_ORIGIN% an absolute origin for sitemap.xml and robots.txt. Those
+                     are handed to Google as files, and a sitemap <loc> must be
+                     a fully qualified URL -- a bare "/artisans" is invalid XML
+                     for the sitemaps schema and the whole file is rejected.
+                     Absolute URLs also let one sitemap list both hosts. */
       for (const file of files) {
         const source = path.join(publicDir, file)
         if (!fs.existsSync(source)) continue
-        const text = fs.readFileSync(source, 'utf8').replaceAll('%BASE_URL%', base)
+        let text = fs.readFileSync(source, 'utf8')
+        if (file === 'robots.txt') {
+          /* robots.txt rules are path prefixes with no wildcard support: a
+             root deployment's "/profile" would also disallow "/profile-photo"
+             and, worse, "/category/" rules quietly ignore the trailing slash
+             distinction. Keep the deployment prefix on Disallow lines only,
+             and make the one Allow that matters (the home page) exact. */
+          text = text
+            .replace(/^Disallow: %BASE_URL%/gm, 'Disallow: ' + base)
+            .replace(/^Allow: %BASE_URL%\$$/gm, 'Allow: ' + base + '$')
+        }
+        text = text
+          .replaceAll('%SITE_ORIGIN%%BASE_URL%', siteOrigin + base)
+          .replaceAll('%SITE_ORIGIN%', siteOrigin)
+          .replaceAll('%BASE_URL%', base)
         fs.writeFileSync(path.join(dir, file), text)
       }
     }
@@ -84,6 +106,11 @@ export default defineConfig(({ command, mode }) => {
      The build writes to app/dist, which is what the Vercel project's Output
      Directory is set to; it must not be ../dist, because Vercel's project root
      here is `app` and rejects output outside it. */
+  /* Canonical origin for sitemap.xml and robots.txt. The production host is
+     configurable because the site is currently served from two of them (Vercel
+     and GitHub Pages) and a real domain is coming; whatever is set here is the
+     one Google is told to treat as canonical. */
+  const siteOrigin = (process.env.VITE_SITE_ORIGIN || 'https://hunarlink.in').replace(/\/+$/, '')
   const onVercel = !!process.env.VERCEL
   const explicitBase = process.env.VITE_BASE
   const rootBase =
@@ -97,7 +124,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       siteRootToken(rootBase),
-      baseUrlInPublicFiles(rootBase),
+      baseUrlInPublicFiles(rootBase, siteOrigin),
       ...(adminPreviewEntry ? [adminPreviewEntry] : []),
     ],
     base: rootBase,

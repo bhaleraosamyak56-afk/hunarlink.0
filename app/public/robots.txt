@@ -1,8 +1,9 @@
 # HunarLink — Valley Craft Guild
 #
-# %BASE_URL% is replaced with the deployment base at build time (see the
-# base-url-in-public-files plugin in vite.config.js), so this file is correct
-# both on GitHub Pages (/hunarlink/) and on a root domain.
+# %BASE_URL% is replaced with the deployment base and %SITE_ORIGIN% with the
+# canonical origin at build time (see the base-url-in-public-files plugin in
+# vite.config.js), so this file is correct both on GitHub Pages
+# (/hunarlink.0/) and on a root domain. The Sitemap line must be absolute.
 #
 # The public storefront, category, product and artisan pages are indexable.
 # Account, console and transactional routes are noindex in the page head and
@@ -18,6 +19,7 @@ Allow: %BASE_URL%returns-policy
 Allow: %BASE_URL%shipping-policy
 Allow: %BASE_URL%wholesale
 Allow: %BASE_URL%auth
+Allow: %BASE_URL%contact
 Disallow: %BASE_URL%profile
 Disallow: %BASE_URL%orders
 Disallow: %BASE_URL%checkout
@@ -33,4 +35,4 @@ Disallow: %BASE_URL%assets/
 Disallow: %BASE_URL%hunarsathi-chatbot/
 Disallow: %BASE_URL%api/
 
-Sitemap: %BASE_URL%sitemap.xml
+Sitemap: %SITE_ORIGIN%%BASE_URL%sitemap.xml

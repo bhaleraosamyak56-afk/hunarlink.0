@@ -136,9 +136,15 @@ def main() -> int:
                 copy(bundle, assets_dir, dry, report)
 
     # 3. Small root documents the build regenerates with the deployment prefix.
-    #    They are written on every build, so they are copied every time --
-    #    category.html is the one below that depends on the base.
-    for name in ("robots.txt", "sitemap.xml", "site.webmanifest"):
+    #    robots.txt and sitemap.xml now carry ABSOLUTE urls, so they are only
+    #    correct for the build that produced them: a Vercel-built pair (root
+    #    origin, no prefix) would tell Google to crawl the wrong paths on Pages.
+    #    They are copied only from a Pages build; site.webmanifest stays
+    #    relative, so it is safe either way.
+    small = ["site.webmanifest"]
+    if root_build or args.allow_other_base:
+        small = ["robots.txt", "sitemap.xml"] + small
+    for name in small:
         copy(DIST / name, REPO_ROOT, dry, report)
 
     # 3b. Search Console / site ownership proofs (google<hash>.html and
