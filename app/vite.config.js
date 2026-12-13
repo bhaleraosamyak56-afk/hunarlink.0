@@ -80,7 +80,10 @@ export default defineConfig(({ command, mode }) => {
      https://<project>.vercel.app/. The GitHub-Pages prefix below must not
      follow the build there, or every script 404s. Detection is automatic --
      Vercel sets VERCEL=1 during a build -- so the same repo keeps deploying to
-     Pages unchanged, and VITE_BASE can override the prefix by hand. */
+     Pages unchanged, and VITE_BASE can override the prefix by hand.
+     The build writes to app/dist, which is what the Vercel project's Output
+     Directory is set to; it must not be ../dist, because Vercel's project root
+     here is `app` and rejects output outside it. */
   const onVercel = !!process.env.VERCEL
   const explicitBase = process.env.VITE_BASE
   const rootBase =
@@ -99,7 +102,10 @@ export default defineConfig(({ command, mode }) => {
     ],
     base: rootBase,
     build: {
-      outDir: atRoot || onVercel ? '../dist' : '../react',
+      /* Vercel's project root is the `app` folder for these projects, so the
+         output has to stay inside it; a repo-root Vercel project picks the
+         same files up from app/dist (see the two vercel.json files). */
+      outDir: atRoot ? '../dist' : onVercel ? 'dist' : '../react',
       emptyOutDir: true,
       chunkSizeWarningLimit: 1200,
       rollupOptions: {

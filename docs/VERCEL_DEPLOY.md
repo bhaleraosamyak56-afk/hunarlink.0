@@ -13,11 +13,18 @@ stay on defaults:
 
 | Setting | Value |
 | --- | --- |
-| Root Directory | repository root (leave empty) |
-| Framework Preset | none — the build is a static Vite SPA |
-| Build Command | `npm --prefix app run build` |
-| Output Directory | `dist` |
-| Install Command | default (`npm ci`) |
+Two variants ship, because the Vercel projects here do not agree on their Root
+Directory. Whichever you have, the file matching it takes effect:
+
+| Project Root Directory | Config used | Build Command | Output Directory |
+| --- | --- | --- | --- |
+| repository root (empty) | `/vercel.json` | `npm --prefix app run build` | `app/dist` |
+| `app` | `/app/vercel.json` | `npm run build` | `dist` |
+
+Framework preset: **none** — the build is a static Vite SPA. The Vite config
+writes to `app/dist` when it sees `VERCEL=1`, which satisfies both cases: an
+output directory outside the project root is rejected by Vercel, and that is
+what a repo-root project pointing at `../dist` would ask for.
 
 Note that this is different from the Pages flow, which runs
 `npm run build:root --prefix app` and copies `dist/` to the repository root with
