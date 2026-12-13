@@ -16,6 +16,14 @@ Usage, from the repository root:
     npm run build:root --prefix app
     python3 tools/sync_build.py
 
+The Vercel deploy builds with VITE_BASE=/ into dist/, which serves fine at
+https://<project>.vercel.app/ but would 404 every asset if committed to the
+root (the root index.html carries /hunarlink.0/). So the index.html-based
+steps self-check: if dist/index.html has no /hunarlink.0/ prefix, those steps
+are skipped with a warning and only the shared static files are copied.
+Pass --allow-other-base to copy anyway, e.g. when deliberately moving the
+site to a new prefix.
+
 Add --dry-run to see what would change without touching anything.
 
 What is copied
@@ -66,6 +74,8 @@ def copy(src: Path, dst_dir: Path, dry: bool, report: list[str]) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="report what would change, copy nothing")
+    ap.add_argument("--allow-other-base", action="store_true",
+                    help="copy index.html/404.html/category.html even when dist was built for a different base")
     args = ap.parse_args()
     dry = args.dry_run
 
@@ -82,11 +92,26 @@ def main() -> int:
 
     report: list[str] = []
 
+    # 0. Which base was this build made for? The root site lives under
+    #    /hunarlink.0/; a Vercel build uses / and must not overwrite it.
+    dist_index_text = (DIST / "index.html").read_text()
+    root_build = "/hunarlink.0/assets/" in dist_index_text
+    if not root_build and not args.allow_other_base:
+        print(
+            "warning: dist/index.html was built for a different base (no "
+            "/hunarlink.0/ prefix) - likely the Vercel build. Skipping "
+            "index.html, 404.html, category.html and the image/bundle copy so "
+            "the GitHub Pages root is not broken. Run the Pages build with: "
+            "npm run build:root --prefix app",
+            file=sys.stderr,
+        )
+
     # 1. Entry documents. 404.html is the file Pages serves for every deep
     #    link, and it carries the deployment prefix, so it must be refreshed
     #    with the same care as index.html.
-    for name in ("index.html", "404.html"):
-        copy(DIST / name, REPO_ROOT, dry, report)
+    if root_build or args.allow_other_base:
+        for name in ("index.html", "404.html"):
+            copy(DIST / name, REPO_ROOT, dry, report)
 
     # 2. Hashed bundles. Old ones are pruned so the folder cannot grow without
     #    bound and so a stale bundle cannot be served from a stale reference.
@@ -98,19 +123,30 @@ def main() -> int:
     #    imported dynamically and appear in no HTML file at all, so a
     #    reference-based prune deletes live code and re-copies it next run.
     current = {b.name for b in (DIST / "assets").glob("*") if b.is_file()}
-    for old in sorted(assets_dir.iterdir()) if assets_dir.is_dir() else []:
-        if old.is_file() and HASHED_BUILD.match(old.name) and old.name not in current:
-            report.append(f"{'would remove' if dry else 'removed'} stale assets/{old.name}")
-            if not dry:
-                old.unlink()
+    if root_build or args.allow_other_base:
+        for old in sorted(assets_dir.iterdir()) if assets_dir.is_dir() else []:
+            if old.is_file() and HASHED_BUILD.match(old.name) and old.name not in current:
+                report.append(f"{'would remove' if dry else 'removed'} stale assets/{old.name}")
+                if not dry:
+                    old.unlink()
 
-    for bundle in sorted((DIST / "assets").glob("*")):
-        if bundle.is_file() and bundle.suffix in {".js", ".css"}:
-            copy(bundle, assets_dir, dry, report)
+    if root_build or args.allow_other_base:
+        for bundle in sorted((DIST / "assets").glob("*")):
+            if bundle.is_file() and bundle.suffix in {".js", ".css"}:
+                copy(bundle, assets_dir, dry, report)
 
     # 3. Small root documents the build regenerates with the deployment prefix.
+    #    They are written on every build, so they are copied every time --
+    #    category.html is the one below that depends on the base.
     for name in ("robots.txt", "sitemap.xml", "site.webmanifest"):
         copy(DIST / name, REPO_ROOT, dry, report)
+
+    # 3b. Search Console / site ownership proofs (google<hash>.html and
+    #     friends). They live in app/public so Vite emits them at the site
+    #     root, and the Pages root has to receive them too or verification
+    #     passes on the Vercel deploy and silently fails on the Pages one.
+    for proof in sorted(DIST.glob("google*.html")):
+        copy(proof, REPO_ROOT, dry, report)
 
     # 4. Images, in both formats, into the same folders the root already uses.
     for rel in IMAGE_DIRS:
@@ -131,7 +167,9 @@ def main() -> int:
     new_title = ('<title>HunarLink \u2014 Craft Categories</title>\n'
                  '    <base href="/hunarlink.0/category/">')
     category = REPO_ROOT / "category.html"
-    if old_title in dist_index:
+    if not (root_build or args.allow_other_base):
+        pass
+    elif old_title in dist_index:
         wanted = dist_index.replace(old_title, new_title)
         if not category.exists() or category.read_text() != wanted:
             report.append(f"{'would write' if dry else 'wrote'} category.html")

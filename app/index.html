@@ -24,7 +24,11 @@
          canonical, Open Graph and Twitter tags per route at runtime; these are
          the pre-hydration defaults, so a crawler that does not run JavaScript
          still gets a complete, truthful card for the storefront. -->
-    <link rel="canonical" href="%BASE_URL%" />
+    <!-- __SITE_ROOT__ is substituted by the base-url-in-public-files plugin,
+         not by Vite: a bare %BASE_URL% makes Vite resolve the public/ DIRECTORY
+         and the HTML plugin fails with EISDIR under a root base, and the "/"
+         workarounds collapse to the protocol-relative "//". -->
+    <link rel="canonical" href="__SITE_ROOT__/" />
     <meta property="og:site_name" content="HunarLink" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="HunarLink — GI-Certified Kashmiri Handicrafts Marketplace" />
@@ -32,7 +36,7 @@
       property="og:description"
       content="HunarLink connects verified Jammu &amp; Kashmir master artisans directly with collectors worldwide. GI-certified Pashmina, Kani, walnut wood, silk rugs and papier-mâché, with zero middleman cut."
     />
-    <meta property="og:url" content="%BASE_URL%" />
+    <meta property="og:url" content="__SITE_ROOT__/" />
     <meta property="og:image" content="%BASE_URL%assets/og-cover.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -46,6 +50,14 @@
     />
     <meta name="twitter:image" content="%BASE_URL%assets/og-cover.jpg" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
+    <!-- Google Search Console ownership. The HTML-file method Google recommends
+         is also satisfied: public/googlece0dcc83823a3c4b.html is served at
+         /googlece0dcc83823a3c4b.html on both the Vercel and the GitHub Pages
+         deployment. Keeping this tag as well means verification survives a
+         deploy that drops the static file. The token is the file name minus the
+         "google" prefix and the ".html" suffix -- update both together if the
+         property is re-verified. -->
+    <meta name="google-site-verification" content="ce0dcc83823a3c4b" />
 
     <!-- Fonts are self-hosted. The previous version linked a stylesheet from
          fonts.googleapis.com, which blocked first paint on a third-party DNS
