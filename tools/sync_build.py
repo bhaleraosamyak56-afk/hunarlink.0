@@ -112,6 +112,13 @@ def main() -> int:
     for name in ("robots.txt", "sitemap.xml", "site.webmanifest"):
         copy(DIST / name, REPO_ROOT, dry, report)
 
+    # 3b. Search Console / site ownership proofs (google<hash>.html and
+    #     friends). They live in app/public so Vite emits them at the site
+    #     root, and the Pages root has to receive them too or verification
+    #     passes on the Vercel deploy and silently fails on the Pages one.
+    for proof in sorted(DIST.glob("google*.html")):
+        copy(proof, REPO_ROOT, dry, report)
+
     # 4. Images, in both formats, into the same folders the root already uses.
     for rel in IMAGE_DIRS:
         src_dir = DIST / rel
