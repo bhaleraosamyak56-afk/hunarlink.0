@@ -34,6 +34,21 @@ function baseUrlInPublicFiles(base) {
   }
 }
 
+/* index.html needs the deployment root in two tags (<link rel=canonical> and
+   og:url) where Vite's own %BASE_URL% cannot be used: it resolves a bare
+   placeholder to the public/ directory and fails the HTML build with EISDIR.
+   __SITE_ROOT__ is our own token, replaced here with the same base Vite is
+   about to compile in. */
+function siteRootToken(base) {
+  const root = base.replace(/\/+$/, '')
+  return {
+    name: 'site-root-token',
+    transformIndexHtml(html) {
+      return html.replaceAll('__SITE_ROOT__', root)
+    }
+  }
+}
+
 export default defineConfig(({ command, mode }) => {
   const atRoot = mode === 'root'
   const isDevServer = command === 'serve'
@@ -61,12 +76,30 @@ export default defineConfig(({ command, mode }) => {
      because every script resolves to a folder that does not exist.
      `npm run build:root` writes the deployable build to ../dist, and
      sync-build.ps1 copies it to the repo root that Pages publishes. */
-  const rootBase = adminPreview || isDevServer ? '/' : atRoot ? '/hunarlink.0/' : '/hunarlink/react/'
+  /* Vercel runs the plain `npm run build`, and its URL is the bare root:
+     https://<project>.vercel.app/. The GitHub-Pages prefix below must not
+     follow the build there, or every script 404s. Detection is automatic --
+     Vercel sets VERCEL=1 during a build -- so the same repo keeps deploying to
+     Pages unchanged, and VITE_BASE can override the prefix by hand. */
+  const onVercel = !!process.env.VERCEL
+  const explicitBase = process.env.VITE_BASE
+  const rootBase =
+    explicitBase ||
+    (adminPreview || isDevServer || onVercel
+      ? '/'
+      : atRoot
+        ? '/hunarlink.0/'
+        : '/hunarlink/react/')
   return {
-    plugins: [react(), baseUrlInPublicFiles(rootBase), ...(adminPreviewEntry ? [adminPreviewEntry] : [])],
+    plugins: [
+      react(),
+      siteRootToken(rootBase),
+      baseUrlInPublicFiles(rootBase),
+      ...(adminPreviewEntry ? [adminPreviewEntry] : []),
+    ],
     base: rootBase,
     build: {
-      outDir: atRoot ? '../dist' : '../react',
+      outDir: atRoot || onVercel ? '../dist' : '../react',
       emptyOutDir: true,
       chunkSizeWarningLimit: 1200,
       rollupOptions: {
